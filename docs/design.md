@@ -1,0 +1,168 @@
+# AlgoLingo — UI Design System (`docs/design.md`)
+
+**Lead:** `ui_agent`
+**Product:** AlgoLingo (Unified Duolingo-style DSA 1 + DSA 2, German A1, React & Aptitude Visual Trainer)
+
+---
+
+## 1. Visual Philosophy & Register
+
+AlgoLingo sits at the intersection of **tactile consumer learning craft** (Duolingo's physical 3D pressability, crisp path clarity, celebratory warmth) and **precision computer science tooling** (synchronized pseudocode, exact array/pointer diagrams, uncluttered mathematical typography).
+
+- **Animation-First Clarity:** Visualizers and stepping-stone paths are primary teaching surfaces, never decorative sidebars. Every state change (pointer movement, swap, rotation, relaxation, queue push) carries distinct color + text/shape encoding.
+- **No Generic Slop:** Zero blue-purple SaaS glassmorphism gradients, zero em-dashes in UI copy, zero hidden keyboard traps.
+
+---
+
+## 2. Color Palette & Tokens
+
+### Brand & Semantic Accents (Light & Dark Shared)
+| Token | Hex (Primary) | Hex (Bottom Bezel / Pressed) | Role |
+|---|---|---|---|
+| `--duo-green` | `#58CC02` | `#46A302` | Primary CTA, Completed Checkpoints, Correct Feedback |
+| `--duo-blue` | `#1CB0F6` | `#1899D6` | Active Pointers (`L`/`mid`), Info, Secondary Action |
+| `--duo-gold` | `#FFC800` | `#E5A400` | Mastery Crown, Gems, Unit Boss, Treasure Chests |
+| `--duo-coral` | `#FF4B4B` | `#EA2B2B` | Hearts, Swap/Collision Alert, Wrong Feedback |
+| `--duo-purple` | `#CE82FF` | `#A560E8` | Trees/Heaps Unit, Special Challenges |
+| `--duo-teal` | `#00CD9C` | `#00A87E` | Graph/Linked-List Unit, Primary Focus Accent |
+| `--duo-amber` | `#FF9600` | `#D97706` | Streak Flame, Compare Highlight, Sorting/Hashing Unit |
+
+### Surfaces & Neutrals
+| Surface | Light Mode | Dark Slate Mode (`.dark`) |
+|---|---|---|
+| Canvas Background (`--bg-canvas`) | `#F7F8FA` | `#131F24` |
+| Card / Elevated Surface (`--bg-surface`) | `#FFFFFF` | `#1B2B33` |
+| Subtle Container (`--bg-subtle`) | `#EEF2F6` | `#22343D` |
+| Border / Divider (`--border-soft`) | `#E5E7EB` | `#2B3F4A` |
+| Primary Ink (`--text-main`) | `#1F2937` | `#F1F5F9` |
+| Muted Ink (`--text-muted`) | `#6B7280` | `#94A3B8` |
+
+### Colorblind-Safe State Pairing Rule
+Color NEVER carries state alone:
+- **Compare:** Amber fill + `cmp` badge / bracket
+- **Swap / Violation / Cycle:** Coral fill + dashed/bold ring + label (`BF=±2`, `collision`, `cycle`)
+- **Sorted / Confirmed / MST Edge:** Green fill + check icon / solid thick stroke
+- **Active Pointer:** Sky or Purple arrow + explicit letter (`L`, `R`, `slow`, `fast`, `prev`, `curr`)
+
+---
+
+## 3. Typography
+
+- **Display & UI Body:** `Nunito` (weights 500, 600, 700, 800, 900) — friendly rounded geometry with authoritative 800/900 weights for Unit Headers, XP numbers, and Lesson titles.
+- **Code, Indices, Arrays & Complexity:** `JetBrains Mono` (weights 400, 500, 600, 700) with tabular figures (`tabular-nums`) so array numbers and live variable tables never jitter during animations.
+- **Scale & Rhythm:** Minimum 14px body (`0.875rem`), 16px+ form controls on mobile (preventing iOS Safari auto-zoom), crisp contrast >= 4.5:1 on text.
+
+---
+
+## 4. Tactile 3D Button & Path Node Physics
+
+- **Chunky 3D Buttons (`.duo-btn`):**
+  - Resting: `border-b-4` solid darker bezel color, `rounded-2xl`, uppercase or crisp sentence-case bold label.
+  - Active Press: `active:translate-y-[3px] active:border-b-0 active:mb-[3px]` (physical depression without shifting layout below).
+  - Focus: `focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2`.
+- **Sinuous S-Curve Stepping-Stone Path:**
+  - Alternating horizontal offsets per node index: `[0, -48, -68, -42, 0, 48, 68, 42]` (clamped gently on `<400px` screens so nodes never clip).
+  - Connected by subtle curved dashed SVG guide tracks.
+  - Active node features a pulsing ring (`@keyframes duo-pulse-ring`) + floating bouncing **`START`** callout tooltip (`@keyframes duo-bounce`).
+- **Reduced Motion:** `@media (prefers-reduced-motion: reduce)` disables infinite bounce/pulse keyframes while keeping functional UI state transitions instant and crisp.
+
+---
+
+## 5. Custom Mascot: "Algo" (`AlgoMascot`)
+
+A clean, geometric SVG companion owl-bot with code-bracket wing motifs and 5 distinct emotional expressions:
+1. `idle` — Attentive teal/green owl with bright eyes and subtle chest `{}` badge.
+2. `happy` — Crescent smiling eyes, warm cheeks (celebration & login).
+3. `cheer` — Raised wings + gold sparkle star (lesson complete / achievement).
+4. `think` — Tilted brow + magnifying/thought cue (Hint 1 & onboarding).
+5. `oops` — Sympathetic dizzy/wide eyes (wrong answer / 0 hearts recovery).
+
+---
+
+## 6. Spatial Layout Architecture
+
+- **Desktop (`>=1024px`):** 3-column Duolingo shell:
+  - Fixed Left Sidebar (`240px`): Brand mark + vertical navigation (`Learn`, `Code 100` / `Practice`, `Review`, `Tutor`, `Profile`, `Manage`).
+  - Center Main Column (`max-w-[680px]`): Top Sticky HUD + Learning Path / Arena / Labs.
+  - Right Rail (`xl:block 300px` sticky): Daily Quests, Course / Code 100 Progress Snapshot, Top Leaderboard preview.
+- **Mobile (`<1024px`):** Single-column fluid view + Sticky Top HUD + Fixed 5-tab Bottom Navigation Bar with `env(safe-area-inset-bottom)` clearance.
+- **Full-Focus Overlays (`LessonRunner`, `UnitGuidebook`, `VisualLabs`):** Hide navigation chrome to give 100% viewport focus to animations and problem solving, with consistent Escape / Back unwinding.
+
+
+---
+
+## v3.0 Expansion — C++17 Native, Duolingo UX & Installable PWA (`ui_agent`)
+
+### 1. C++17 IDE & Syntax Visual Tokens
+- **Dark Slate IDE Well**: `#0B1216` code surface with hairline border `#2B3F4A` and active traced-line glow `bg-[#58CC02]/25 border-l-4 border-[#58CC02]`.
+- **C++17 Token Palette**:
+  - Keywords (`int`, `long long`, `for`, `while`, `if`, `else`, `return`, `auto`, `nullptr`, `struct`, `void`): `#CE82FF` (Duo Purple Light)
+  - STL Containers & Types (`vector`, `unordered_map`, `unordered_set`, `priority_queue`, `stack`, `queue`, `deque`, `pair`, `ListNode`, `TreeNode`, `std`, `sort`, `min`, `max`, `swap`): `#38BDF8` (Sky Cyan)
+  - Numeric Literals & Constants (`0`, `INT_MAX`, `true`, `false`): `#FFC800` (Duo Gold)
+  - String/Char Literals & Preprocessor (`#include`, `<bits/stdc++.h>`): `#89E219` / `#FB7185`
+  - Comments (`// ...`): `#64748B`
+
+### 2. True Duolingo Spatial & Micro-Interaction Upgrade
+- **3D Cylindrical Stepping-Stone Pucks (`.duo-puck`)**: Elliptical 3D height feel (`rounded-[50%]` / `w-[78px] h-[70px]` with `0 8px 0` shaded bottom plinth, top inner specular crescent sheen, and crisp push-down press transform).
+- **SVG Circular Ring Progress**: Animated `stroke-dashoffset` SVG halo hugging the active `START` node.
+- **Owl Companions on the Path**: Contextual `AlgoMascot` illustrations perched beside unit curves with unit-specific C++ hints.
+- **Unit-Colored Callout Popovers**: High-contrast unit-tinted popover card with top pointer triangle and white 3D CTA button (`START +25 XP` / `PRACTICE +10 XP`).
+
+### 3. New C++ Owl Favicon & Installable App Identity
+- **Bespoke Brand Mark (`public/favicon.svg`, `public/icon.svg`)**: Emerald glossy badge (`#67DB0B` -> `#58CC02`) with geometric Owl crown, expressive eyes, `#FFC800` beak, and dark slate `"C++"` pill in crisp `#89E219`.
+- **Raster PWA Icon Matrix**: `favicon-32.png` (32x32), `apple-touch-icon.png` (180x180 opaque emerald), `icon-192.png` (192x192), `icon-512.png` (512x512), and `icon-maskable-512.png` (512x512 safe-zone padded).
+
+
+---
+
+## v4.0 Expansion — Living Cast, C++ Kickstart, Beginner Visual Guides & Reminders (`ui_agent`)
+
+### 1. Living Character Motion Choreography
+- Three custom animated vector characters (`byte` C++ Owl, `nova` Pointer Fox, `rex` Heap Bot) sharing unified mood states (`idle`, `happy`, `cheer`, `think`, `oops`).
+- Organic SVG + CSS keyframes (`mascot-breathe`, `mascot-blink`, `mascot-wing-l/r`, `mascot-hop`, `mascot-wobble`, `mascot-twinkle`, `mascot-float-dot`), disabled smoothly under `prefers-reduced-motion`.
+
+### 2. Gated Treasure Chests & Unit-Color Pucks
+- Locked chests render in matte slate (`#CBD5E1` / `#22343D`) with a padlock icon and counter `(done/total)` until every regular unit lesson finishes, then unlock into bouncy golden `#FFC800`.
+
+### 3. Digestible "Simple English Guide" Visual Lab Cards
+- Soft sky/amber beginner explanation drawer inside every visualizer showing an everyday analogy, 3 bite-sized bullet steps (Miller's Law), `"What to watch for"`, and animated character coach.
+
+
+## v4.1 Zero-Prior-Knowledge & ASD-STE100 Standard (`ui_agent`)
+- Stage 1 **From-Scratch Concept Cards** (`src/data/fromScratchLessons.js` rendered inside `LessonRunner.jsx`) start with concrete everyday metaphors (`boxes`, `arrows`, `compare`, `stack` declarative visuals) before any C++ symbol appears.
+- All step banners in `VizShell.jsx` and `AnimatedPseudocode.jsx` expose `Plain English (STE-100)` badges paired with crystal-clear typography and interactive zero-penalty `Quick Check` cards.
+
+
+## v4.2 Duolingo Audio, Spring Transitions & `liquidGL` Liquid Glass Navbar (`ui_agent`)
+- Floating top **Liquid Glass** HUD (`.liquid-glass-nav`) and curved mobile **Liquid Glass Dock** (`.liquid-glass-dock`) powered by **NaughtyDuk `liquidGL` v2.0.0** (`https://liquidgl.naughtyduk.com/`) with native CSS backdrop refraction fallback and `.liquid-glass-sidebar`.
+- Upgraded animation polish in `src/styles.css`: `duo-view-enter` spring view transitions, `duo-drawer-up` feedback slide, `duo-shimmer` progress gloss, `duo-pulse-ring` active puck halo, `duo-confetti-burst` celebration confetti, and `prefers-reduced-motion: reduce` guards.
+
+
+---
+
+## v5.0.0 Addendum — Apple Design Language & GPU Liquid Glass UI
+- **Typography**: System Apple font stack (`-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif`) paired with `JetBrains Mono` for code tokens, `tabular-nums`, and `-webkit-font-smoothing: antialiased`.
+- **Light & Obsidian Dark Tokens**:
+  - Light canvas `#F5F5F7`, elevated surfaces `#FFFFFF`, subtle fill `#ECEEF2`, hairline border `rgba(15, 23, 42, 0.08)`, primary ink `#1D1D1F`.
+  - Dark Obsidian canvas `#090A0E`, elevated `#14161C`, subtle `#1C1F28`, hairline border `rgba(255, 255, 255, 0.10)`, primary ink `#F5F5F7`.
+- **GPU Multi-Layer Liquid Glass (Replacing Static `liquidGL`/`html2canvas` Frost)**:
+  - Replaced noisy 16-sample random shader & static DOM snapshots with 120Hz GPU composited `.apple-glass` and `.apple-glass-dock` (`backdrop-filter: blur(28px–36px) saturate(200%–210%)`, `isolation: isolate`, hairline specular rim `inset 0 1px 0 rgba(...)`, and pointer-tracked `--gx`/`--gy` Fresnel sheen `.apple-glass-sheen`).
+  - Eliminated double-vision sticky icon ghosting and mobile dock puck bleed-through.
+- **Concentric Geometry & UI Consistency Fixes**:
+  - Symmetrical `76×76` circular pucks with exact concentric `96×96` SVG progress halo (`cx=48, cy=48, r=43`).
+  - Single-screen clean hierarchy on Learn tab (`AppleSegmentedControl` track switcher, zero redundant section pills, removed duplicate right-rail Install App card, fixed 375px mobile top bar spacing, Dynamic Island top toast replacing layout-shifting flash banner).
+
+
+---
+
+## v5.5.0 Addendum — Semester 3 Multi-Course Expansion (`ai`, `sepm`, `ml`)
+
+- **Semantic Subject Accents** (calibrated on `#F5F5F7` Light & `#090A0E` Obsidian Dark):
+  - **AI Tools & Prompt Engineering (`ai`)**: Electric Indigo (`#6366F1`) — symbolizes neural synthesis, structured prompt pipelines, and multi-agent chains.
+  - **Software Engineering & Project Management (`sepm`)**: Sky Cobalt (`#0EA5E9`) — evokes architectural blueprints, UML diagrams, PERT/CPM critical paths, and Scrum velocity charts.
+  - **Machine Learning Fundamentals (`ml`)**: Emerald Mint (`#10B981`) — represents gradient convergence, Scikit-Learn pipelines, clustering centroids, and validation metrics.
+- **High-Contrast Dark Code Containers**:
+  - Updated `CppCode.jsx` canvas to Apple Obsidian Deep (`#0B0D12`) with crisp `1px` `rgba(255,255,255,0.10)` hairline stroke and guaranteed `text-slate-300` fallback on all operators, brackets, delimiters, and semicolons so dark-on-dark invisibility never occurs.
+  - Extended token palette to support both C++17 STL and Python / NumPy / Pandas / Scikit-Learn code snippets inside the same zero-dependency syntax highlighter.
+- **Unified Visual Lab Architecture (`20` Total Labs)**:
+  - Three new domain-native labs (`PromptWorkflowViz`, `SepmProjectViz`, `MlFundamentalsViz`) built inside `VizShell` with synchronized `useFramePlayer` play/pause/scrub controls, responsive SVG diagrams, and high-contrast data tables.

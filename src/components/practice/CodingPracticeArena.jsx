@@ -1,0 +1,507 @@
+import React, { useState, useMemo } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  Search, Check, Star, ExternalLink, Lightbulb, Layers, Code2,
+  Copy, ArrowLeft, ChevronLeft, ChevronRight, Shuffle, MessageCircle,
+} from "lucide-react";
+import { CODING_PROBLEMS, PROBLEM_CATEGORIES } from "../../data/codingProblems.js";
+import { AnimatedPseudocode } from "./AnimatedPseudocode.jsx";
+import { DuoBtn, DuoProgressBar } from "../duolingo/Mascot.jsx";
+import { CppBlock, detectCppStlTags } from "../duolingo/CppCode.jsx";
+import { AppleSegmentedControl } from "../duolingo/ApplePrimitives.jsx";
+import { VIEW_VARIANTS, APPLE_SPRING_SNAPPY } from "../../utils/appleMotion.js";
+
+export function CodingPracticeArena({
+  codingSolved = {},
+  codingBookmarked = {},
+  onToggleSolved,
+  onToggleBookmark,
+  onAskAI,
+}) {
+  const [platform, setPlatform] = useState("all");
+  const [category, setCategory] = useState("All");
+  const [difficulty, setDifficulty] = useState("All");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [query, setQuery] = useState("");
+  const [activeId, setActiveId] = useState(null);
+
+  const [hintLevel, setHintLevel] = useState(0);
+  const [lang, setLang] = useState("cpp");
+  const [copied, setCopied] = useState(false);
+
+  const solvedCount = CODING_PROBLEMS.filter((p) => !!codingSolved[p.id]).length;
+  const hrSolved = CODING_PROBLEMS.filter((p) => p.platform === "hackerrank" && !!codingSolved[p.id]).length;
+  const lcSolved = CODING_PROBLEMS.filter((p) => p.platform === "leetcode" && !!codingSolved[p.id]).length;
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return CODING_PROBLEMS.filter((p) => {
+      if (platform !== "all" && p.platform !== platform) return false;
+      if (category !== "All" && p.category !== category) return false;
+      if (difficulty !== "All" && p.difficulty !== difficulty) return false;
+      if (statusFilter === "solved" && !codingSolved[p.id]) return false;
+      if (statusFilter === "unsolved" && codingSolved[p.id]) return false;
+      if (statusFilter === "bookmarked" && !codingBookmarked[p.id]) return false;
+      if (q && !(p.title + " " + p.topic + " " + p.pattern + " #" + p.num).toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [platform, category, difficulty, statusFilter, query, codingSolved, codingBookmarked]);
+
+  const openProblem = (id) => {
+    setActiveId(id);
+    setHintLevel(0);
+    setCopied(false);
+  };
+
+  const pickRandomUnsolved = () => {
+    const pool = CODING_PROBLEMS.filter((p) => !codingSolved[p.id]);
+    const list = pool.length ? pool : CODING_PROBLEMS;
+    const item = list[Math.floor(Math.random() * list.length)];
+    if (item) openProblem(item.id);
+  };
+
+  // ── Problem Solver Workspace ──
+  if (activeId) {
+    const idx = filtered.findIndex((p) => p.id === activeId);
+    const p = CODING_PROBLEMS.find((x) => x.id === activeId);
+    if (!p) {
+      setActiveId(null);
+      return null;
+    }
+    const isSolved = !!codingSolved[p.id];
+    const isStar = !!codingBookmarked[p.id];
+    const prevP = idx > 0 ? filtered[idx - 1] : null;
+    const nextP = idx >= 0 && idx < filtered.length - 1 ? filtered[idx + 1] : null;
+    const codeText = lang === "cpp" ? p.hint3.cpp : p.hint3.python;
+
+    const copyCode = async () => {
+      try {
+        await navigator.clipboard.writeText(codeText);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1800);
+      } catch {}
+    };
+
+    return (
+      <motion.div
+        key={activeId}
+        variants={VIEW_VARIANTS}
+        initial="initial"
+        animate="animate"
+        className="space-y-4 pb-8"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveId(null)}
+            className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors"
+          >
+            <ArrowLeft size={16} strokeWidth={1.5} /> Back to Code 100
+          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={!prevP}
+              onClick={() => prevP && openProblem(prevP.id)}
+              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] h-8 px-3 text-xs font-medium text-[var(--text-main)] disabled:opacity-40 transition-colors"
+            >
+              <ChevronLeft size={14} strokeWidth={1.5} /> Prev
+            </button>
+            <button
+              type="button"
+              disabled={!nextP}
+              onClick={() => nextP && openProblem(nextP.id)}
+              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] h-8 px-3 text-xs font-medium text-[var(--text-main)] disabled:opacity-40 transition-colors"
+            >
+              Next <ChevronRight size={14} strokeWidth={1.5} />
+            </button>
+          </div>
+        </div>
+
+        {/* Problem Header Card */}
+        <div className="studio-card p-6 space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="studio-keycap studio-keycap-accent h-6 px-2 text-[11px] font-medium">
+              {p.platform === "hackerrank" ? `HackerRank #${p.num}` : `LeetCode #${p.num}`}
+            </span>
+            <span
+              className={`rounded-md px-2 py-0.5 text-xs font-mono ${
+                p.difficulty === "Medium"
+                  ? "bg-[var(--sem-warn-soft)] text-[var(--sem-warn)]"
+                  : "bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
+              }`}
+            >
+              {p.difficulty}
+            </span>
+            <span className="text-xs text-[var(--text-muted)]">{p.topic}</span>
+            {detectCppStlTags(p.hint3.cpp).map((tag) => (
+              <span
+                key={tag}
+                className="rounded-md border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]"
+              >
+                {tag}
+              </span>
+            ))}
+            <button
+              type="button"
+              onClick={() => onToggleBookmark(p.id)}
+              aria-label={isStar ? "Remove bookmark" : "Bookmark problem"}
+              className="ml-auto w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--sem-warn)] hover:bg-[var(--bg-subtle)] transition-colors"
+            >
+              <Star size={16} strokeWidth={1.5} className={isStar ? "fill-[var(--sem-warn)] text-[var(--sem-warn)]" : ""} />
+            </button>
+          </div>
+
+          <div className="space-y-2">
+            <h2 className="font-studio text-2xl font-medium text-[var(--text-main)] leading-snug">{p.title}</h2>
+            <p className="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">{p.summary}</p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <DuoBtn
+              variant={isSolved ? "ghost" : "primary"}
+              size="sm"
+              onClick={() => onToggleSolved(p.id)}
+            >
+              <Check size={16} strokeWidth={1.5} className={isSolved ? "text-[var(--sem-positive)]" : ""} />
+              {isSolved ? "Solved · toggle" : "Mark solved · +30 XP"}
+            </DuoBtn>
+            <a
+              href={p.url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] h-9 px-3 text-xs font-medium text-[var(--text-main)] hover:border-[var(--border-strong)] transition-colors"
+            >
+              Open on {p.platform === "hackerrank" ? "HackerRank" : "LeetCode"} <ExternalLink size={14} strokeWidth={1.5} />
+            </a>
+          </div>
+        </div>
+
+        {/* Progressive 3-Tier Hint Ladder */}
+        <div className="space-y-3">
+          {/* Tier 1 */}
+          <div className="studio-card p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-2 text-xs font-mono text-[var(--sem-warn)]">
+                <Lightbulb size={16} strokeWidth={1.5} /> Hint 1 · Intuition nudge
+              </div>
+              {hintLevel < 1 && (
+                <DuoBtn variant="ghost" size="sm" onClick={() => setHintLevel(1)}>
+                  Reveal hint 1
+                </DuoBtn>
+              )}
+            </div>
+            <AnimatePresence>
+              {hintLevel >= 1 ? (
+                <motion.p
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0, transition: APPLE_SPRING_SNAPPY }}
+                  className="text-sm text-[var(--text-main)] leading-relaxed max-w-[65ch]"
+                >
+                  {p.hint1}
+                </motion.p>
+              ) : (
+                <p className="text-xs text-[var(--text-muted)]">
+                  Get a directional nudge without spoiling the full data structure
+                </p>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* Tier 2 */}
+          <div className="studio-card p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="inline-flex items-center gap-2 text-xs font-mono text-[var(--accent-primary-ink)]">
+                <Layers size={16} strokeWidth={1.5} /> Hint 2 · Strategy and dry-run
+              </div>
+              {hintLevel < 2 && (
+                <DuoBtn variant="ghost" size="sm" onClick={() => setHintLevel(2)}>
+                  Reveal strategy and trace
+                </DuoBtn>
+              )}
+            </div>
+            {hintLevel >= 2 ? (
+              <motion.div
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0, transition: APPLE_SPRING_SNAPPY }}
+                className="space-y-3"
+              >
+                <div className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-soft)] px-4 py-3 text-sm text-[var(--text-main)]">
+                  <span className="font-mono text-xs block text-[var(--text-muted)] mb-1">Pattern: {p.pattern}</span>
+                  {p.hint2.strategy}
+                </div>
+                <AnimatedPseudocode pseudo={p.hint2.pseudo} trace={p.hint2.trace} />
+              </motion.div>
+            ) : (
+              <p className="text-xs text-[var(--text-muted)]">
+                Inspect the optimal strategy and step through the pseudocode dry-run
+              </p>
+            )}
+          </div>
+
+          {/* Tier 3 */}
+          <div className="studio-card p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="inline-flex items-center gap-2 text-xs font-mono text-[var(--sem-positive)]">
+                <Code2 size={16} strokeWidth={1.5} /> Hint 3 · Complete solution
+              </div>
+              {hintLevel < 3 && (
+                <DuoBtn variant="primary" size="sm" onClick={() => setHintLevel(3)}>
+                  Show full solution
+                </DuoBtn>
+              )}
+            </div>
+            {hintLevel >= 3 ? (
+              <motion.div
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0, transition: APPLE_SPRING_SNAPPY }}
+                className="space-y-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex gap-2">
+                    <span className="rounded-md bg-[var(--accent-primary-soft)] border border-[var(--accent-primary-border)] px-3 py-1 text-xs font-mono text-[var(--accent-primary-ink)]">
+                      Time: {p.hint3.time}
+                    </span>
+                    <span className="rounded-md bg-[var(--bg-subtle)] border border-[var(--border-soft)] px-3 py-1 text-xs font-mono text-[var(--text-main)]">
+                      Space: {p.hint3.space}
+                    </span>
+                  </div>
+                  <AppleSegmentedControl
+                    layoutId="code100-lang-seg"
+                    value={lang}
+                    onChange={setLang}
+                    items={[
+                      { id: "cpp", label: "C++17" },
+                      { id: "python", label: "Python 3" },
+                    ]}
+                  />
+                </div>
+
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={copyCode}
+                    className="absolute right-3 top-3 z-10 inline-flex items-center gap-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[#ededed] h-7 px-2.5 text-xs font-medium transition-colors"
+                  >
+                    {copied ? <Check size={14} strokeWidth={1.5} /> : <Copy size={14} strokeWidth={1.5} />} {copied ? "Copied" : "Copy"}
+                  </button>
+                  {lang === "cpp" ? (
+                    <CppBlock code={codeText} className="pr-24" />
+                  ) : (
+                    <pre className="rounded-xl bg-[#141415] border border-white/[0.1] text-[#ededed] p-4 pr-24 text-xs font-mono overflow-x-auto leading-relaxed">
+                      {codeText}
+                    </pre>
+                  )}
+                </div>
+
+                <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] p-4 space-y-2 text-xs">
+                  <div className="font-medium text-[var(--text-main)]">Why it works</div>
+                  <p className="text-[var(--text-secondary)] leading-relaxed">{p.hint3.explanation}</p>
+                  {p.hint3.edgeCases?.length > 0 && (
+                    <div className="pt-1">
+                      <span className="font-medium text-[var(--sem-warn)]">Edge cases: </span>
+                      <span className="text-[var(--text-secondary)]">{p.hint3.edgeCases.join(" · ")}</span>
+                    </div>
+                  )}
+                </div>
+
+                {onAskAI && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onAskAI(
+                        `Coding Problem (${p.platform} #${p.num}): "${p.title}" (${p.topic}). Pattern: ${p.pattern}. Explanation: ${p.hint3.explanation}`
+                      )
+                    }
+                    className="inline-flex items-center gap-2 text-xs font-medium text-[var(--accent-primary-ink)] hover:underline"
+                  >
+                    <MessageCircle size={16} strokeWidth={1.5} /> Ask AI tutor about this solution
+                  </button>
+                )}
+              </motion.div>
+            ) : (
+              <p className="text-xs text-[var(--text-muted)]">
+                Unlock C++17 and Python 3 solutions, complexity analysis, and edge cases
+              </p>
+            )}
+          </div>
+        </div>
+      </motion.div>
+    );
+  }
+
+  // ── 100-Problem Arena List View ──
+  return (
+    <div className="space-y-6 pb-8">
+      <div className="studio-card p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="text-xs font-mono text-[var(--text-muted)]">
+              Code 100 · C++17 practice arena
+            </div>
+            <h2 className="font-studio text-2xl font-medium text-[var(--text-main)] mt-0.5 tabular-nums">
+              {solvedCount}/100 solved
+            </h2>
+          </div>
+          <DuoBtn variant="ghost" size="sm" onClick={pickRandomUnsolved}>
+            <Shuffle size={16} strokeWidth={1.5} className="text-[var(--text-muted)]" /> Random unsolved
+          </DuoBtn>
+        </div>
+
+        <DuoProgressBar value={solvedCount} max={100} color="green" height="h-2" />
+
+        <div className="grid grid-cols-2 gap-3 text-xs">
+          <div className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-soft)] px-4 py-2.5 flex justify-between items-center">
+            <span className="font-medium text-[var(--text-main)]">HackerRank</span>
+            <span className="font-mono text-[var(--text-secondary)] tabular-nums">{hrSolved}/50</span>
+          </div>
+          <div className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-soft)] px-4 py-2.5 flex justify-between items-center">
+            <span className="font-medium text-[var(--text-main)]">LeetCode</span>
+            <span className="font-mono text-[var(--text-secondary)] tabular-nums">{lcSolved}/50</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Balanced 2-Row Filter & Search Toolbar (Zero orphaned dropdowns) */}
+      <div className="space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+          <AppleSegmentedControl
+            layoutId="code100-platform-seg"
+            value={platform}
+            onChange={setPlatform}
+            items={[
+              { id: "all", label: "All", badge: 100 },
+              { id: "hackerrank", label: "HackerRank", badge: 50 },
+              { id: "leetcode", label: "LeetCode", badge: 50 },
+            ]}
+          />
+
+          <div className="relative flex-1 min-w-0">
+            <label htmlFor="code100-search" className="sr-only">Search problems</label>
+            <Search size={16} strokeWidth={1.5} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+            <input
+              id="code100-search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search problems"
+              className="w-full h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] pl-9 pr-3 text-sm focus:border-[var(--accent-primary)]"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2">
+          <select
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            aria-label="Filter by topic"
+            className="h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] px-3 text-xs font-medium truncate"
+          >
+            {PROBLEM_CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                Topic: {c}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={difficulty}
+            onChange={(e) => setDifficulty(e.target.value)}
+            aria-label="Filter by difficulty"
+            className="h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] px-3 text-xs font-medium"
+          >
+            {["All", "Easy", "Medium"].map((d) => (
+              <option key={d} value={d}>
+                Difficulty: {d}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            aria-label="Filter by status"
+            className="h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] px-3 text-xs font-medium"
+          >
+            <option value="all">Status: All</option>
+            <option value="unsolved">Unsolved</option>
+            <option value="solved">Solved</option>
+            <option value="bookmarked">Bookmarked</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Problem Rows */}
+      <div className="divide-y divide-[var(--border-soft)] border border-[var(--border-soft)] rounded-2xl bg-[var(--bg-surface)] overflow-hidden">
+        {filtered.map((p) => {
+          const solved = !!codingSolved[p.id];
+          const star = !!codingBookmarked[p.id];
+          return (
+            <div
+              key={p.id}
+              className="px-4 py-3 hover:bg-[var(--bg-subtle)] transition-colors flex items-center gap-3"
+            >
+              <button
+                type="button"
+                onClick={() => openProblem(p.id)}
+                className="flex-1 min-w-0 flex items-center gap-3 text-left"
+              >
+                <span
+                  className={`studio-keycap shrink-0 w-12 h-8 text-xs font-medium ${
+                    solved
+                      ? "border-[var(--sem-positive-border)] bg-[var(--sem-positive-soft)] text-[var(--sem-positive)]"
+                      : ""
+                  }`}
+                >
+                  {p.platform === "hackerrank" ? `HR${String(p.num).padStart(2, "0")}` : `LC${String(p.num).padStart(2, "0")}`}
+                </span>
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-medium text-[var(--text-main)] truncate">{p.title}</div>
+                  <div className="text-xs text-[var(--text-muted)] truncate mt-0.5">
+                    {p.topic} · <span className="text-[var(--text-secondary)]">{p.pattern}</span>
+                  </div>
+                </div>
+                <span className="hidden md:inline-block rounded-md border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
+                  {detectCppStlTags(p.hint3.cpp)[0]}
+                </span>
+                <span
+                  className={`hidden sm:inline-block w-16 text-right text-xs font-mono ${
+                    p.difficulty === "Medium" ? "text-[var(--sem-warn)]" : "text-[var(--text-muted)]"
+                  }`}
+                >
+                  {p.difficulty}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onToggleBookmark(p.id)}
+                aria-label="Toggle bookmark"
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--sem-warn)] transition-colors shrink-0"
+              >
+                <Star size={16} strokeWidth={1.5} className={star ? "fill-[var(--sem-warn)] text-[var(--sem-warn)]" : ""} />
+              </button>
+              <button
+                type="button"
+                onClick={() => onToggleSolved(p.id)}
+                aria-label="Toggle solved"
+                className={`shrink-0 w-7 h-7 rounded-md border flex items-center justify-center transition-colors ${
+                  solved
+                    ? "bg-[var(--sem-positive)] border-[var(--sem-positive)] text-white"
+                    : "border-[var(--border-strong)] bg-[var(--bg-surface)] text-transparent hover:border-[var(--accent-primary)]"
+                }`}
+              >
+                <Check size={14} strokeWidth={2} />
+              </button>
+            </div>
+          );
+        })}
+
+        {filtered.length === 0 && (
+          <div className="p-8 text-center text-sm text-[var(--text-muted)]">
+            No problems match those filters
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

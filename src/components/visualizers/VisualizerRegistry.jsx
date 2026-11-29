@@ -1,0 +1,408 @@
+import React, { useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  Binary, Target, Layers, Network, LineChart, ArrowLeftRight, SlidersHorizontal,
+  Sigma, TrendingUp, Link2, GitBranch, Scale, Triangle, Hash, Share2, Route,
+  Eye, Lightbulb, ChevronDown, Code2,
+} from "lucide-react";
+import { AppleSegmentedControl } from "../duolingo/ApplePrimitives.jsx";
+import { APPLE_SPRING_SNAPPY } from "../../utils/appleMotion.js";
+import { CppGlanceViz } from "./CppGlanceVisualizer.jsx";
+import { SortingViz, SearchViz, StackQueueViz, LinkedListViz, ComplexityViz } from "./Dsa1Visualizers.jsx";
+import { TwoPointerViz, SlidingWindowViz, PrefixSuffixViz, KadaneViz } from "./ArrayOptVisualizers.jsx";
+import { AdvLinkedListViz } from "./AdvLinkedListViz.jsx";
+import { TreeTraversalBSTViz, BalancedTreeViz, HeapViz } from "./TreeHeapVisualizers.jsx";
+import { HashingViz, GraphRepViz, GraphAlgoViz } from "./HashGraphVisualizers.jsx";
+import { PromptWorkflowViz, SepmProjectViz, MlFundamentalsViz } from "./Sem3Visualizers.jsx";
+
+export const VISUALIZERS = {
+  cppglance: {
+    id: "cppglance",
+    section: "basics",
+    module: "Start here · Unit 00",
+    label: "Coding symbols decoded",
+    sub: "Gym lockers, Google Doc links, and reading code in five seconds",
+    icon: Eye,
+    component: CppGlanceViz,
+  },
+  complexity: { id: "complexity", section: "dsa1", module: "Part 1 · Unit 01", label: "How fast does work grow", sub: "One locker check vs 500 wedding handshakes", icon: LineChart, component: ComplexityViz },
+  search: { id: "search", section: "dsa1", module: "Part 1 · Unit 02", label: "Phonebook halving vs page-by-page", sub: "Why cutting a sorted list in half wins every time", icon: Target, component: SearchViz },
+  sorting: { id: "sorting", section: "dsa1", module: "Part 1 · Unit 03", label: "Tidying messy cards", sub: "Awkward neighbor swaps vs split-and-zip sorting", icon: Binary, component: SortingViz },
+  stackqueue: { id: "stackqueue", section: "dsa1", module: "Part 1 · Unit 04", label: "Plate stacks vs coffee lines", sub: "Last-in first-out vs fair first-come first-served", icon: Layers, component: StackQueueViz },
+  linkedlist: { id: "linkedlist", section: "dsa1", module: "Part 1 · Unit 04", label: "Scavenger-hunt chains", sub: "Clues scattered around the house linked by arrows", icon: Network, component: LinkedListViz },
+  twopointer: { id: "twopointer", section: "dsa2", module: "Part 2 · Module I", label: "Two friends closing in", sub: "Walk inward from both ends of a sorted shelf", icon: ArrowLeftRight, component: TwoPointerViz },
+  slidingwindow: { id: "slidingwindow", section: "dsa2", module: "Part 2 · Module I", label: "The moving picture frame", sub: "Add the new right item, drop the old left one", icon: SlidersHorizontal, component: SlidingWindowViz },
+  prefixsuffix: { id: "prefixsuffix", section: "dsa2", module: "Part 2 · Module I", label: "Car odometer shortcuts", sub: "Find any slice total with one quick subtraction", icon: Sigma, component: PrefixSuffixViz },
+  kadane: { id: "kadane", section: "dsa2", module: "Part 2 · Module I", label: "Ditching a bad streak", sub: "Know when to drop debt and start fresh", icon: TrendingUp, component: KadaneViz },
+  advll: { id: "advll", section: "dsa2", module: "Part 2 · Module II", label: "Conga lines and roundabouts", sub: "Reversing chains and catching infinite loops", icon: Link2, component: AdvLinkedListViz },
+  treebst: { id: "treebst", section: "dsa2", module: "Part 2 · Module III", label: "Sorted family trees", sub: "Smaller on the left, bigger on the right", icon: GitBranch, component: TreeTraversalBSTViz },
+  balanced: { id: "balanced", section: "dsa2", module: "Part 2 · Module III", label: "Self-leveling trees", sub: "A hanging mobile that refuses to tip over", icon: Scale, component: BalancedTreeViz },
+  heap: { id: "heap", section: "dsa2", module: "Part 2 · Module III", label: "ER triage priority board", sub: "Keep the biggest priority on top in instant time", icon: Triangle, component: HeapViz },
+  hashing: { id: "hashing", section: "dsa2", module: "Part 2 · Module IV", label: "Magic coat-check hooks", sub: "Jump straight to your jacket and handle hook traffic", icon: Hash, component: HashingViz },
+  graphrep: { id: "graphrep", section: "dsa2", module: "Part 2 · Module IV", label: "Giant map grid vs address book", sub: "Two ways computers remember which cities connect", icon: Share2, component: GraphRepViz },
+  graphalgo: { id: "graphalgo", section: "dsa2", module: "Part 2 · Module V", label: "Coffee ripples and GPS routes", sub: "Exploring mazes, toll roads, and cheapest cables", icon: Route, component: GraphAlgoViz },
+  promptlab: { id: "promptlab", section: "sem3", module: "AI · Hands-on lab", label: "Clear AI recipes & safety gates", sub: "Stop AI from improvising with a 4-stage safety check", icon: Lightbulb, component: PromptWorkflowViz },
+  sepmlab: { id: "sepmlab", section: "sem3", module: "Project Mgmt · Lab", label: "Dinner-party bottlenecks", sub: "Spot which delayed task actually pushes launch day", icon: Layers, component: SepmProjectViz },
+  mllab: { id: "mllab", section: "sem3", module: "Machine Learning · Lab", label: "Pattern learning vs cramming", sub: "See why memorizing sample answers fails the real test", icon: LineChart, component: MlFundamentalsViz },
+};
+
+export const LAB_EXPLANATIONS = {
+  cppglance: {
+    character: "byte",
+    analogy: "A vector is a row of numbered gym lockers, & is a shared Google Doc link, and -> is a treasure-map arrow pointing to the next room.",
+    steps: [
+      "Think of vector<int> as lockers numbered 0, 1, 2 — computers refuse to start at 1.",
+      "Adding & lets a helper edit your actual document instead of photocopying all 400 pages.",
+      "Read unfamiliar code like a pizza menu: skip the fluff and spot the container, the loop, and the answer.",
+    ],
+    watchFor: "Watch the running total update locker by locker, then try the quick-scan tabs",
+    cppCue: "3-second scan: container -> loop -> return",
+  },
+  complexity: {
+    character: "rex",
+    analogy: "Grabbing your own gym locker takes one second whether the gym has 10 members or 10,000. Shaking hands with everyone at a 500-person wedding ruins your weekend.",
+    steps: [
+      "O(1) means instant effort no matter how big the crowd gets.",
+      "O(log n) cuts the crowd in half every turn — 1,000 people vanish in just 10 steps.",
+      "O(n²) pairs everyone with everyone, which turns a quick errand into a marathon.",
+    ],
+    watchFor: "Drag the crowd size slider up to 32 and watch O(n²) skyrocket past O(log n)",
+    cppCue: "For 100,000 items, stick to O(n) or O(n log n)",
+  },
+  search: {
+    character: "nova",
+    analogy: "Nobody looks up 'Zebra' in a paper dictionary by reading page 1, page 2, and page 3. You crack open the middle and throw away the useless half.",
+    steps: [
+      "Linear search checks every single door in the hallway until someone answers.",
+      "Binary search only works when items are already in order from smallest to biggest.",
+      "Each check compares the middle item and eliminates half of the remaining list immediately.",
+    ],
+    watchFor: "Count how quickly Binary Search finishes while Linear Search is still trudging along",
+    cppCue: "int mid = lo + (hi - lo) / 2;",
+  },
+  sorting: {
+    character: "byte",
+    analogy: "Bubble Sort tidies playing cards by awkwardly swapping next-door neighbors all evening. Merge Sort splits the deck down to single cards and zips tidy pairs back together.",
+    steps: [
+      "Slow neighbor-swapping methods work fine for 8 cards, not 80,000.",
+      "Merge Sort splits the messy pile in half until each mini-pile holds just one card.",
+      "Zipping two already-sorted piles together only looks at the two top cards each step.",
+    ],
+    watchFor: "Compare how many swaps Bubble Sort makes against how calmly Merge Sort zips",
+    cppCue: "std::sort(a.begin(), a.end());",
+  },
+  stackqueue: {
+    character: "rex",
+    analogy: "A Stack is a tall pile of cafeteria trays — you always grab the top one. A Queue is a morning coffee line — if the newest arrival jumped to the front, a riot would start.",
+    steps: [
+      "Stacks follow Last-In, First-Out: great for Undo buttons and peeling back layers.",
+      "Queues follow First-In, First-Out: great for fair waiting lines and print jobs.",
+      "Both let you add or remove from their active end in one instant move.",
+    ],
+    watchFor: "Add three numbers in both tabs, then pop one to see which number walks out",
+    cppCue: "std::stack<int> st;   std::queue<int> q;",
+  },
+  linkedlist: {
+    character: "nova",
+    analogy: "Forget neat side-by-side lockers. A Linked List is a birthday scavenger hunt where the note under your pillow tells you to check behind the toaster next.",
+    steps: [
+      "Cutting to the very front of the hunt takes one quick note rewrite.",
+      "Finding clue #5 means following every single arrow from clue #1 — no skipping ahead.",
+      "The final clue says nullptr, which is computer-speak for 'congrats, the hunt is over'.",
+    ],
+    watchFor: "Watch the front 'head' sign jump instantly when you add or remove at the start",
+    cppCue: "ListNode* node = new ListNode(val, head);",
+  },
+  twopointer: {
+    character: "nova",
+    analogy: "Two friends stand at opposite ends of a sorted thrift-store rack looking for two shirts that add up to $20. Too pricey? The expensive friend steps down. Too cheap? The bargain friend steps up.",
+    steps: [
+      "Park friend L on the smallest number and friend R on the largest.",
+      "If their sum is too small, only stepping L right can raise it.",
+      "If their sum is too big, only stepping R left can lower it.",
+    ],
+    watchFor: "Notice neither friend ever walks backward — they meet cleanly in one pass",
+    cppCue: "int l = 0, r = (int)a.size() - 1; while (l < r) ...",
+  },
+  slidingwindow: {
+    character: "byte",
+    analogy: "Instead of recounting every picket on a fence through a 3-slat picture frame, just add the new slat entering on the right and subtract the one leaving on the left.",
+    steps: [
+      "Count the first k slots once to warm up your frame.",
+      "Slide one slot right in instant time: plus the newcomer, minus the leaver.",
+      "When a rule breaks (like a duplicate guest), slide the left edge inward until it clears.",
+    ],
+    watchFor: "Watch the middle numbers stay untouched while only the two edges change",
+    cppCue: "win += a[i] - a[i - k];",
+  },
+  prefixsuffix: {
+    character: "rex",
+    analogy: "Your car odometer already keeps a running total since mile zero. To see how far you drove between the diner and the beach, just subtract the two dashboard readings.",
+    steps: [
+      "Walk through the list once to record running totals at every stop.",
+      "Answer any range sum [l..r] in one subtraction instead of recounting the stretch.",
+      "For bulk updates, drop a +bonus note at the start and a -bonus note right after the end.",
+    ],
+    watchFor: "Click different ranges and notice how one subtraction replaces an entire loop",
+    cppCue: "long long rangeSum = P[r + 1] - P[l];",
+  },
+  kadane: {
+    character: "byte",
+    analogy: "Imagine collecting spare change down a sidewalk where some cracks charge a toll. The second your pocket goes into debt, leave the debt behind and start fresh at the next coin.",
+    steps: [
+      "Start both your current streak and all-time best at the very first stop.",
+      "If carrying your old streak makes the next number worse, drop it and restart fresh.",
+      "For circular tracks, subtract the worst middle pothole from the full lap total.",
+    ],
+    watchFor: "Spot the exact moment the streak resets right before the winning run starts",
+    cppCue: "cur = max(a[i], cur + a[i]); best = max(best, cur);",
+  },
+  advll: {
+    character: "nova",
+    analogy: "Put a Sunday jogger and an Olympic sprinter on a running track. On a straight road, the sprinter vanishes; on a roundabout, the sprinter eventually laps the jogger from behind.",
+    steps: [
+      "Before reversing a conga-line handhold, grab the next person first so half the party does not drift away.",
+      "After the sprinter laps the jogger, walk one back to the start and step both +1 to find the loop gate.",
+      "To spot the nth person from the back without counting, give one friend an n + 1 head start.",
+    ],
+    watchFor: "Watch each link flip carefully without dropping the rest of the chain",
+    cppCue: "ListNode* nxt = cur->next; cur->next = prev;",
+  },
+  treebst: {
+    character: "byte",
+    analogy: "A Binary Search Tree is a family chart with one stubborn seating rule: smaller relatives always sit to the left, bigger ones always sit to the right.",
+    steps: [
+      "Preorder says hello before checking the kids; Inorder prints everyone in sorted order; Postorder checks kids first.",
+      "To find any number, just ask 'smaller or bigger?' at each branch like 20 Questions.",
+      "When a two-kid manager leaves, promote the smallest person from their right-hand team so order stays intact.",
+    ],
+    watchFor: "Watch the sticky-note Call Stack pile up and shrink beside the tree",
+    cppCue: "if (!node) return; dfs(node->left); visit(node); dfs(node->right);",
+  },
+  balanced: {
+    character: "rex",
+    analogy: "An AVL tree is a hanging baby mobile that refuses to sag. The second one branch drops two levels heavier than the other, it gently swings the middle piece upward.",
+    steps: [
+      "Check balance by subtracting right height from left height — keep it at -1, 0, or +1.",
+      "A straight lean (left-left or right-right) takes one smooth swing to fix.",
+      "A bent zigzag (left-right or right-left) straightens the kink first, then swings up.",
+    ],
+    watchFor: "Watch zigzag shapes untangle on step 1 before lifting into place on step 2",
+    cppCue: "std::map keeps trees balanced automatically",
+  },
+  heap: {
+    character: "rex",
+    analogy: "Think of an ER triage board: the most urgent patient must sit at the very top, even if the rest of the waiting room is not lined up by height.",
+    steps: [
+      "Every boss sits above two helpers — all stored inside one flat row of lockers with zero arrows.",
+      "For locker i, its two helpers live at 2i + 1 and 2i + 2.",
+      "Grabbing the top priority takes one glance; replacing it sifts the newcomer gently down.",
+    ],
+    watchFor: "Match each circle in the pyramid with its locker number in the flat row below",
+    cppCue: "priority_queue<int, vector<int>, greater<int>> minPQ;",
+  },
+  hashing: {
+    character: "byte",
+    analogy: "A hash table is a coat-check clerk who turns your name into a hook number with quick math. If someone else's jacket already took hook #4, they check hook #5 or hang a second hanger.",
+    steps: [
+      "Turn any key into a hook number using remainder math (key mod slots).",
+      "Linear probing checks the very next door (+1); quadratic probing hops farther (+1, +4, +9) to dodge traffic jams.",
+      "Chaining simply hangs a neat little basket of colliding items on the same hook.",
+    ],
+    watchFor: "Watch busy hooks flash red before the clerk finds the next open spot",
+    cppCue: "unordered_map<int, int> mp;",
+  },
+  graphrep: {
+    character: "nova",
+    analogy: "An Adjacency Matrix is a giant wall chart listing every pair of cities on Earth (mostly empty 'no road' squares). An Adjacency List is a pocket address book that only writes down actual neighbors.",
+    steps: [
+      "The full grid answers 'is there a flight from A to B?' in one instant glance, but eats huge wall space.",
+      "The pocket neighbor list only stores real roads, keeping memory lean on big maps.",
+      "Flip the one-way and distance toggles to see both tables update side by side.",
+    ],
+    watchFor: "Hover over any town circle to highlight its row in both views at once",
+    cppCue: "vector<vector<pair<int,int>>> adj(V);",
+  },
+  graphalgo: {
+    character: "nova",
+    analogy: "Spilled coffee spreads outward in neat rings (BFS). A curious kid in a corn maze sprints down one hallway until hitting a wall (DFS). A smart GPS checks the shortest highway toll next (Dijkstra).",
+    steps: [
+      "BFS uses a waiting line to find the fewest hops when every step costs the same.",
+      "Dijkstra uses a priority board to lock in the quickest route when roads have real driving times.",
+      "Bellman-Ford double-checks every road when shady negative tolls might create an infinite cashback loop.",
+    ],
+    watchFor: "Try Bellman-Ford (-Cycle) and watch Pass 4 expose the infinite discount loop",
+    cppCue: "priority_queue<pair<int,int>, vector<pair<int,int>>, greater<>> pq;",
+  },
+  promptlab: {
+    character: "nova",
+    analogy: "Asking an AI 'write an email' is like telling a caterer 'bring food' and acting shocked when 400 cold hot dogs arrive. Give a clear role, strict format, and a bouncer at the door.",
+    steps: [
+      "Compare a vague prompt against a clear 6-part recipe with an exact output shape.",
+      "Press Play to watch a customer message get sorted and checked before anything sends.",
+      "Toggle Invalid AI Output to watch the safety gate catch nonsense and pass it to a human.",
+    ],
+    watchFor: "Notice Stage 3 blocking bad output before a single Slack or email alert goes out",
+    cppCue: 'if category not in ALLOWED: route("#human-review")',
+  },
+  sepmlab: {
+    character: "rex",
+    analogy: "Chopping onions twice as fast will not put dinner on the table earlier if the roast still needs an hour in the oven. The oven is your Critical Path.",
+    steps: [
+      "Switch between the Bottleneck Map, Sprint Progress, Cost Curve, and Edge-Case Tester.",
+      "Press Play to spot which tasks have zero wiggle room (Slack = 0).",
+      "Watch Day 6 on the burndown chart to see how mid-week surprise requests bend the schedule.",
+    ],
+    watchFor: "Highlighted bottleneck steps have zero spare days — any slip pushes launch day",
+    cppCue: "Slack = Latest Start - Earliest Start",
+  },
+  mllab: {
+    character: "byte",
+    analogy: "A balanced curve learns the real weather pattern. An overfit squiggle is a student who memorized last year's exact answer key and panics the moment question #1 changes.",
+    steps: [
+      "Play Curve Fit to compare Too Simple (underfit), Just Right, and Memorized Noise (overfit).",
+      "Switch to the Mistake Matrix and move the strictness dial between 0.25, 0.5, and 0.75.",
+      "Step through grouping dots (K-Means) and squashing extra columns (PCA).",
+    ],
+    watchFor: "Watch practice errors drop to zero while real-world test errors spike at Degree 6",
+    cppCue: "Pipeline([('sc', StandardScaler()), ('clf', model)]).fit(X_tr, y_tr)",
+  },
+};
+
+export const VISUALIZER_LIST = Object.values(VISUALIZERS);
+
+export function RenderVisualizer({ vizId, preset }) {
+  const meta = VISUALIZERS[vizId];
+  const guide = LAB_EXPLANATIONS[vizId];
+  const [openGuide, setOpenGuide] = useState(false);
+
+  if (!meta) return <div className="text-sm text-[var(--text-muted)]">Visualizer not found: {vizId}</div>;
+  const Comp = meta.component;
+
+  return (
+    <div className="space-y-4">
+      {guide && (
+        <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setOpenGuide((o) => !o)}
+            aria-expanded={openGuide}
+            className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-[var(--bg-subtle)] transition-colors"
+          >
+            <div className="min-w-0">
+              <div className="inline-flex items-center gap-2 text-xs font-mono text-[var(--accent-primary-ink)]">
+                <Lightbulb size={16} strokeWidth={1.5} aria-hidden="true" /> Real-life analogy
+              </div>
+              {!openGuide && (
+                <div className="text-xs text-[var(--text-secondary)] truncate mt-0.5">{guide.analogy}</div>
+              )}
+            </div>
+            <ChevronDown
+              size={16}
+              strokeWidth={1.5}
+              aria-hidden="true"
+              className={`shrink-0 text-[var(--text-muted)] transition-transform ${openGuide ? "rotate-180" : ""}`}
+            />
+          </button>
+
+          <AnimatePresence>
+            {openGuide && (
+              <motion.div
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0, transition: APPLE_SPRING_SNAPPY }}
+                exit={{ opacity: 0, y: -4, transition: { duration: 0.12 } }}
+                className="px-4 pb-4 pt-3 space-y-3 border-t border-[var(--border-soft)] text-xs"
+              >
+                <p className="text-sm font-medium text-[var(--text-main)] leading-relaxed max-w-[65ch]">{guide.analogy}</p>
+                <div className="space-y-2">
+                  {guide.steps.map((s, i) => (
+                    <div key={i} className="flex items-start gap-3 text-sm text-[var(--text-secondary)]">
+                      <span className="studio-keycap w-6 h-6 text-[11px] font-medium shrink-0">
+                        {String(i + 1).padStart(2, "0")}
+                      </span>
+                      <span className="leading-snug pt-0.5">{s}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <span className="inline-flex items-center gap-2 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-soft)] px-3 py-1.5 text-xs text-[var(--text-secondary)]">
+                    Watch for: {guide.watchFor}
+                  </span>
+                  <span className="inline-flex items-center gap-2 rounded-lg bg-[#141415] border border-white/[0.1] px-3 py-1.5 font-mono text-xs text-[#ededed]">
+                    <Code2 size={14} strokeWidth={1.5} aria-hidden="true" className="text-[#f06438]" /> {guide.cppCue}
+                  </span>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      )}
+
+      <Comp initialMode={preset} />
+    </div>
+  );
+}
+
+export function VisualLabsGallery({ onOpenViz }) {
+  const [filter, setFilter] = useState("all");
+  const items = VISUALIZER_LIST.filter((v) => filter === "all" || v.section === filter);
+
+  return (
+    <div className="space-y-6">
+      <div className="space-y-1">
+        <div className="text-xs font-mono text-[var(--text-muted)]">
+          Poke the moving pictures
+        </div>
+        <h2 className="font-studio text-2xl font-medium text-[var(--text-main)]">
+          {VISUALIZER_LIST.length} interactive visual labs
+        </h2>
+        <p className="text-sm text-[var(--text-secondary)]">
+          Play with every idea at your own speed — zero setup, plain-English guides tucked neatly on top
+        </p>
+      </div>
+
+      <AppleSegmentedControl
+        layoutId="labs-filter-seg"
+        value={filter}
+        onChange={setFilter}
+        items={[
+          { id: "all", label: "All", badge: VISUALIZER_LIST.length },
+          { id: "basics", label: "Start here", badge: 1 },
+          { id: "dsa1", label: "Part 1", badge: 5 },
+          { id: "dsa2", label: "Part 2", badge: 11 },
+          { id: "sem3", label: "AI, PM & ML", badge: 3 },
+        ]}
+      />
+
+      <div className="divide-y divide-[var(--border-soft)] border border-[var(--border-soft)] rounded-2xl bg-[var(--bg-surface)] overflow-hidden">
+        {items.map((v, idx) => {
+          const Icon = v.icon;
+          return (
+            <button
+              key={v.id}
+              type="button"
+              onClick={() => onOpenViz(v.id)}
+              className="w-full text-left px-4 py-3 hover:bg-[var(--bg-subtle)] transition-colors flex items-center gap-3 group"
+            >
+              <span className="studio-keycap w-8 h-8 shrink-0">
+                <Icon size={16} strokeWidth={1.5} aria-hidden="true" className="text-[var(--text-muted)] group-hover:text-[var(--accent-primary-ink)] transition-colors" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-medium text-[var(--text-main)] group-hover:text-[var(--accent-primary-ink)] transition-colors">
+                  {v.label}
+                </div>
+                <div className="text-xs text-[var(--text-muted)] truncate">{v.sub}</div>
+              </div>
+              <span className="hidden sm:inline text-xs font-mono text-[var(--text-muted)] tabular-nums shrink-0">
+                {v.module}
+              </span>
+              <span className="studio-keycap h-6 px-2 text-[11px] font-medium shrink-0">
+                {String(idx + 1).padStart(2, "0")}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

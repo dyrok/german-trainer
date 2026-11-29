@@ -499,7 +499,143 @@ export const GLOSSARY = [
   ["Null terminator", "The '\\0' character marking the end of a C-style string."],
   ["O(log n)", "Logarithmic time — the problem is halved each step (e.g. binary search)."],
   ["O(n log n)", "Linearithmic time — typical of efficient comparison sorts like Merge Sort."],
+  // DSA 2 Syllabus Terms
+  ["Two Pointers", "Using two indices moving through an array/string (converging L/R or same-direction slow/fast) to turn O(n²) scans into O(n)."],
+  ["Sliding Window", "Maintaining a contiguous subarray/substring [L..R] and updating state incrementally as edges enter or leave in O(1) amortized time."],
+  ["Prefix Sum", "Array P where P[i] holds the sum of elements before i, letting any range sum [L..R] be answered in O(1) via P[R+1] - P[L]."],
+  ["Suffix Sum", "Cumulative array built right-to-left where S[i] holds the sum from index i to the end."],
+  ["Difference Array", "Array D where D[i] = A[i] - A[i-1], enabling O(1) range-add updates (D[L]+=v, D[R+1]-=v) reconstructed via prefix sum."],
+  ["Kadane's Algorithm", "O(n) DP/greedy scan for Maximum Subarray Sum: reset current sum to 0 (or start fresh at A[i]) whenever extending hurts."],
+  ["Floyd's Cycle Detection", "Tortoise-and-Hare two-pointer algorithm using slow (+1) and fast (+2) pointers to detect cycles in O(1) space."],
+  ["Tortoise and Hare", "Classic nickname for fast (+2) and slow (+1) pointers used for cycle detection and finding the middle node."],
+  ["K-Group Reversal", "Reversing consecutive blocks of k nodes in a linked list while stitching reversed sub-list boundaries cleanly."],
+  ["AVL Tree", "Self-balancing BST where every node maintains a Balance Factor in {-1, 0, +1} using LL, RR, LR, and RL rotations."],
+  ["Balance Factor", "In an AVL tree: height(left subtree) - height(right subtree). Values outside [-1, 1] trigger a rotation."],
+  ["Tree Rotation", "O(1) pointer restructuring (Left or Right rotation) that fixes AVL height imbalance while preserving BST in-order sequence."],
+  ["Red-Black Tree", "Self-balancing BST coloring nodes Red or Black with O(log n) worst-case height and fewer rotations on insert/delete than AVL."],
+  ["Min-Heap", "Complete binary tree stored in an array where every parent is <= both children; root is always the minimum."],
+  ["Max-Heap", "Complete binary tree stored in an array where every parent is >= both children; root is always the maximum."],
+  ["Heapify", "Restoring the heap invariant by sifting down (or building an entire heap bottom-up in O(n) time)."],
+  ["Heap Sort", "In-place O(n log n) unstable sort that builds a Max-Heap and repeatedly swaps the root to the sorted suffix."],
+  ["Priority Queue", "Abstract data type extracting the highest-priority (min or max) element in O(log n) time, typically backed by a binary heap."],
+  ["Hash Function", "Maps arbitrary keys into fixed array indices [0..M-1] deterministically and uniformly."],
+  ["Collision", "When two distinct keys map to the same hash bucket h(k1) == h(k2)."],
+  ["Linear Probing", "Open-addressing collision strategy scanning (h(k) + i) mod M sequentially; simple but causes primary clustering."],
+  ["Quadratic Probing", "Open-addressing collision strategy probing (h(k) + i²) mod M to avoid primary clustering."],
+  ["Separate Chaining", "Collision handling where each hash bucket stores a linked list (or bucket chain) of colliding entries."],
+  ["Load Factor", "Ratio alpha = n / M (items stored divided by table size); high alpha increases expected collisions and triggers rehashing."],
+  ["Adjacency Matrix", "V x V 2D matrix storing edge weights; O(1) edge lookup but O(V²) space."],
+  ["Adjacency List", "Array of V neighbor lists storing only present edges; O(V + E) space, ideal for sparse graphs."],
+  ["Directed Graph", "Graph where edges have orientation (u -> v does not imply v -> u)."],
+  ["Weighted Graph", "Graph whose edges carry numerical weights/costs used in shortest-path and MST algorithms."],
+  ["Connected Components", "Maximal subgraphs of an undirected graph in which any two vertices have a path between them."],
+  ["Dijkstra's Algorithm", "Greedy shortest-path algorithm from a source using a min-priority queue; O((V+E) log V), requires non-negative weights."],
+  ["Bellman-Ford", "Relaxes all E edges V-1 times in O(V·E); supports negative weights and detects negative-weight cycles on pass V."],
+  ["Negative Weight Cycle", "A directed cycle whose total edge weight sum is < 0, making shortest paths undefined (-infinity)."],
+  ["Minimum Spanning Tree", "Subset of V-1 edges connecting all vertices of a weighted undirected graph with minimum total edge weight."],
+  ["Kruskal's Algorithm", "Edge-greedy MST algorithm: sort edges by weight and add each edge that connects two distinct components via Union-Find."],
+  ["Prim's Algorithm", "Vertex-greedy MST algorithm: grow a single tree from a start vertex by repeatedly picking the cheapest crossing edge via a min-heap."],
+  ["Union-Find", "Disjoint Set Union (DSU) structure supporting near-O(1) find and union with path compression and union by rank."],
 ];
+
+// ── DSA 2 QUIZ BANK (Modules I–V) ──
+export const DSA2_QUIZ = [
+  // Module I: Array Optimization
+  { q: "In Two Sum II on a sorted array, if arr[L] + arr[R] > target, what is the optimal pointer move?", o: ["Decrement R (R--)", "Increment L (L++)", "Increment both L and R", "Reset L to 0"], c: "A" },
+  { q: "Why does the converging Two-Pointer technique work for Container With Most Water?", o: ["Moving the shorter wall gives the only chance of finding a taller boundary", "Moving the taller wall always increases width", "The array must be sorted first", "It checks all O(n²) pairs"], c: "A" },
+  { q: "What distinguishes a Variable Sliding Window from a Fixed Sliding Window?", o: ["The right pointer expands and the left pointer shrinks dynamically based on a constraint", "Variable windows only work on sorted arrays", "Fixed windows always run in O(n²) time", "Variable windows never revisit elements"], c: "A" },
+  { q: "After building a 1-indexed Prefix Sum array P (where P[0] = 0), what is the sum of subarray [L..R] (0-indexed)?", o: ["P[R + 1] - P[L]", "P[R] - P[L]", "P[R] + P[L]", "P[R - 1] - P[L + 1]"], c: "A" },
+  { q: "How do Difference Arrays perform a range increment +val on [L..R]?", o: ["diff[L] += val and diff[R + 1] -= val", "Loop from L to R adding val", "Only update diff[L] += val", "Multiply every element by val"], c: "A" },
+  { q: "How is a Suffix Sum array built?", o: ["Right-to-left: suffix[i] = arr[i] + suffix[i + 1]", "Left-to-right: suffix[i] = arr[i] + suffix[i - 1]", "By sorting the array first", "Using a min-heap"], c: "A" },
+  { q: "In Kadane's algorithm for Maximum Subarray Sum, when currentSum becomes negative, what do we do?", o: ["Reset currentSum to 0 (or start fresh at the next element)", "Stop the algorithm immediately", "Return 0 as the final answer", "Reverse the array"], c: "A" },
+  { q: "For Maximum Sum Circular Subarray, the wrap-around candidate equals:", o: ["totalSum - minSubarraySum (when at least one element is positive)", "totalSum + maxSubarraySum", "maxSubarraySum / 2", "prefix[0] + suffix[n-1]"], c: "A" },
+
+  // Module II: Advanced Linked Lists
+  { q: "Which pointers are tracked in the standard iterative in-place Reverse Linked List?", o: ["prev, curr, and next", "left, mid, and right", "head and root only", "front and rear indices"], c: "A" },
+  { q: "In Floyd's Cycle Detection, how fast do the slow and fast pointers move?", o: ["slow advances 1 node per step, fast advances 2 nodes per step", "slow moves 2 nodes, fast moves 3 nodes", "Both move 1 node from opposite ends", "fast jumps randomly"], c: "A" },
+  { q: "Once slow and fast meet inside a cycle, how does Floyd's algorithm locate the exact start of the loop?", o: ["Reset slow to head and advance both slow and fast by 1 step until they meet", "Walk fast backwards until null", "Delete the meeting node directly", "Sort the node values"], c: "A" },
+  { q: "To remove the Nth node from the end of a singly linked list in ONE pass, what gap separates fast and slow?", o: ["fast starts n steps ahead of slow", "fast starts at the tail", "slow moves twice as fast", "n/2 nodes"], c: "A" },
+  { q: "When reversing a linked list in groups of K, what should happen to a trailing group with fewer than K nodes (LeetCode 25)?", o: ["Leave the remaining nodes as-is in their original order", "Delete the remaining nodes", "Pad with zeros", "Reverse them twice"], c: "A" },
+  { q: "What is the time and auxiliary space complexity of merging two sorted linked lists iteratively using a dummy node?", o: ["O(n + m) time, O(1) auxiliary space", "O(n log n) time, O(n) space", "O(n * m) time, O(1) space", "O(n + m) time, O(n + m) space"], c: "A" },
+
+  // Module III: Advanced Trees & Heaps
+  { q: "Which traversal deletes/frees a binary tree safely from bottom to top?", o: ["Post-order (left, right, node)", "Pre-order (node, left, right)", "In-order (left, node, right)", "Level-order (BFS)"], c: "A" },
+  { q: "When deleting a BST node that has TWO children, what replaces its key before recursive deletion?", o: ["Its in-order successor (smallest key in right subtree) or in-order predecessor", "Always the root of the entire tree", "Its left child's left leaf", "Any random leaf"], c: "A" },
+  { q: "What is the allowed Balance Factor range for every node in a valid AVL Tree?", o: ["-1, 0, or +1", "-2 to +2", "0 only", "Any even integer"], c: "A" },
+  { q: "A Left-Right (LR) imbalance in an AVL tree is fixed by:", o: ["Left rotation on the left child, followed by Right rotation on the unbalanced node", "A single Left rotation on the root", "A single Right rotation on the root", "Swapping the root with a leaf"], c: "A" },
+  { q: "Why do standard libraries (e.g. C++ std::map) often prefer Red-Black Trees over AVL Trees?", o: ["Red-Black Trees require at most 2 rotations on insert/delete, speeding up frequent mutations", "AVL Trees cannot store integers", "Red-Black Trees are O(1) search", "AVL Trees do not allow deletions"], c: "A" },
+  { q: "In a 0-indexed array representation of a Binary Heap, what are the children of node at index i?", o: ["2i + 1 and 2i + 2", "i + 1 and i + 2", "2i and 2i + 1", "i/2 and i*2"], c: "A" },
+  { q: "What is the tight time complexity of building a Heap bottom-up via Floyd's Heapify?", o: ["O(n)", "O(n log n)", "O(n²)", "O(log n)"], c: "A" },
+  { q: "What are the time and auxiliary space complexities of in-place Heap Sort?", o: ["O(n log n) time, O(1) auxiliary space", "O(n²) time, O(1) space", "O(n log n) time, O(n) space", "O(n) time, O(n) space"], c: "A" },
+
+  // Module IV: Hashing & Graph Representation
+  { q: "Which collision-handling problem specifically plagues Linear Probing as clusters of filled slots merge?", o: ["Primary clustering", "Negative weight cycles", "Stack overflow", "Tree skew"], c: "A" },
+  { q: "How does Quadratic Probing resolve collisions differently from Linear Probing?", o: ["It probes at offsets +1², +2², +3²... mod M instead of +1, +2, +3...", "It builds an AVL tree in every bucket", "It rejects keys on first collision", "It sorts keys after every insert"], c: "A" },
+  { q: "In Separate Chaining, what is the expected lookup time when load factor alpha = n / M is kept O(1)?", o: ["O(1) average", "O(n) average", "O(n log n) average", "O(V²) average"], c: "A" },
+  { q: "What is the space complexity of an Adjacency Matrix vs an Adjacency List for a graph with V vertices and E edges?", o: ["Matrix: O(V²), List: O(V + E)", "Matrix: O(V + E), List: O(V²)", "Both use O(E)", "Both use O(V log V)"], c: "A" },
+  { q: "Which graph representation checks whether edge (u, v) exists in O(1) time regardless of degree?", o: ["Adjacency Matrix", "Adjacency List", "Edge List", "Disjoint Set"], c: "A" },
+
+  // Module V: Graph Algorithms
+  { q: "Which data structure drives Breadth-First Search (BFS) and finds shortest paths in unweighted graphs?", o: ["Queue (FIFO)", "Stack (LIFO)", "Min-Heap", "Union-Find"], c: "A" },
+  { q: "How can you count the number of Connected Components in an undirected graph?", o: ["Run BFS or DFS from every unvisited vertex and increment the count once per launch", "Run Dijkstra once from vertex 0", "Count total edges minus vertices", "Use binary search"], c: "A" },
+  { q: "Why can Dijkstra's algorithm fail when edges have negative weights?", o: ["Greedy assumption breaks: a finalized vertex might later receive a shorter path via a negative edge", "Dijkstra uses a stack instead of a queue", "Priority queues cannot store negative integers", "It only works on trees"], c: "A" },
+  { q: "How does Bellman-Ford detect a Negative Weight Cycle?", o: ["Perform an extra V-th relaxation pass over all edges; if any distance still decreases, a negative cycle exists", "Check if any single edge weight is < 0", "Sort edges descending", "Run BFS from the sink"], c: "A" },
+  { q: "How many edges does a Minimum Spanning Tree (MST) of a connected graph with V vertices contain?", o: ["V - 1", "V", "E / 2", "V + E"], c: "A" },
+  { q: "Which data structure does Kruskal's algorithm rely on to prevent cycles while greedily adding lightest edges?", o: ["Union-Find (Disjoint Set Union)", "Stack", "Adjacency Matrix", "Hash Map"], c: "A" },
+  { q: "When is Prim's algorithm with a binary heap typically preferred over Kruskal's?", o: ["On dense graphs where E is large relative to V", "Only on disconnected graphs", "When negative cycles must be found", "When edges are already sorted in an array"], c: "A" },
+];
+
+// ── DSA 2 MODULE FLASHCARDS (Modules I–V) ──
+export const DSA2_MODULE_CARDS = [
+  // Module I — Array Optimization
+  ["DSA 2 · Module I — Array Optimization", "When does the Two-Pointer technique apply?", "On sorted arrays, monotonic properties, or when scanning with converging (L/R) or lagging (slow/fast) pointers in O(n) time and O(1) space."],
+  ["DSA 2 · Module I — Array Optimization", "Two Sum II (sorted): why move L++ when sum < target and R-- when sum > target?", "Moving L right can only increase the sum; moving R left can only decrease it, eliminating impossible pairs in O(1) per step."],
+  ["DSA 2 · Module I — Array Optimization", "Container With Most Water: why always move the shorter vertical line?", "Area = width * min(h[L], h[R]). Moving the taller line reduces width without raising min height; only moving the shorter line can improve area."],
+  ["DSA 2 · Module I — Array Optimization", "Fixed vs Variable Sliding Window?", "Fixed maintains exact length k (subtract outgoing arr[i-k], add incoming arr[i]). Variable expands R and shrinks L whenever a constraint breaks."],
+  ["DSA 2 · Module I — Array Optimization", "Longest Substring Without Repeating Characters — core invariant?", "Window [L..R] holds all unique characters; on duplicate at s[R], advance L past its previous index (or shrink until frequency <= 1)."],
+  ["DSA 2 · Module I — Array Optimization", "Prefix Sum range query formula (0-indexed array)?", "Build P[0]=0, P[i+1]=P[i]+A[i]. Then sum(L..R) = P[R+1] - P[L] in O(1) time."],
+  ["DSA 2 · Module I — Array Optimization", "Difference Array: how to add +v to range [L..R] in O(1)?", "Set diff[L] += v and diff[R+1] -= v (if R+1 < n), then take a single prefix sum pass at the end."],
+  ["DSA 2 · Module I — Array Optimization", "Suffix Sum array — construction & use?", "Built right-to-left: S[n-1]=A[n-1], S[i]=A[i]+S[i+1]. Useful for pivot/equilibrium index and suffix products without division."],
+  ["DSA 2 · Module I — Array Optimization", "Kadane's Algorithm recurrence?", "curr = max(arr[i], curr + arr[i]); best = max(best, curr). O(n) time, O(1) space — resets whenever prefix hurts."],
+  ["DSA 2 · Module I — Array Optimization", "Maximum Sum Circular Subarray trick?", "Answer is max(normalMaxKadane, totalSum - minKadane) unless all elements are negative (then return normalMaxKadane)."],
+
+  // Module II — Advanced Linked Lists
+  ["DSA 2 · Module II — Advanced Linked Lists", "Iterative Reverse Linked List — 3 pointers?", "Initialize prev=null, curr=head. Each step: nxt=curr.next; curr.next=prev; prev=curr; curr=nxt. Return prev."],
+  ["DSA 2 · Module II — Advanced Linked Lists", "Merge Two Sorted Linked Lists — why use a dummy node?", "Dummy avoids special-casing an empty head; attach smaller of l1/l2 to tail, advance, and return dummy.next."],
+  ["DSA 2 · Module II — Advanced Linked Lists", "Reverse Nodes in K-Group — key step?", "Check if >= k nodes remain; reverse that block of k, connect previous group's tail to new head, and link old head to remaining list."],
+  ["DSA 2 · Module II — Advanced Linked Lists", "Floyd's Cycle Detection (Tortoise & Hare)?", "Move slow by 1 and fast by 2. If fast reaches null, no cycle; if slow == fast, a cycle exists."],
+  ["DSA 2 · Module II — Advanced Linked Lists", "Finding loop entry & removing a loop in a linked list?", "Once slow == fast, reset slow=head and move both by 1; they meet at loop start. Track fast's predecessor to set pred.next = null."],
+  ["DSA 2 · Module II — Advanced Linked Lists", "Find middle node in one pass?", "Slow moves 1 step, fast moves 2 steps; when fast (or fast.next) hits null, slow points to the middle."],
+  ["DSA 2 · Module II — Advanced Linked Lists", "Delete Nth node from end in one pass?", "Use dummy -> head; advance fast n+1 steps ahead of slow, then move both together until fast is null; slow.next = slow.next.next."],
+  ["DSA 2 · Module II — Advanced Linked Lists", "Rotate Linked List right by k places?", "Compute length n, link tail to head to form a ring, walk n - (k % n) steps, and break the ring."],
+
+  // Module III — Advanced Trees & Heaps
+  ["DSA 2 · Module III — Advanced Trees & Heaps", "How does the recursive call stack behave during tree traversals?", "DFS pushes left/right calls onto the call stack up to tree height h (O(h) space); Pre/In/Post differ only in when the node itself is processed."],
+  ["DSA 2 · Module III — Advanced Trees & Heaps", "Three cases of BST Deletion?", "1) Leaf: remove directly. 2) One child: bypass node to its child. 3) Two children: copy in-order successor (min of right subtree) and delete successor."],
+  ["DSA 2 · Module III — Advanced Trees & Heaps", "AVL Balance Factor & when rotations trigger?", "BF = height(left) - height(right). Valid range is {-1, 0, +1}; |BF| = 2 triggers LL, RR, LR, or RL rotations in O(1)."],
+  ["DSA 2 · Module III — Advanced Trees & Heaps", "AVL LL vs RR vs LR vs RL rotations?", "LL: Right rotate. RR: Left rotate. LR: Left rotate left-child then Right rotate node. RL: Right rotate right-child then Left rotate node."],
+  ["DSA 2 · Module III — Advanced Trees & Heaps", "Red-Black Tree vs AVL Tree trade-off?", "AVL is more strictly balanced (faster lookups); Red-Black allows height up to 2·log2(n+1) with <=2 rotations on insert/delete (faster mutations)."],
+  ["DSA 2 · Module III — Advanced Trees & Heaps", "Heap array index formulas (0-indexed)?", "parent(i) = floor((i-1)/2), left(i) = 2i+1, right(i) = 2i+2."],
+  ["DSA 2 · Module III — Advanced Trees & Heaps", "Heap Insert (Sift-Up) vs Extract Root (Sift-Down)?", "Insert appends at end and bubbles up while violating heap order O(log n). Extract swaps root with last, pops last, and sifts down O(log n)."],
+  ["DSA 2 · Module III — Advanced Trees & Heaps", "Why is bottom-up Heapify O(n) instead of O(n log n)?", "Half the nodes are leaves (0 work), a quarter sift down <=1 level, etc.; the geometric series sums to <= 2n operations."],
+  ["DSA 2 · Module III — Advanced Trees & Heaps", "Heap Sort steps & complexity?", "1) Build Max-Heap O(n). 2) Swap root to end and sift-down n-1 times O(n log n). Total O(n log n) worst-case, O(1) extra space, not stable."],
+
+  // Module IV — Hashing & Graph Representation
+  ["DSA 2 · Module IV — Hashing & Graphs", "What makes a good Hash Function?", "Deterministic, O(1) to compute, and spreads keys uniformly across [0..M-1] (e.g. prime table size M in division method)."],
+  ["DSA 2 · Module IV — Hashing & Graphs", "Linear Probing vs Quadratic Probing?", "Linear steps +1,+2,+3 (causes primary clustering). Quadratic steps +1,+4,+9 (reduces primary clustering; needs prime M and alpha <= 0.5)."],
+  ["DSA 2 · Module IV — Hashing & Graphs", "Separate Chaining pros & cons?", "Handles high load factors alpha > 1 gracefully and simple deletions; uses extra pointer memory per node."],
+  ["DSA 2 · Module IV — Hashing & Graphs", "Adjacency Matrix vs Adjacency List?", "Matrix: O(V²) space, O(1) edge lookup, great for dense graphs. List: O(V+E) space, O(degree) neighbor scan, great for sparse graphs."],
+  ["DSA 2 · Module IV — Hashing & Graphs", "Representing Weighted & Directed Graphs?", "Directed stores edge u->v only (not v->u). Weighted stores (neighbor, weight) pairs in Adjacency Lists or weight w instead of 1 in Matrix."],
+
+  // Module V — Graph Algorithms
+  ["DSA 2 · Module V — Graph Algorithms", "BFS algorithm & key property?", "Uses a Queue + visited set; explores wave-by-wave in O(V+E) and guarantees shortest path in unweighted graphs."],
+  ["DSA 2 · Module V — Graph Algorithms", "DFS algorithm & applications?", "Uses Recursion or Stack + visited set in O(V+E); used for cycle detection, topological sort, and connected components."],
+  ["DSA 2 · Module V — Graph Algorithms", "Dijkstra's Algorithm & limitation?", "Greedy shortest path from source using a Min-Priority Queue in O((V+E) log V); fails if any edge has negative weight."],
+  ["DSA 2 · Module V — Graph Algorithms", "Bellman-Ford Algorithm & Negative Cycle check?", "Relaxes all E edges V-1 times in O(V·E). If a V-th pass still relaxes any edge, a reachable negative-weight cycle exists."],
+  ["DSA 2 · Module V — Graph Algorithms", "Kruskal's MST Algorithm?", "Sort all edges ascending by weight; iterate edges and union endpoints using DSU if they belong to different components until V-1 edges chosen. O(E log E)."],
+  ["DSA 2 · Module V — Graph Algorithms", "Prim's MST Algorithm?", "Start from any vertex, use a Min-Heap of crossing edges to repeatedly pull the cheapest unvisited vertex into the MST. O((V+E) log V)."],
+];
+
 
 /* ═══════════════════════════ APTITUDE SUBJECT ═══════════════════════════ */
 // Quantitative aptitude (from class notes). Exams: Aptitude-I DILR (MCQ + Theory).

@@ -1,18 +1,53 @@
 import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { AnimatePresence, MotionConfig, motion, Reorder, useMotionValue, useTransform } from "framer-motion";
 import {
   Brain, Target, Settings, ArrowLeft, Check, X, Plus, Globe, Trophy,
   ChevronRight, ChevronLeft, Hash, Calendar, Clock, Users, MessageSquare, Smile,
   GraduationCap, User, CheckSquare, FileText, Languages, ArrowLeftRight,
   RotateCcw, Pencil, ClipboardPaste, Loader2, AlertCircle, BookOpen,
-  Shuffle, Sparkles, Search, Trash2, RefreshCw, ListChecks, Layers, Moon, Sun,
+  Shuffle, Search, Trash2, RefreshCw, ListChecks, Layers, Moon, Sun,
   Lightbulb, Send, Cpu, Atom, ChevronDown, Wand2, MessageCircle, Code,
-  Download, Upload, Database, HelpCircle, Binary, Play, Pause, SkipForward, BookText, GitBranch,
-  Network, LineChart, Calculator, Crown, Users as UsersIcon,
+  Download, Upload, Database, HelpCircle, Binary, Play, BookText,
+  LineChart, Calculator, Crown, Compass, Flame, Heart, Infinity as InfinityIcon,
+  Volume2, VolumeX, Bell, Lock, Gem, Zap, Star, Tag, Award, Terminal,
 } from "lucide-react";
 import { initFirebase, emailKey, cloudSave, cloudLoad, cloudLeaderboard, cloudAllPlayers, ADMIN_EMAIL } from "./firebase.js";
 import katex from "katex";
-import { DECKS, VERBS, TF, PASSAGES, EN2DE, REACT_QUIZ, LETTER_IDX, REACT_MODULE_CARDS, REACT_PROF_CARDS, DSA_QUIZ, DSA_MODULE_CARDS, DSA_PROF_CARDS, GLOSSARY, APTITUDE_QUIZ, APTITUDE_MODULE_CARDS, APTITUDE_PROBLEMS, APTITUDE_FORMULAS } from "./data.js";
+import {
+  DECKS, VERBS, TF, PASSAGES, EN2DE,
+  REACT_QUIZ, LETTER_IDX, REACT_MODULE_CARDS, REACT_PROF_CARDS,
+  DSA_QUIZ, DSA_MODULE_CARDS, DSA_PROF_CARDS, DSA2_QUIZ, DSA2_MODULE_CARDS,
+  GLOSSARY, APTITUDE_QUIZ, APTITUDE_MODULE_CARDS, APTITUDE_PROBLEMS, APTITUDE_FORMULAS,
+} from "./data.js";
+import { DSA_SECTIONS, CPP_BASICS_SECTION, findDsaLesson, buildMixedCppBlitzLesson } from "./data/dsaCurriculum.js";
+import {
+  SEM3_CURRICULUM,
+  AI_QUIZ,
+  SEPM_QUIZ,
+  ML_QUIZ,
+  AI_MODULE_CARDS,
+  SEPM_MODULE_CARDS,
+  ML_MODULE_CARDS,
+  buildSem3MixedBlitz,
+} from "./data/sem3Curriculum.js";
+import { CODING_PROBLEMS } from "./data/codingProblems.js";
+import { RenderVisualizer, VisualLabsGallery, VISUALIZERS, VISUALIZER_LIST } from "./components/visualizers/VisualizerRegistry.jsx";
+import { AlgoMascot, StudioAvatarToken, DuoBtn, DuoProgressBar, HeartsPill, StreakPill, GemsPill } from "./components/duolingo/Mascot.jsx";
+import { DuoOnboarding } from "./components/duolingo/DuoOnboarding.jsx";
+import { InstallAppModal, isStandaloneMode } from "./components/duolingo/InstallAppModal.jsx";
+import { UnitGuidebook } from "./components/duolingo/UnitGuidebook.jsx";
+import { LearningPath } from "./components/duolingo/LearningPath.jsx";
+import { LessonRunner } from "./components/duolingo/LessonRunner.jsx";
+import { loadReminders, saveReminders, useReminderScheduler, StreakNudgeBanner, ReminderModal } from "./components/duolingo/ReminderSystem.jsx";
+import {
+  AppleSegmentedControl,
+  AppleSheetModal,
+  AppleToast,
+} from "./components/duolingo/ApplePrimitives.jsx";
+import { APPLE_SPRING_SNAPPY, VIEW_VARIANTS } from "./utils/appleMotion.js";
+import { playDuoSfx as playSfx, setSoundEnabled } from "./utils/duoAudio.js";
+import { CodingPracticeArena } from "./components/practice/CodingPracticeArena.jsx";
 
 /* ═══════════════════════════ PURE HELPERS ═══════════════════════════ */
 
@@ -25,22 +60,24 @@ function shuffle(arr) {
   return a;
 }
 function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
-// Shrink the font for long flashcard text so it doesn't overflow the card.
+function isTypingTarget() {
+  const tag = document.activeElement?.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || document.activeElement?.isContentEditable;
+}
 function fitText(s, big = true) {
   const n = (s || "").length;
   if (n > 140) return "text-sm";
-  if (n > 90)  return "text-base";
-  if (n > 50)  return "text-lg";
-  if (n > 26)  return "text-xl";
+  if (n > 90) return "text-base";
+  if (n > 50) return "text-lg";
+  if (n > 26) return "text-xl";
   return big ? "text-2xl" : "text-xl";
 }
-function pad2(n)   { return n < 10 ? "0" + n : "" + n; }
-function todayStr(){ return new Date().toISOString().slice(0, 10); }
-function yesterdayStr(){ return new Date(Date.now() - 86400000).toISOString().slice(0, 10); }
-// Advance the daily streak when the user studies; returns the updated streak object.
+function pad2(n) { return n < 10 ? "0" + n : "" + n; }
+function todayStr() { return new Date().toISOString().slice(0, 10); }
+function yesterdayStr() { return new Date(Date.now() - 86400000).toISOString().slice(0, 10); }
 function bumpStreak(streak) {
   const today = todayStr();
-  if (streak && streak.lastDay === today) return streak;          // already counted today
+  if (streak && streak.lastDay === today) return streak;
   const count = streak && streak.lastDay === yesterdayStr() ? streak.count + 1 : 1;
   return { count, lastDay: today };
 }
@@ -48,82 +85,52 @@ function bumpStreak(streak) {
 function n2g(n) {
   if (n === 0) return "null";
   if (n === 100) return "hundert";
-  const ones =  ["","eins","zwei","drei","vier","fünf","sechs","sieben","acht","neun"];
-  const onesC = ["","ein", "zwei","drei","vier","fünf","sechs","sieben","acht","neun"];
-  const teens = ["zehn","elf","zwölf","dreizehn","vierzehn","fünfzehn","sechzehn","siebzehn","achtzehn","neunzehn"];
-  const tens  = {2:"zwanzig",3:"dreißig",4:"vierzig",5:"fünfzig",6:"sechzig",7:"siebzig",8:"achtzig",9:"neunzig"};
-  if (n < 10)  return ones[n];
-  if (n < 20)  return teens[n - 10];
+  const ones = ["", "eins", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun"];
+  const onesC = ["", "ein", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun"];
+  const teens = ["zehn", "elf", "zwölf", "dreizehn", "vierzehn", "fünfzehn", "sechzehn", "siebzehn", "achtzehn", "neunzehn"];
+  const tens = { 2: "zwanzig", 3: "dreißig", 4: "vierzig", 5: "fünfzig", 6: "sechzig", 7: "siebzig", 8: "achtzig", 9: "neunzig" };
+  if (n < 10) return ones[n];
+  if (n < 20) return teens[n - 10];
   const t = Math.floor(n / 10), u = n % 10;
   return u === 0 ? tens[t] : onesC[u] + "und" + tens[t];
 }
-
 function nxt12(h) { return h >= 12 ? 1 : h + 1; }
-
 function timeInformal(h, m) {
   const H = n2g(h), N = n2g(nxt12(h));
-  if (m === 0)  return H + " Uhr";
+  if (m === 0) return H + " Uhr";
   if (m === 15) return "Viertel nach " + H;
   if (m === 30) return "halb " + N;
   if (m === 45) return "Viertel vor " + N;
   return m < 30 ? n2g(m) + " nach " + H : n2g(60 - m) + " vor " + N;
 }
-
-// Returns a translate object {items:[{key,val}]} or null, for time expressions
 function timeTranslate(h, m) {
   if (m === 0) return null;
-  const H = n2g(h), N = n2g(nxt12(h));
-  const nh = nxt12(h);
-  if (m === 15) return { items: [
-    { key: "Expression", val: "Viertel nach " + H },
-    { key: "Breakdown", val: "Viertel (quarter) nach (past) " + H + " (" + h + ")" },
-  ]};
-  if (m === 30) return { items: [
-    { key: "Expression", val: "halb " + N },
-    { key: "Breakdown", val: "halb = halfway to " + nh + " — NOT 'half past " + h + "'!" },
-  ]};
-  if (m === 45) return { items: [
-    { key: "Expression", val: "Viertel vor " + N },
-    { key: "Breakdown", val: "Viertel (quarter) vor (before) " + N + " (" + nh + ")" },
-  ]};
-  if (m < 30) return { items: [
-    { key: "Expression", val: n2g(m) + " nach " + H },
-    { key: "Rule", val: "[minutes] nach [hour] = past the hour" },
-  ]};
-  return { items: [
-    { key: "Expression", val: n2g(60 - m) + " vor " + N },
-    { key: "Rule", val: "[minutes] vor [hour] = before the next hour" },
-  ]};
+  const H = n2g(h), N = n2g(nxt12(h)), nh = nxt12(h);
+  if (m === 15) return { items: [{ key: "Expression", val: "Viertel nach " + H }, { key: "Breakdown", val: "Viertel (quarter) nach (past) " + H + " (" + h + ")" }] };
+  if (m === 30) return { items: [{ key: "Expression", val: "halb " + N }, { key: "Breakdown", val: "halb = halfway to " + nh + " — NOT 'half past " + h + "'!" }] };
+  if (m === 45) return { items: [{ key: "Expression", val: "Viertel vor " + N }, { key: "Breakdown", val: "Viertel (quarter) vor (before) " + N + " (" + nh + ")" }] };
+  if (m < 30) return { items: [{ key: "Expression", val: n2g(m) + " nach " + H }, { key: "Rule", val: "[minutes] nach [hour] = past the hour" }] };
+  return { items: [{ key: "Expression", val: n2g(60 - m) + " vor " + N }, { key: "Rule", val: "[minutes] vor [hour] = before the next hour" }] };
 }
-
-// Breakdown for compound numbers (21–99 non-round)
 function numTranslate(n) {
   if (n <= 20 || n % 10 === 0 || n >= 100) return null;
   const u = n % 10, t = Math.floor(n / 10);
-  const onesC = ["","ein","zwei","drei","vier","fünf","sechs","sieben","acht","neun"];
-  const tens = {2:"zwanzig",3:"dreißig",4:"vierzig",5:"fünfzig",6:"sechzig",7:"siebzig",8:"achtzig",9:"neunzig"};
-  return { items: [
-    { key: "Breakdown", val: onesC[u] + " (" + u + ") + und + " + tens[t] + " (" + (t * 10) + ") = " + n },
-    { key: "Rule", val: "German: units first, then 'und', then tens" },
-  ]};
+  const onesC = ["", "ein", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun"];
+  const tens = { 2: "zwanzig", 3: "dreißig", 4: "vierzig", 5: "fünfzig", 6: "sechzig", 7: "siebzig", 8: "achtzig", 9: "neunzig" };
+  return { items: [{ key: "Breakdown", val: onesC[u] + " (" + u + ") + und + " + tens[t] + " (" + (t * 10) + ") = " + n }, { key: "Rule", val: "German: units first, then 'und', then tens" }] };
 }
 
 /* ═══════════════════════════ SM-2 ENGINE ═══════════════════════════ */
 
 const MIN_EASE = 1.3;
 const DAY = 86400000;
-
 function uid() { return "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
-function r2(x)  { return Math.round(x * 100) / 100; }
-
+function r2(x) { return Math.round(x * 100) / 100; }
 function newCard(front, back, deck, note, id, subject = "german") {
   return { id: id || uid(), front, back, deck: deck || "My Notes", note: note || null, subject,
     ease: 2.5, interval: 0, reps: 0, lapses: 0, due: 0, state: "new", created: Date.now() };
 }
-
-// Fixed review steps (in ms): Again = now, Hard = 10 min, Good = 1 hr, Easy = 1 day.
 const STEP_MS = { again: 0, hard: 10 * 60000, good: 60 * 60000, easy: DAY };
-
 function schedule(card, rating) {
   let { ease, reps, lapses } = card;
   if (rating === "again") { reps = 0; lapses += 1; ease = Math.max(MIN_EASE, r2(ease - 0.2)); }
@@ -133,25 +140,21 @@ function schedule(card, rating) {
     reps += 1;
   }
   const ms = STEP_MS[rating] ?? 0;
-  const interval = ms / DAY; // days (fractional for sub-day steps)
+  const interval = ms / DAY;
   const state = rating === "again" ? "learning" : reps >= 2 ? "review" : "learning";
-  const due = Date.now() + ms;
-  return { ...card, ease: r2(ease), interval, reps, lapses, state, due };
+  return { ...card, ease: r2(ease), interval, reps, lapses, state, due: Date.now() + ms };
 }
-
 function prevInt(card, rating) { return schedule(card, rating).interval; }
-
 function fmtInt(days) {
   if (days <= 0) return "now";
   const mins = days * 1440;
-  if (mins < 60)  return Math.round(mins) + "m";
+  if (mins < 60) return Math.round(mins) + "m";
   const hrs = days * 24;
-  if (hrs < 24)   return Math.round(hrs) + "h";
-  if (days < 30)  return Math.round(days) + "d";
+  if (hrs < 24) return Math.round(hrs) + "h";
+  if (days < 30) return Math.round(days) + "d";
   if (days < 365) return Math.round(days / 30) + "mo";
   return (days / 365).toFixed(1) + "y";
 }
-
 function relTime(due) {
   const d = due - Date.now();
   if (d <= 0) return "now";
@@ -162,35 +165,24 @@ function relTime(due) {
   return days === 1 ? "tomorrow" : "in " + days + " d";
 }
 
-/* ═══════════════════════════ PERSISTENCE ═══════════════════════════ */
+/* ═══════════════════════════ PERSISTENCE & MIGRATION ═══════════════════════════ */
 
 const KEY = "srs_german_a1_v1";
 function hasSandboxStore() { return typeof window !== "undefined" && window.storage && typeof window.storage.get === "function"; }
-function hasLocalStore() {
-  try { return typeof window !== "undefined" && !!window.localStorage; }
-  catch { return false; }
-}
+function hasLocalStore() { try { return typeof window !== "undefined" && !!window.localStorage; } catch { return false; } }
 function hasStore() { return hasSandboxStore() || hasLocalStore(); }
-
-// Durable localStorage is the source of truth (survives app updates/redeploys).
-// The sandbox/preview store (window.storage) is ephemeral — it's only a fallback,
-// and we mirror writes to it so the preview stays in sync.
 async function loadData() {
-  if (hasLocalStore()) {
-    try { const v = window.localStorage.getItem(KEY); if (v) return JSON.parse(v); } catch {}
-  }
-  if (hasSandboxStore()) {
-    try { const r = await window.storage.get(KEY, false); if (r) return JSON.parse(r.value); } catch {}
-  }
+  if (hasLocalStore()) { try { const v = window.localStorage.getItem(KEY); if (v) return JSON.parse(v); } catch {} }
+  if (hasSandboxStore()) { try { const r = await window.storage.get(KEY, false); if (r) return JSON.parse(r.value); } catch {} }
   return null;
 }
 async function persist(d) {
   const json = JSON.stringify(d);
-  if (hasLocalStore())   { try { window.localStorage.setItem(KEY, json); } catch {} }
+  if (hasLocalStore()) { try { window.localStorage.setItem(KEY, json); } catch {} }
   if (hasSandboxStore()) { try { await window.storage.set(KEY, json, false); } catch {} }
 }
 async function clearData() {
-  if (hasLocalStore())   { try { window.localStorage.removeItem(KEY); } catch {} }
+  if (hasLocalStore()) { try { window.localStorage.removeItem(KEY); } catch {} }
   if (hasSandboxStore()) { try { await window.storage.delete(KEY, false); } catch {} }
 }
 
@@ -198,70 +190,58 @@ function seedCards() {
   const out = [];
   let si = 0;
   const add = (front, back, deck, note) => out.push(newCard(front, back, deck, note, "s" + si++));
-  // vocab decks
   const groups = [
-    ["Self-Intro","selfintro"],["Greetings","greetings"],["Farewells","farewells"],
-    ["Wie geht's","mood"],["Questions","questions"],["Days","days"],["Months","months"],
-    ["Family","family"],["Hobbies","hobbies"],["Time","time"],["Phrases","phrases"],
+    ["Self-Intro", "selfintro"], ["Greetings", "greetings"], ["Farewells", "farewells"],
+    ["Wie geht's", "mood"], ["Questions", "questions"], ["Days", "days"], ["Months", "months"],
+    ["Family", "family"], ["Hobbies", "hobbies"], ["Time", "time"], ["Phrases", "phrases"],
   ];
   groups.forEach(([d, k]) => DECKS[k].forEach((c) => add(c.en, c.de, d, c.note)));
-  // countries
   DECKS.countries.forEach((c) => add("Language in " + c.de + "?", c.lang, "Languages", c.note));
-  // verbs
   VERBS.forEach((v) => Object.entries(v.f).forEach(([p, f]) => add(v.inf + " — " + p, f, "Verbs", v.m)));
-  // numbers 1-20 + round tens
-  [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,30,40,50,60,70,80,90,100]
-    .forEach((n) => add(String(n), n2g(n), "Numbers"));
+  [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,30,40,50,60,70,80,90,100].forEach((n) => add(String(n), n2g(n), "Numbers"));
   return out;
 }
 
-// React flashcards: MCQ-bank basics + the full syllabus module deck
 function seedReactCards() {
-  const basics = REACT_QUIZ.map((item, i) =>
-    newCard(item.q, item.o[LETTER_IDX[item.c]], "React Basics", null, "r" + i, "react"));
-  const modules = REACT_MODULE_CARDS.map(([deck, q, a], i) =>
-    newCard(q, a, "React · " + deck, null, "rm" + i, "react"));
-  const prof = REACT_PROF_CARDS.map(([deck, q, a], i) =>
-    newCard(q, a, "React · " + deck, null, "rp" + i, "react"));
+  const basics = REACT_QUIZ.map((item, i) => newCard(item.q, item.o[LETTER_IDX[item.c]], "React Basics", null, "r" + i, "react"));
+  const modules = REACT_MODULE_CARDS.map(([deck, q, a], i) => newCard(q, a, "React · " + deck, null, "rm" + i, "react"));
+  const prof = REACT_PROF_CARDS.map(([deck, q, a], i) => newCard(q, a, "React · " + deck, null, "rp" + i, "react"));
   return [...basics, ...modules, ...prof];
 }
 
 function seedDsaCards() {
-  const basics = DSA_QUIZ.map((item, i) =>
-    newCard(item.q, item.o[LETTER_IDX[item.c]], "DSA Basics", null, "d" + i, "dsa"));
-  const modules = DSA_MODULE_CARDS.map(([deck, q, a], i) =>
-    newCard(q, a, "DSA · " + deck, null, "dm" + i, "dsa"));
-  const prof = DSA_PROF_CARDS.map(([deck, q, a], i) =>
-    newCard(q, a, "DSA · " + deck, null, "dp" + i, "dsa"));
-  return [...basics, ...modules, ...prof];
+  const basics = DSA_QUIZ.map((item, i) => newCard(item.q, item.o[LETTER_IDX[item.c]], "DSA Basics", null, "d" + i, "dsa"));
+  const modules = DSA_MODULE_CARDS.map(([deck, q, a], i) => newCard(q, a, "DSA · " + deck, null, "dm" + i, "dsa"));
+  const prof = DSA_PROF_CARDS.map(([deck, q, a], i) => newCard(q, a, "DSA · " + deck, null, "dp" + i, "dsa"));
+  const dsa2q = DSA2_QUIZ.map((item, i) => newCard(item.q, item.o[LETTER_IDX[item.c]], "DSA 2 · Concept Check", null, "d2q" + i, "dsa"));
+  const dsa2m = DSA2_MODULE_CARDS.map(([deck, q, a], i) => newCard(q, a, deck, null, "d2m" + i, "dsa"));
+  return [...basics, ...modules, ...prof, ...dsa2q, ...dsa2m];
 }
 
-function seedAptitudeCards() {
-  const basics = APTITUDE_QUIZ.map((item, i) =>
-    newCard(item.q, item.o[LETTER_IDX[item.c]], "Aptitude Basics", null, "a" + i, "aptitude"));
-  const modules = APTITUDE_MODULE_CARDS.map(([deck, q, a], i) =>
-    newCard(q, a, "Aptitude · " + deck, null, "am" + i, "aptitude"));
-  return [...basics, ...modules];
+function seedSem3Cards() {
+  return [
+    ...AI_MODULE_CARDS.map(([deck, q, a], i) => newCard(q, a, deck, null, "sai" + i, "ai")),
+    ...SEPM_MODULE_CARDS.map(([deck, q, a], i) => newCard(q, a, deck, null, "ssep" + i, "sepm")),
+    ...ML_MODULE_CARDS.map(([deck, q, a], i) => newCard(q, a, deck, null, "sml" + i, "ml")),
+  ];
 }
 
-// Aptitude is math — it's practiced via solve-mode/formulas/visuals, not SRS flashcards.
-function seedAll() { return [...seedCards(), ...seedReactCards(), ...seedDsaCards()]; }
+function seedAll() { return [...seedCards(), ...seedReactCards(), ...seedDsaCards(), ...seedSem3Cards()]; }
 
-/* ─── Gamification core ─── */
 function defaultGame() {
   return {
-    xp: 0, coins: 0,
-    achievements: {},                 // id -> ISO date unlocked
-    daily: { day: todayStr(), reviewed: 0, quizzes: 0, modules: 0, claimed: false },
-    history: {},                      // "YYYY-MM-DD" -> reviews that day
+    xp: 0, coins: 50,
+    achievements: {},
+    dailyGoalXp: 50,
+    daily: { day: todayStr(), reviewed: 0, quizzes: 0, modules: 0, dailyXp: 0, claimed: false },
+    history: {},
     longestStreak: 0,
-    stats: { reviews: 0, quizzes: 0, perfect: 0, correct: 0, bestQuizPct: 0, mostReviewsDay: 0 },
+    stats: { reviews: 0, quizzes: 0, perfect: 0, correct: 0, bestQuizPct: 0, mostReviewsDay: 0, lessons: 0 },
     cosmetics: { owned: [], equipped: { theme: "", cardBack: "", title: "" } },
-    flags: {},                        // misc one-time flags (subjects used, tutor used, etc.)
+    flags: {},
     sound: true,
   };
 }
-// Level curve: XP within level L = 100 + (L-1)*50 (L1→2 needs 100, L2→3 needs 150, …).
 function levelInfo(xp) {
   let L = 1, prev = 0, need = 100;
   while (xp >= prev + need) { prev += need; L++; need = 100 + (L - 1) * 50; }
@@ -269,173 +249,373 @@ function levelInfo(xp) {
 }
 const XP_REVIEW = { again: 2, hard: 4, good: 6, easy: 8 };
 const XP_QUIZ_CORRECT = 10, XP_PERFECT_BONUS = 50, COINS_PER_LEVEL = 25;
+const HEART_REGEN_MS = 15 * 60000;
 
-// Achievements — { id, name, desc, icon(emoji), tier, xp, coins, test(g, data) }
+function regenHearts(h) {
+  if (!h) return { count: 5, max: 5, unlimited: false, lastLostAt: null };
+  const max = h.max || 5;
+  if (h.count >= max || !h.lastLostAt) return { ...h, max };
+  const gained = Math.floor((Date.now() - h.lastLostAt) / HEART_REGEN_MS);
+  if (gained <= 0) return { ...h, max };
+  const nextCount = Math.min(max, h.count + gained);
+  return { ...h, max, count: nextCount, lastLostAt: nextCount >= max ? null : h.lastLostAt + gained * HEART_REGEN_MS };
+}
+
 const ACHIEVEMENTS = [
-  { id: "first_review", name: "First Step", desc: "Review your first card", tier: "bronze", icon: "👣", xp: 10, coins: 10, test: (g) => g.stats.reviews >= 1 },
-  { id: "rev_50", name: "Getting Warm", desc: "Review 50 cards", tier: "bronze", icon: "🔥", xp: 25, coins: 20, test: (g) => g.stats.reviews >= 50 },
-  { id: "rev_250", name: "Committed", desc: "Review 250 cards", tier: "silver", icon: "💪", xp: 60, coins: 50, test: (g) => g.stats.reviews >= 250 },
-  { id: "rev_1000", name: "Card Crusher", desc: "Review 1000 cards", tier: "gold", icon: "🏆", xp: 200, coins: 150, test: (g) => g.stats.reviews >= 1000 },
-  { id: "streak_3", name: "On a Roll", desc: "3-day streak", tier: "bronze", icon: "🔥", xp: 20, coins: 15, test: (g) => (g.longestStreak || 0) >= 3 },
-  { id: "streak_7", name: "Week Warrior", desc: "7-day streak", tier: "silver", icon: "📅", xp: 50, coins: 40, test: (g) => (g.longestStreak || 0) >= 7 },
-  { id: "streak_30", name: "Unstoppable", desc: "30-day streak", tier: "gold", icon: "⚡", xp: 150, coins: 120, test: (g) => (g.longestStreak || 0) >= 30 },
-  { id: "quiz_1", name: "Quiz Rookie", desc: "Finish a quiz", tier: "bronze", icon: "📝", xp: 15, coins: 10, test: (g) => g.stats.quizzes >= 1 },
-  { id: "quiz_perfect", name: "Flawless", desc: "Score 100% on a quiz", tier: "silver", icon: "💯", xp: 50, coins: 40, test: (g) => g.stats.perfect >= 1 },
-  { id: "quiz_10", name: "Quiz Master", desc: "Finish 10 quizzes", tier: "silver", icon: "🎯", xp: 60, coins: 50, test: (g) => g.stats.quizzes >= 10 },
-  { id: "lvl_5", name: "Level 5", desc: "Reach level 5", tier: "bronze", icon: "⭐", xp: 0, coins: 30, test: (g) => levelInfo(g.xp).level >= 5 },
-  { id: "lvl_10", name: "Level 10", desc: "Reach level 10", tier: "silver", icon: "🌟", xp: 0, coins: 60, test: (g) => levelInfo(g.xp).level >= 10 },
-  { id: "lvl_25", name: "Level 25", desc: "Reach level 25", tier: "gold", icon: "💫", xp: 0, coins: 200, test: (g) => levelInfo(g.xp).level >= 25 },
-  { id: "polyglot", name: "Polyglot", desc: "Study all three subjects", tier: "silver", icon: "🌍", xp: 40, coins: 30, test: (g, data) => new Set((data.cards || []).filter((c) => c.reps > 0).map((c) => c.subject)).size >= 3 },
-  { id: "tutor", name: "Curious", desc: "Use the AI tutor", tier: "bronze", icon: "🤖", xp: 15, coins: 10, test: (g) => !!g.flags.tutor },
-  { id: "viz", name: "Visual Learner", desc: "Open a DSA visualizer", tier: "bronze", icon: "📊", xp: 15, coins: 10, test: (g) => !!g.flags.viz },
-  { id: "rich", name: "Coin Hoarder", desc: "Bank 300 coins", tier: "silver", icon: "💰", xp: 0, coins: 0, test: (g) => g.coins >= 300 },
+  { id: "first_review", name: "First Step", desc: "Review your first card", tier: "bronze", Icon: CheckSquare, xp: 10, coins: 10, test: (g) => g.stats.reviews >= 1 },
+  { id: "first_lesson", name: "Pathfinder", desc: "Complete your first visual lesson", tier: "bronze", Icon: Compass, xp: 20, coins: 15, test: (g, d) => Object.keys(d.completedLessons || {}).length >= 1 },
+  { id: "dsa2_explorer", name: "DSA 2 Pioneer", desc: "Complete a DSA 2 Advanced lesson", tier: "silver", Icon: Zap, xp: 40, coins: 30, test: (g, d) => Object.keys(d.completedLessons || {}).some((id) => /^u(6|7|8|9|10)-/.test(id)) },
+  { id: "unit_boss", name: "Boss Slayer", desc: "Beat any Unit Boss challenge", tier: "silver", Icon: Crown, xp: 50, coins: 40, test: (g, d) => Object.keys(d.completedLessons || {}).some((id) => id.endsWith("-boss")) },
+  { id: "code_10", name: "Problem Solver", desc: "Solve 10 problems in Code 100", tier: "bronze", Icon: Code, xp: 30, coins: 25, test: (g, d) => Object.keys(d.codingSolved || {}).length >= 10 },
+  { id: "code_50", name: "Half Century", desc: "Solve 50 problems in Code 100", tier: "silver", Icon: Terminal, xp: 100, coins: 80, test: (g, d) => Object.keys(d.codingSolved || {}).length >= 50 },
+  { id: "code_100", name: "Centurion", desc: "Solve all 100 HR + LeetCode problems", tier: "gold", Icon: Trophy, xp: 300, coins: 250, test: (g, d) => Object.keys(d.codingSolved || {}).length >= 100 },
+  { id: "rev_50", name: "Getting Warm", desc: "Review 50 cards", tier: "bronze", Icon: Flame, xp: 25, coins: 20, test: (g) => g.stats.reviews >= 50 },
+  { id: "rev_250", name: "Committed", desc: "Review 250 cards", tier: "silver", Icon: Layers, xp: 60, coins: 50, test: (g) => g.stats.reviews >= 250 },
+  { id: "rev_1000", name: "Card Master", desc: "Review 1,000 cards", tier: "gold", Icon: Trophy, xp: 200, coins: 150, test: (g) => g.stats.reviews >= 1000 },
+  { id: "streak_3", name: "On a Roll", desc: "3-day streak", tier: "bronze", Icon: Flame, xp: 20, coins: 15, test: (g) => (g.longestStreak || 0) >= 3 },
+  { id: "streak_7", name: "Week Warrior", desc: "7-day streak", tier: "silver", Icon: Calendar, xp: 50, coins: 40, test: (g) => (g.longestStreak || 0) >= 7 },
+  { id: "streak_30", name: "Consistent", desc: "30-day streak", tier: "gold", Icon: Zap, xp: 150, coins: 120, test: (g) => (g.longestStreak || 0) >= 30 },
+  { id: "quiz_1", name: "Quiz Rookie", desc: "Finish a quiz", tier: "bronze", Icon: FileText, xp: 15, coins: 10, test: (g) => g.stats.quizzes >= 1 },
+  { id: "quiz_perfect", name: "Flawless", desc: "Score 100% on a quiz", tier: "silver", Icon: Award, xp: 50, coins: 40, test: (g) => g.stats.perfect >= 1 },
+  { id: "quiz_10", name: "Quiz Master", desc: "Finish 10 quizzes", tier: "silver", Icon: Target, xp: 60, coins: 50, test: (g) => g.stats.quizzes >= 10 },
+  { id: "lvl_5", name: "Level 5", desc: "Reach level 5", tier: "bronze", Icon: Star, xp: 0, coins: 30, test: (g) => levelInfo(g.xp).level >= 5 },
+  { id: "lvl_10", name: "Level 10", desc: "Reach level 10", tier: "silver", Icon: Star, xp: 0, coins: 60, test: (g) => levelInfo(g.xp).level >= 10 },
+  { id: "lvl_25", name: "Level 25", desc: "Reach level 25", tier: "gold", Icon: Crown, xp: 0, coins: 200, test: (g) => levelInfo(g.xp).level >= 25 },
+  { id: "polyglot", name: "Polyglot", desc: "Study all three flashcard subjects", tier: "silver", Icon: Globe, xp: 40, coins: 30, test: (g, data) => new Set((data.cards || []).filter((c) => c.reps > 0).map((c) => c.subject)).size >= 3 },
+  { id: "tutor", name: "Curious", desc: "Use the AI tutor", tier: "bronze", Icon: Cpu, xp: 15, coins: 10, test: (g) => !!g.flags.tutor },
+  { id: "viz", name: "Visual Learner", desc: "Open a DSA visualizer", tier: "bronze", Icon: LineChart, xp: 15, coins: 10, test: (g) => !!g.flags.viz },
+  { id: "rich", name: "Gem Vault", desc: "Bank 300 gems", tier: "silver", Icon: Gem, xp: 0, coins: 0, test: (g) => g.coins >= 300 },
 ];
 function checkAchievements(g, data) {
   return ACHIEVEMENTS.filter((a) => !g.achievements[a.id] && a.test(g, data));
 }
 
-// Coin shop — cosmetics. { id, type:'avatar'|'title', value, name, cost }
 const SHOP_ITEMS = [
-  { id: "av_owl",   type: "avatar", value: "🦉", name: "Owl",        cost: 80 },
-  { id: "av_rocket",type: "avatar", value: "🚀", name: "Rocket",     cost: 120 },
-  { id: "av_dragon",type: "avatar", value: "🐉", name: "Dragon",     cost: 200 },
-  { id: "av_crown", type: "avatar", value: "👑", name: "Crown",      cost: 400 },
-  { id: "ti_scholar",  type: "title", value: "Scholar",      name: "Title: Scholar",      cost: 100 },
-  { id: "ti_sensei",   type: "title", value: "Sensei",       name: "Title: Sensei",       cost: 250 },
+  { id: "av_owl", type: "avatar", value: "byte", name: "Byte keycap", cost: 80 },
+  { id: "av_rocket", type: "avatar", value: "nova", name: "Nova pointer", cost: 120 },
+  { id: "av_dragon", type: "avatar", value: "rex", name: "Rex node", cost: 200 },
+  { id: "av_crown", type: "avatar", value: "crown", name: "Mastery crest", cost: 400 },
+  { id: "ti_scholar", type: "title", value: "Scholar", name: "Title: Scholar", cost: 100 },
+  { id: "ti_sensei", type: "title", value: "Sensei", name: "Title: Sensei", cost: 250 },
   { id: "ti_grandmaster", type: "title", value: "Grandmaster", name: "Title: Grandmaster", cost: 500 },
 ];
-const DEFAULT_AVATAR = "🧠";
-const TIER_COL = { bronze: "text-amber-700 bg-amber-50 border-amber-200", silver: "text-stone-600 bg-stone-100 border-stone-300", gold: "text-yellow-700 bg-yellow-50 border-yellow-300" };
+const DEFAULT_AVATAR = "byte";
+const TIER_COL = {
+  bronze: "text-[var(--sem-warn)] bg-[var(--sem-warn-soft)] border-[var(--sem-warn-border)]",
+  silver: "text-[var(--text-secondary)] bg-[var(--bg-subtle)] border-[var(--border-strong)]",
+  gold: "text-[var(--accent-primary-ink)] bg-[var(--accent-primary-soft)] border-[var(--accent-primary-border)]",
+};
 
-function Confetti() {
-  const cols = ["#0d9488", "#f59e0b", "#f43f5e", "#0ea5e9", "#10b981", "#a78bfa"];
-  return (
-    <div className="fixed inset-0 pointer-events-none z-[60] overflow-hidden">
-      {Array.from({ length: 90 }, (_, i) => {
-        const size = 6 + Math.random() * 7;
-        return <span key={i} style={{ position: "absolute", top: "-12px", left: Math.random() * 100 + "%", width: size, height: size * 0.55,
-          background: cols[i % cols.length], borderRadius: 1,
-          animation: `gt-confetti ${1.2 + Math.random() * 1.4}s ${Math.random() * 0.4}s ease-in forwards`,
-          transform: `rotate(${Math.random() * 360}deg)` }} />;
-      })}
-    </div>
-  );
+function freshData() {
+  return {
+    v: 3, subject: "dsa", dsaSection: "dsa1", cards: seedAll(),
+    settings: { newPerDay: 20, dark: false }, daily: { day: todayStr(), newDone: 0 },
+    streak: { count: 0, lastDay: null }, session: null, game: defaultGame(),
+    profile: { name: "", email: "" }, aptSolved: {}, savedQuizzes: [],
+    completedLessons: {}, openedChests: {}, codingSolved: {}, codingBookmarked: {},
+    hearts: { count: 5, max: 5, unlimited: false, lastLostAt: null },
+  };
 }
 
-// Renders the first queued celebration (level-up / achievement) over a confetti burst.
+function migrate(d) {
+  if (!d) return freshData();
+  let cards = (d.cards || []).map((c) => (c.subject ? c : { ...c, subject: "german" }));
+  const have = new Set(cards.map((c) => c.id));
+  const missing = [...seedReactCards(), ...seedDsaCards(), ...seedSem3Cards()].filter((rc) => !have.has(rc.id));
+  if (missing.length) cards = [...cards, ...missing];
+  cards = cards.filter((c) => c.subject !== "aptitude");
+  const dg = defaultGame();
+  const game = d.game
+    ? {
+        ...dg, ...d.game,
+        daily: { ...dg.daily, ...(d.game.daily || {}) },
+        stats: { ...dg.stats, ...(d.game.stats || {}) },
+        cosmetics: { ...dg.cosmetics, ...(d.game.cosmetics || {}), equipped: { ...dg.cosmetics.equipped, ...((d.game.cosmetics || {}).equipped || {}) } },
+        flags: { ...(d.game.flags || {}) },
+      }
+    : dg;
+  return {
+    ...d,
+    v: 3,
+    subject: d.subject || "german",
+    dsaSection: d.dsaSection || "dsa1",
+    cards,
+    streak: d.streak || { count: 0, lastDay: null },
+    session: d.session || null,
+    game,
+    profile: d.profile || { name: "", email: "" },
+    aptSolved: d.aptSolved || {},
+    savedQuizzes: d.savedQuizzes || [],
+    completedLessons: d.completedLessons || {},
+    openedChests: d.openedChests || {},
+    codingSolved: d.codingSolved || {},
+    codingBookmarked: d.codingBookmarked || {},
+    hearts: regenHearts(d.hearts),
+  };
+}
+
+function makeBankQuiz(bank, section, n = 15) {
+  return shuffle(bank).slice(0, n).map((item) => ({
+    section, prompt: item.q, options: shuffle(item.o), answer: item.o[LETTER_IDX[item.c]],
+  }));
+}
+function makeReactQuiz(n = 15) { return makeBankQuiz(REACT_QUIZ, "React", n); }
+function makeDsaQuiz(n = 15) { return makeBankQuiz([...DSA_QUIZ, ...DSA2_QUIZ], "DSA (1 & 2)", n); }
+function makeDsa2Quiz(n = 15) { return makeBankQuiz(DSA2_QUIZ, "DSA 2", n); }
+function makeAptitudeQuiz(n = 15) { return makeBankQuiz(APTITUDE_QUIZ, "Aptitude", n); }
+function makeAiQuiz(n = 15) { return makeBankQuiz(AI_QUIZ, "AI & Prompt Eng", n); }
+function makeSepmQuiz(n = 15) { return makeBankQuiz(SEPM_QUIZ, "SEPM", n); }
+function makeMlQuiz(n = 15) { return makeBankQuiz(ML_QUIZ, "Machine Learning", n); }
+
+const SUBJECTS = {
+  dsa: { id: "dsa", label: "C++ DSA (1 & 2)", sub: "C++17 & STL · Visual", icon: Binary, badge: "C++" },
+  ai: { id: "ai", label: "AI Tools & Prompting", sub: "CO1–CO5 · Workflows · Ethics", icon: Wand2, badge: "AI" },
+  sepm: { id: "sepm", label: "SEPM (Sem 3)", sub: "SDLC · SRS · UML · CPM · Scrum", icon: CheckSquare, badge: "SE" },
+  ml: { id: "ml", label: "Machine Learning", sub: "Sklearn · Reg · Clf · KMeans · PCA", icon: LineChart, badge: "ML" },
+  german: { id: "german", label: "German A1", sub: "Deutsch lernen", icon: Languages, badge: "DE" },
+  react: { id: "react", label: "React", sub: "Frontend & Hooks", icon: Atom, badge: "RE" },
+  aptitude: { id: "aptitude", label: "Aptitude", sub: "Quant · DILR", icon: Calculator, badge: "QA" },
+};
+const SUBJECT_LIST = Object.values(SUBJECTS);
+
+/* ═══════════════════════════ GENERATORS (GERMAN) ═══════════════════════════ */
+function genTF() {
+  const s = pick(TF);
+  return { section: "True / False", sub: "Richtig oder Falsch?", prompt: s.t, options: ["Richtig (true)", "Falsch (false)"], answer: s.a ? "Richtig (true)" : "Falsch (false)", explain: s.e, translate: { items: [{ key: "Translation", val: s.en }] } };
+}
+function genNum(max = 100) {
+  const n = 1 + Math.floor(Math.random() * max), ans = n2g(n), pool = new Set([ans]);
+  while (pool.size < 4) pool.add(n2g(1 + Math.floor(Math.random() * max)));
+  return { section: "Numbers", sub: "Spell it in German", prompt: String(n), options: shuffle([...pool]), answer: ans, translate: numTranslate(n) };
+}
+function genReading() {
+  const p = pick(PASSAGES), q = pick(p.q);
+  return { section: "Reading", passage: p.text, sub: "Lies und antworte.", prompt: q.q, options: shuffle([...q.o]), answer: q.a, translate: { items: [{ key: "Passage", val: p.en }, { key: "Question", val: q.qen }] } };
+}
+function genEN2DE() {
+  const item = pick(EN2DE), pool = new Set([item.de]), others = EN2DE.filter((x) => x.de !== item.de && x.en !== item.en);
+  while (pool.size < 4 && pool.size < others.length + 1) pool.add(pick(others).de);
+  return { section: "English → German", sub: "Choose the German", prompt: item.en, options: shuffle([...pool]), answer: item.de, translate: null };
+}
+function genCountry() {
+  const c = pick(DECKS.countries), langs = [...new Set(DECKS.countries.map((x) => x.lang))], pool = new Set([c.lang]);
+  while (pool.size < 4) pool.add(pick(langs));
+  return { section: "Languages", sub: c.note || c.de, prompt: "Welche Sprache spricht man in " + c.de + "?", options: shuffle([...pool]), answer: c.lang, translate: { items: [{ key: "Question", val: "What language is spoken in " + (c.note || c.de) + "?" }] } };
+}
+function genTime() {
+  const mins = [0, 5, 10, 15, 20, 30, 40, 45, 50, 55];
+  const mk = () => { const h = 1 + Math.floor(Math.random() * 12), m = pick(mins); return { label: h + ":" + pad2(m), expr: timeInformal(h, m), h, m }; };
+  const target = mk(), pool = new Set([target.expr]); let g = 0;
+  while (pool.size < 4 && g++ < 50) pool.add(mk().expr);
+  return { section: "Time", sub: "Informell (Uhrzeit)", prompt: target.label, options: shuffle([...pool]), answer: target.expr, translate: timeTranslate(target.h, target.m) };
+}
+function buildN(gen, n) { return Array.from({ length: n }, gen); }
+function buildTest() { return [...buildN(genTF, 5), ...buildN(genNum, 5), ...buildN(genReading, 5), ...buildN(genEN2DE, 5), ...buildN(genCountry, 5), ...buildN(genTime, 5)]; }
+function buildDeckQ(deck) {
+  return shuffle(deck).slice(0, Math.min(12, deck.length)).map((card) => {
+    const pool = new Set([card.de]), others = deck.filter((c) => c.de !== card.de && c.en !== card.en);
+    while (pool.size < 4 && pool.size < others.length + 1) pool.add(pick(others).de);
+    return { section: "Vocabulary", sub: "Choose the German", prompt: card.en, options: shuffle([...pool]), answer: card.de, translate: card.note ? { items: [{ key: "Note", val: card.note }] } : null };
+  });
+}
+
+/* ═══════════════════════════ SHARED UI & CONFETTI ═══════════════════════════ */
+
+function Confetti() {
+  return null;
+}
+
 function CelebrationModal({ item, onClose }) {
-  useEffect(() => { const t = setTimeout(onClose, 4200); return () => clearTimeout(t); }, [item, onClose]);
-  const isLevel = item.kind === "level";
+  useEffect(() => {
+    if (!item) return;
+    const t = setTimeout(onClose, 4200);
+    return () => clearTimeout(t);
+  }, [item, onClose]);
+  const isLevel = item?.kind === "level";
+  const AchIcon = item?.a?.Icon || Trophy;
   return (
     <>
-      <Confetti />
-      <div className="fixed inset-0 z-[61] flex items-center justify-center p-4 bg-black/40" onClick={onClose}>
-        <div className="w-full max-w-xs rounded-2xl border border-stone-200 bg-white p-6 text-center shadow-xl" onClick={(e) => e.stopPropagation()}>
-          {isLevel ? (
-            <>
-              <div className="mx-auto w-16 h-16 rounded-2xl bg-teal-600 text-white flex items-center justify-center text-2xl font-bold">{item.level}</div>
-              <h2 className="mt-3 text-xl font-bold text-stone-800">Level up!</h2>
-              <p className="text-sm text-stone-500 mt-1">You reached level {item.level} and earned coins. Keep it going! 🎉</p>
-            </>
-          ) : (
-            <>
-              <div className="mx-auto w-16 h-16 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-3xl">{item.a.icon}</div>
-              <div className={`mt-2 inline-block rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${TIER_COL[item.a.tier] || ""}`}>{item.a.tier}</div>
-              <h2 className="mt-1 text-lg font-bold text-stone-800">{item.a.name}</h2>
-              <p className="text-sm text-stone-500 mt-1">{item.a.desc}</p>
-              <p className="text-xs text-teal-600 font-semibold mt-2">+{item.a.xp} XP{item.a.coins ? ` · +${item.a.coins} 🪙` : ""}</p>
-            </>
-          )}
-          <button onClick={onClose} className="mt-4 w-full rounded-xl bg-teal-600 text-white py-2.5 text-sm font-semibold hover:bg-teal-700">Nice!</button>
-        </div>
-      </div>
+      <AppleSheetModal isOpen={!!item} onClose={onClose} maxWidth="max-w-xs" ariaLabel="Achievement unlocked" zClass="z-[61]">
+        {item && (
+          <div className="p-6 text-center space-y-3">
+            <div className="flex justify-center"><AlgoMascot mood="cheer" size={64} /></div>
+            {isLevel ? (
+              <>
+                <div className="mx-auto w-12 h-12 rounded-xl bg-[var(--accent-primary-soft)] border border-[var(--accent-primary-border)] text-[var(--accent-primary-ink)] flex items-center justify-center text-xl font-mono font-medium tabular-nums">{item.level}</div>
+                <h2 className="font-studio text-2xl font-medium text-[var(--text-main)]">Level {item.level}</h2>
+                <p className="text-sm text-[var(--text-secondary)]">Earned +{COINS_PER_LEVEL} gems for reaching a new tier</p>
+              </>
+            ) : (
+              <>
+                <div className="mx-auto w-12 h-12 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-soft)] text-[var(--accent-primary-ink)] flex items-center justify-center">
+                  <AchIcon size={20} strokeWidth={1.5} />
+                </div>
+                <div className={`inline-block rounded-md border px-2 py-0.5 text-xs font-mono ${TIER_COL[item.a.tier] || ""}`}>{item.a.tier}</div>
+                <h2 className="font-studio text-xl font-medium text-[var(--text-main)]">{item.a.name}</h2>
+                <p className="text-xs text-[var(--text-secondary)]">{item.a.desc}</p>
+                <p className="text-xs text-[var(--accent-primary-ink)] font-mono tabular-nums">+{item.a.xp} XP{item.a.coins ? ` · +${item.a.coins} gems` : ""}</p>
+              </>
+            )}
+            <DuoBtn variant="primary" full onClick={onClose}>Continue</DuoBtn>
+          </div>
+        )}
+      </AppleSheetModal>
     </>
   );
 }
 
-// Compact level + XP bar + coins strip (Study tab header).
-function XpStrip({ game, onProfile }) {
-  const { level, into, span } = levelInfo(game.xp);
+function Btn({ children, onClick, kind = "ghost", className = "", disabled }) {
+  const base = "duo-btn inline-flex items-center justify-center gap-2 rounded-lg h-10 text-sm font-medium transition-colors px-4 select-none disabled:opacity-45 disabled:pointer-events-none";
+  const k = {
+    primary: "bg-[var(--cta-bg)] hover:bg-[var(--cta-bg-hover)] text-[var(--cta-text)] border border-transparent",
+    ghost: "bg-[var(--bg-surface)] text-[var(--text-main)] border border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]",
+    danger: "bg-[var(--bg-surface)] text-[var(--sem-negative)] border border-[var(--sem-negative-border)] hover:bg-[var(--sem-negative-soft)]",
+  };
+  return <button type="button" onClick={onClick} disabled={disabled} className={`${base} ${k[kind]} ${className}`}>{children}</button>;
+}
+
+function Bar({ value, max }) { return <DuoProgressBar value={value} max={max} color="green" height="h-2" />; }
+
+function Keys({ items }) {
   return (
-    <button onClick={onProfile} className="w-full rounded-2xl border border-stone-200 bg-white px-4 py-2.5 flex items-center gap-3 hover:border-teal-300 transition-colors">
-      <div className="shrink-0 w-9 h-9 rounded-xl bg-teal-600 text-white flex flex-col items-center justify-center leading-none">
-        <span className="text-[8px] uppercase opacity-80">Lv</span><span className="text-sm font-bold">{level}</span>
-      </div>
-      <div className="flex-1 min-w-0">
-        <div className="flex justify-between text-[11px] text-stone-400 mb-1"><span>Level {level}</span><span>{into}/{span} XP</span></div>
-        <div className="h-2 rounded-full bg-stone-200 overflow-hidden"><div className="h-full bg-teal-500 transition-all duration-500" style={{ width: `${Math.round((into / span) * 100)}%` }} /></div>
-      </div>
-      <div className="shrink-0 inline-flex items-center gap-1 text-sm font-semibold text-amber-600">🪙 {game.coins}</div>
+    <div className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs text-[var(--text-muted)]">
+      {items.map(([k, label]) => (
+        <span key={k} className="inline-flex items-center gap-1.5">
+          <kbd className="studio-keycap h-5 px-1.5 text-[11px]">{k}</kbd>
+          <span>{label}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function RatingBtn({ label, sub, onClick, tone }) {
+  const t = {
+    again: "bg-[var(--sem-negative-soft)] text-[var(--sem-negative)] border-[var(--sem-negative-border)] hover:opacity-90",
+    hard: "bg-[var(--sem-warn-soft)] text-[var(--sem-warn)] border-[var(--sem-warn-border)] hover:opacity-90",
+    good: "bg-[var(--cta-bg)] text-[var(--cta-text)] border-transparent hover:bg-[var(--cta-bg-hover)]",
+    easy: "bg-[var(--bg-subtle)] text-[var(--text-main)] border-[var(--border-strong)] hover:bg-[var(--bg-hover)]",
+  };
+  return (
+    <button type="button" onClick={onClick} className={`duo-btn flex-1 flex flex-col items-center gap-0.5 rounded-xl border px-2 py-3 ${t[tone]}`}>
+      <span className="text-sm font-medium">{label}</span>
+      <span className="text-[11px] font-mono opacity-80 tabular-nums">{sub}</span>
     </button>
   );
 }
 
-// Capture name + email to join the cross-device leaderboard.
-function JoinLeaderboard({ onJoin }) {
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const valid = name.trim() && /\S+@\S+\.\S+/.test(email);
+function TranslatePanel({ t }) {
   return (
-    <div className="rounded-2xl border border-teal-200 bg-teal-50 p-4 space-y-2.5">
-      <div className="flex items-center gap-1.5 text-sm font-semibold text-teal-800"><Trophy size={15} /> Join the leaderboard</div>
-      <p className="text-xs text-stone-600">Add your name &amp; email to compete and sync your progress across devices.</p>
-      <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm focus:outline-none focus:border-teal-400" />
-      <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" placeholder="you@email.com" autoComplete="email" className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm focus:outline-none focus:border-teal-400" />
-      <button disabled={!valid} onClick={() => onJoin(name, email)} className="w-full rounded-xl bg-teal-600 text-white py-2.5 text-sm font-semibold hover:bg-teal-700 disabled:opacity-40">Join</button>
-      <p className="text-[11px] text-stone-400">Your email is used only to sync &amp; identify your account — it's never shown to other players.</p>
+    <div className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-soft)] px-4 py-3 space-y-2 mt-2">
+      {t.items.map(({ key, val }) => (
+        <div key={key}>
+          <div className="text-xs font-mono text-[var(--accent-primary-ink)]">{key}</div>
+          <div className="text-sm text-[var(--text-main)] leading-snug mt-0.5">{val}</div>
+        </div>
+      ))}
     </div>
   );
 }
 
-// Compulsory lightweight login (name + email) — no password; identifies the account
-// for cross-device sync + leaderboard.
-function LoginGate({ onSubmit }) {
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+function XpStrip({ game, onProfile }) {
+  const { level, into, span } = levelInfo(game.xp);
+  return (
+    <button type="button" onClick={onProfile} className="w-full studio-card px-4 py-3 flex items-center gap-4 hover:border-[var(--border-strong)] transition-colors">
+      <div className="studio-keycap studio-keycap-accent shrink-0 w-10 h-10 flex-col leading-none">
+        <span className="text-[9px]">Lv</span>
+        <span className="text-sm font-medium">{level}</span>
+      </div>
+      <div className="flex-1 min-w-0">
+        <div className="flex justify-between text-xs font-mono text-[var(--text-muted)] mb-1.5 tabular-nums">
+          <span>Level {level}</span>
+          <span>{into}/{span} XP</span>
+        </div>
+        <DuoProgressBar value={into} max={span} color="green" height="h-2" />
+      </div>
+      <div className="shrink-0 inline-flex items-center gap-1.5 text-sm font-mono font-medium text-[var(--text-main)] tabular-nums">
+        <Gem size={16} strokeWidth={1.5} className="text-[var(--text-muted)]" /> {game.coins}
+      </div>
+    </button>
+  );
+}
+
+/* ═══════════════════════════ AUTH & LEADERBOARD ═══════════════════════════ */
+
+function JoinLeaderboard({ onJoin }) {
+  const [name, setName] = useState(""), [email, setEmail] = useState("");
   const valid = name.trim() && /\S+@\S+\.\S+/.test(email);
   return (
-    <div className="min-h-screen bg-stone-100 flex items-center justify-center p-4">
-      <div className="w-full max-w-sm rounded-2xl border border-stone-200 bg-white p-6 space-y-4">
-        <div className="flex justify-center"><div className="w-12 h-12 rounded-2xl bg-teal-600 text-white flex items-center justify-center"><Trophy size={24} /></div></div>
-        <div className="text-center">
-          <h1 className="text-2xl font-bold tracking-tight">Sign in</h1>
-          <p className="text-sm text-stone-500 mt-1">Enter your name and email to save your progress, sync it across devices, and join the leaderboard.</p>
+    <div className="studio-card p-5 space-y-3">
+      <div className="flex items-center gap-2 text-sm font-medium text-[var(--text-main)]">
+        <Trophy size={16} strokeWidth={1.5} className="text-[var(--text-muted)]" /> Join the leaderboard
+      </div>
+      <p className="text-xs text-[var(--text-secondary)]">Add your name and email to track rank and sync progress across devices.</p>
+      <div>
+        <label htmlFor="join-name" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Name</label>
+        <input id="join-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" className="w-full h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] text-[var(--text-main)] px-3 text-sm" />
+      </div>
+      <div>
+        <label htmlFor="join-email" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Email</label>
+        <input id="join-email" value={email} onChange={(e) => setEmail(e.target.value)} type="email" placeholder="you@email.com" autoComplete="email" className="w-full h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] text-[var(--text-main)] px-3 text-sm" />
+      </div>
+      <DuoBtn variant="primary" full disabled={!valid} onClick={() => onJoin(name, email)}>Join</DuoBtn>
+    </div>
+  );
+}
+
+function LoginGate({ onSubmit }) {
+  const [name, setName] = useState(""), [email, setEmail] = useState("");
+  const valid = name.trim() && /\S+@\S+\.\S+/.test(email);
+  return (
+    <div className="min-h-screen bg-[var(--bg-canvas)] flex items-center justify-center p-4">
+      <div className="w-full max-w-sm studio-card p-6 space-y-4">
+        <div className="flex justify-center"><AlgoMascot mood="happy" size={64} /></div>
+        <div className="text-center space-y-1">
+          <h1 className="font-studio text-2xl font-medium text-[var(--text-main)]">Sign in to AlgoLingo</h1>
+          <p className="text-sm text-[var(--text-secondary)]">Save your curriculum path, Code 100 progress, and review streak across devices.</p>
         </div>
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" autoFocus className="w-full rounded-xl border border-stone-200 px-3 py-2.5 text-sm focus:outline-none focus:border-teal-400" />
-        <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" placeholder="you@email.com" autoComplete="email"
-          onKeyDown={(e) => { if (e.key === "Enter" && valid) onSubmit(name, email); }}
-          className="w-full rounded-xl border border-stone-200 px-3 py-2.5 text-sm focus:outline-none focus:border-teal-400" />
-        <button disabled={!valid} onClick={() => onSubmit(name, email)} className="w-full rounded-xl bg-teal-600 text-white py-3 font-semibold hover:bg-teal-700 disabled:opacity-40 transition-colors">Continue</button>
-        <p className="text-[11px] text-stone-400 text-center">No password needed. Your email identifies your account and is never shown to other players.</p>
+        <div>
+          <label htmlFor="login-name" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Name</label>
+          <input id="login-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ada Lovelace" autoFocus className="w-full h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] text-[var(--text-main)] px-3 text-sm" />
+        </div>
+        <div>
+          <label htmlFor="login-email" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Email address</label>
+          <input id="login-email" value={email} onChange={(e) => setEmail(e.target.value)} type="email" placeholder="you@email.com" autoComplete="email"
+            onKeyDown={(e) => { if (e.key === "Enter" && valid) onSubmit(name, email); }}
+            className="w-full h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] text-[var(--text-main)] px-3 text-sm" />
+        </div>
+        <DuoBtn variant="primary" size="lg" full disabled={!valid} onClick={() => onSubmit(name, email)}>Continue</DuoBtn>
+        <p className="text-xs text-[var(--text-muted)] text-center">No password needed; your email identifies your local and synced saves.</p>
       </div>
     </div>
   );
 }
 
-function Leaderboard({ meKey }) {
+function Leaderboard({ meKey, limitCount = 100 }) {
   const [rows, setRows] = useState(null);
-  const load = () => { setRows(null); cloudLeaderboard(100).then(setRows); };
-  useEffect(load, []);
-  if (rows === null) return <div className="text-sm text-stone-400 py-3 text-center"><Loader2 size={16} className="animate-spin inline" /> loading…</div>;
-  if (!rows.length) return <div className="text-sm text-stone-400 py-3 text-center">No players yet — be the first! <button onClick={load} className="text-teal-600 underline">refresh</button></div>;
+  const load = () => { setRows(null); cloudLeaderboard(limitCount).then(setRows); };
+  useEffect(load, [limitCount]);
+  if (rows === null) return <div className="text-xs text-[var(--text-muted)] py-4 text-center"><Loader2 size={16} strokeWidth={1.5} className="animate-spin inline" /> Loading</div>;
+  if (!rows.length) return <div className="text-xs text-[var(--text-muted)] py-4 text-center">No players yet. <button type="button" onClick={load} className="text-[var(--accent-primary-ink)] hover:underline">Refresh</button></div>;
   return (
-    <div className="space-y-1.5">
-      {rows.map((r, i) => (
-        <div key={r.id} className={`flex items-center gap-3 rounded-xl border px-3 py-2 ${r.id === meKey ? "border-teal-300 bg-teal-50" : "border-stone-200 bg-white"}`}>
-          <span className={`w-6 text-center font-bold ${i < 3 ? "text-amber-500" : "text-stone-400"}`}>{i + 1}</span>
-          <span className="flex-1 truncate text-sm font-medium text-stone-800">{r.name || "Anonymous"}{r.id === meKey ? " (you)" : ""}</span>
-          <span className="text-xs text-stone-400">Lv {r.level || 1}</span>
-          <span className="text-sm font-semibold text-teal-600">{r.xp || 0} XP</span>
-        </div>
-      ))}
-      <button onClick={load} className="w-full text-xs text-stone-400 hover:text-teal-600 pt-1">Refresh</button>
+    <div className="space-y-2">
+      <div className="divide-y divide-[var(--border-soft)] border border-[var(--border-soft)] rounded-2xl bg-[var(--bg-surface)] overflow-hidden">
+        {rows.map((r, i) => (
+          <div key={r.id} className={`flex items-center gap-3 px-4 py-3 ${r.id === meKey ? "bg-[var(--accent-primary-soft)]" : ""}`}>
+            <span className={`studio-keycap w-7 h-6 text-xs ${i < 3 ? "studio-keycap-accent" : ""}`}>{i + 1}</span>
+            <span className="flex-1 truncate text-sm font-medium text-[var(--text-main)]">{r.name || "Anonymous"}{r.id === meKey ? " (you)" : ""}</span>
+            <span className="text-xs font-mono text-[var(--text-muted)] tabular-nums">Lv {r.level || 1}</span>
+            <span className="text-xs font-mono font-medium text-[var(--text-main)] tabular-nums w-20 text-right">{r.xp || 0} XP</span>
+          </div>
+        ))}
+      </div>
+      <button type="button" onClick={load} className="w-full text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] py-1 transition-colors">Refresh</button>
     </div>
   );
 }
 
 function AdminPanel() {
-  const [rows, setRows] = useState(null);
-  const [q, setQ] = useState("");
+  const [rows, setRows] = useState(null), [q, setQ] = useState("");
   useEffect(() => { cloudAllPlayers().then(setRows); }, []);
   const shown = (rows || []).filter((r) => !q || ((r.name || "") + " " + (r.email || "")).toLowerCase().includes(q.toLowerCase())).sort((a, b) => (b.xp || 0) - (a.xp || 0));
   const exportCsv = () => {
@@ -447,266 +627,38 @@ function AdminPanel() {
   return (
     <div className="space-y-2">
       <div className="flex gap-2">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search users…" className="flex-1 rounded-xl border border-stone-200 px-3 py-2 text-sm focus:outline-none focus:border-teal-400" />
-        <Btn onClick={exportCsv}><Download size={14} /> CSV</Btn>
+        <label htmlFor="admin-user-search" className="sr-only">Search players</label>
+        <input id="admin-user-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search users" className="flex-1 h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] px-3 text-sm" />
+        <Btn onClick={exportCsv}><Download size={16} strokeWidth={1.5} /> CSV</Btn>
       </div>
-      {rows === null ? <div className="text-sm text-stone-400 py-3 text-center"><Loader2 size={16} className="animate-spin inline" /> loading…</div> : (
-        <div className="space-y-1 max-h-80 overflow-auto">
+      {rows === null ? <div className="text-sm text-[var(--text-muted)] py-3 text-center"><Loader2 size={16} strokeWidth={1.5} className="animate-spin inline" /> Loading</div> : (
+        <div className="space-y-2 max-h-72 overflow-auto">
           {shown.map((r) => (
-            <div key={r.id} className="rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs">
-              <div className="font-semibold text-stone-800">{r.name || "Anonymous"}</div>
-              <div className="text-stone-500 break-all">{r.email || "—"} · Lv {r.level || 1} · {r.xp || 0} XP · 🔥{r.streak || 0}</div>
+            <div key={r.id} className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] px-4 py-3 text-xs">
+              <div className="font-medium text-[var(--text-main)]">{r.name || "Anonymous"}</div>
+              <div className="text-[var(--text-muted)] break-all font-mono tabular-nums mt-0.5">{r.email || "No email"} · Lv {r.level || 1} · {r.xp || 0} XP · {r.streak || 0}d</div>
             </div>
           ))}
-          {!shown.length && <div className="text-sm text-stone-400 py-2 text-center">No users.</div>}
         </div>
       )}
-      <div className="text-[11px] text-stone-400">{(rows || []).length} total users</div>
+      <div className="text-xs font-mono text-[var(--text-muted)] tabular-nums">{(rows || []).length} total users</div>
     </div>
   );
 }
 
-// Tiny Web Audio chime (no assets). type: correct | levelup | unlock | wrong
-let _actx = null;
-function playSfx(type) {
-  try {
-    _actx = _actx || new (window.AudioContext || window.webkitAudioContext)();
-    const ctx = _actx, now = ctx.currentTime;
-    const notes = { correct: [660, 880], levelup: [523, 659, 784, 1047], unlock: [784, 1047], wrong: [330, 247] }[type] || [660];
-    notes.forEach((f, i) => {
-      const o = ctx.createOscillator(), gn = ctx.createGain();
-      o.type = "sine"; o.frequency.value = f;
-      const t0 = now + i * 0.09;
-      gn.gain.setValueAtTime(0.0001, t0); gn.gain.exponentialRampToValueAtTime(0.18, t0 + 0.02); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.22);
-      o.connect(gn); gn.connect(ctx.destination); o.start(t0); o.stop(t0 + 0.24);
-    });
-    if (navigator.vibrate && (type === "levelup" || type === "unlock")) navigator.vibrate(type === "levelup" ? [20, 40, 30] : 25);
-  } catch {}
-}
+/* ═══════════════════════════ MARKDOWN + LATEX ═══════════════════════════ */
 
-function freshData() {
-  return { v: 2, subject: "german", cards: seedAll(),
-    settings: { newPerDay: 20 }, daily: { day: todayStr(), newDone: 0 }, streak: { count: 0, lastDay: null }, session: null,
-    game: defaultGame(), profile: { name: "", email: "" }, aptSolved: {}, savedQuizzes: [] };
-}
-
-// Upgrade older saved data: tag legacy cards german, merge new seed cards, ensure game/profile.
-function migrate(d) {
-  if (!d) return freshData();
-  let cards = d.cards.map((c) => c.subject ? c : { ...c, subject: "german" });
-  const have = new Set(cards.map((c) => c.id));
-  const missing = [...seedReactCards(), ...seedDsaCards()].filter((rc) => !have.has(rc.id));
-  if (missing.length) cards = [...cards, ...missing];
-  cards = cards.filter((c) => c.subject !== "aptitude"); // aptitude moved off SRS flashcards
-  const dg = defaultGame();
-  const game = d.game
-    ? { ...dg, ...d.game, daily: { ...dg.daily, ...(d.game.daily || {}) }, stats: { ...dg.stats, ...(d.game.stats || {}) },
-        cosmetics: { ...dg.cosmetics, ...(d.game.cosmetics || {}), equipped: { ...dg.cosmetics.equipped, ...((d.game.cosmetics || {}).equipped || {}) } },
-        flags: { ...(d.game.flags || {}) } }
-    : dg;
-  return { ...d, v: 2, subject: d.subject || "german", cards, streak: d.streak || { count: 0, lastDay: null }, session: d.session || null,
-    game, profile: d.profile || { name: "", email: "" }, aptSolved: d.aptSolved || {}, savedQuizzes: d.savedQuizzes || [] };
-}
-
-// Build a randomized quiz in Exam format from a {q,o,c} bank (options shuffled each round)
-function makeBankQuiz(bank, section, n = 15) {
-  return shuffle(bank).slice(0, n).map((item) => ({
-    section, prompt: item.q, options: shuffle(item.o), answer: item.o[LETTER_IDX[item.c]],
-  }));
-}
-function makeReactQuiz(n = 15) { return makeBankQuiz(REACT_QUIZ, "React", n); }
-function makeDsaQuiz(n = 15)   { return makeBankQuiz(DSA_QUIZ, "DSA", n); }
-function makeAptitudeQuiz(n = 15) { return makeBankQuiz(APTITUDE_QUIZ, "Aptitude", n); }
-
-/* ─── Subject registry ─── */
-const SUBJECTS = {
-  german: { id: "german", label: "German A1", sub: "Deutsch lernen", icon: Languages, accent: "teal" },
-  react:  { id: "react",  label: "React",     sub: "Frontend basics", icon: Atom,     accent: "sky"  },
-  dsa:    { id: "dsa",     label: "DSA",       sub: "Data structures & algorithms", icon: Binary, accent: "orange" },
-  aptitude: { id: "aptitude", label: "Aptitude", sub: "Quant · DILR", icon: Calculator, accent: "rose" },
-};
-const SUBJECT_LIST = Object.values(SUBJECTS);
-
-/* ═══════════════════════════ GENERATORS ═══════════════════════════ */
-
-function genTF() {
-  const s = pick(TF);
-  return {
-    section: "True / False", sub: "Richtig oder Falsch?",
-    prompt: s.t, options: ["Richtig (true)", "Falsch (false)"],
-    answer: s.a ? "Richtig (true)" : "Falsch (false)",
-    explain: s.e,
-    translate: { items: [{ key: "Translation", val: s.en }] },
-  };
-}
-
-function genNum(max = 100) {
-  const n = 1 + Math.floor(Math.random() * max);
-  const ans = n2g(n);
-  const pool = new Set([ans]);
-  while (pool.size < 4) pool.add(n2g(1 + Math.floor(Math.random() * max)));
-  return {
-    section: "Numbers", sub: "Spell it in German",
-    prompt: String(n), options: shuffle([...pool]), answer: ans,
-    translate: numTranslate(n),
-  };
-}
-
-function genReading() {
-  const p = pick(PASSAGES), q = pick(p.q);
-  return {
-    section: "Reading", passage: p.text,
-    sub: "Lies und antworte.", prompt: q.q,
-    options: shuffle([...q.o]), answer: q.a,
-    translate: { items: [
-      { key: "Passage", val: p.en },
-      { key: "Question", val: q.qen },
-    ]},
-  };
-}
-
-function genEN2DE() {
-  const item = pick(EN2DE);
-  const pool = new Set([item.de]);
-  const others = EN2DE.filter((x) => x.de !== item.de && x.en !== item.en);
-  while (pool.size < 4 && pool.size < others.length + 1) pool.add(pick(others).de);
-  return {
-    section: "English → German", sub: "Choose the German",
-    prompt: item.en, options: shuffle([...pool]), answer: item.de,
-    translate: null,
-  };
-}
-
-function genCountry() {
-  const c = pick(DECKS.countries);
-  const langs = [...new Set(DECKS.countries.map((x) => x.lang))];
-  const pool = new Set([c.lang]);
-  while (pool.size < 4) pool.add(pick(langs));
-  return {
-    section: "Languages", sub: c.note || c.de,
-    prompt: "Welche Sprache spricht man in " + c.de + "?",
-    options: shuffle([...pool]), answer: c.lang,
-    translate: { items: [{ key: "Question", val: "What language is spoken in " + (c.note || c.de) + "?" }] },
-  };
-}
-
-function genTime() {
-  const mins = [0, 5, 10, 15, 20, 30, 40, 45, 50, 55];
-  const mk = () => {
-    const h = 1 + Math.floor(Math.random() * 12);
-    const m = pick(mins);
-    return { label: h + ":" + pad2(m), expr: timeInformal(h, m), h, m };
-  };
-  const target = mk();
-  const pool = new Set([target.expr]);
-  let g = 0;
-  while (pool.size < 4 && g++ < 50) pool.add(mk().expr);
-  return {
-    section: "Time", sub: "Informell (Uhrzeit)",
-    prompt: target.label, options: shuffle([...pool]), answer: target.expr,
-    translate: timeTranslate(target.h, target.m),
-  };
-}
-
-function buildN(gen, n) { return Array.from({ length: n }, gen); }
-
-function buildTest() {
-  return [
-    ...buildN(genTF, 5), ...buildN(genNum, 5), ...buildN(genReading, 5),
-    ...buildN(genEN2DE, 5), ...buildN(genCountry, 5), ...buildN(genTime, 5),
-  ];
-}
-
-function buildDeckQ(deck) {
-  return shuffle(deck).slice(0, Math.min(12, deck.length)).map((card) => {
-    const pool = new Set([card.de]);
-    const others = deck.filter((c) => c.de !== card.de && c.en !== card.en);
-    while (pool.size < 4 && pool.size < others.length + 1) pool.add(pick(others).de);
-    return {
-      section: "Vocabulary", sub: "Choose the German",
-      prompt: card.en, options: shuffle([...pool]), answer: card.de,
-      translate: card.note ? { items: [{ key: "Note", val: card.note }] } : null,
-    };
-  });
-}
-
-/* ═══════════════════════════ UI ATOMS ═══════════════════════════ */
-
-function Btn({ children, onClick, kind = "ghost", className = "", disabled }) {
-  const base = "inline-flex items-center justify-center gap-2 rounded-xl text-sm font-medium transition-colors px-4 py-2.5 select-none disabled:opacity-40 disabled:pointer-events-none";
-  const k = {
-    primary: "bg-teal-600 text-white hover:bg-teal-700",
-    ghost:   "bg-white text-stone-700 border border-stone-200 hover:bg-stone-50",
-    danger:  "bg-white text-rose-600 border border-rose-200 hover:bg-rose-50",
-  };
-  return <button onClick={onClick} disabled={disabled} className={`${base} ${k[kind]} ${className}`}>{children}</button>;
-}
-
-function Bar({ value, max }) {
-  return (
-    <div className="h-1 w-full rounded-full bg-stone-200 overflow-hidden">
-      <div className="h-full bg-teal-500 transition-all duration-300" style={{ width: max ? (value / max * 100) + "%" : "0%" }} />
-    </div>
-  );
-}
-
-function Keys({ items }) {
-  return (
-    <div className="mt-5 flex flex-wrap justify-center gap-x-4 gap-y-2 text-[11px] text-stone-400">
-      {items.map(([k, label]) => (
-        <span key={k} className="inline-flex items-center gap-1.5">
-          <kbd className="rounded border border-stone-300 bg-white px-1.5 py-0.5 font-mono text-stone-500">{k}</kbd>{label}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-function RatingBtn({ label, sub, onClick, tone }) {
-  const t = {
-    again: "bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100",
-    hard:  "bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100",
-    good:  "bg-teal-600 text-white border-teal-600 hover:bg-teal-700",
-    easy:  "bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100",
-  };
-  return (
-    <button onClick={onClick}
-      className={`flex-1 flex flex-col items-center gap-0.5 rounded-xl border px-2 py-3 transition-colors ${t[tone]}`}>
-      <span className="text-sm font-semibold">{label}</span>
-      <span className={`text-[11px] ${tone === "good" ? "text-teal-100" : "opacity-60"}`}>{sub}</span>
-    </button>
-  );
-}
-
-// The translate reveal panel — indigo to distinguish from feedback
-function TranslatePanel({ t }) {
-  return (
-    <div className="rounded-xl bg-indigo-50 border border-indigo-100 px-3 py-2.5 space-y-2 mt-2">
-      {t.items.map(({ key, val }) => (
-        <div key={key}>
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-indigo-400">{key}</div>
-          <div className="text-sm text-indigo-900 leading-snug mt-0.5">{val}</div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/* ═══════════════════════════ MARKDOWN ═══════════════════════════ */
-
-// Inline markdown: `code`, **bold**, *italic* / _italic_. Returns React nodes.
-// Normalize LaTeX delimiters: many models emit \[ \] (display) and \( \) (inline)
-// instead of $$ $$ / $ $. Convert them so KaTeX picks them up.
 function normalizeMath(s) {
-  // Lookbehind avoids touching \\[..] row-breaks inside aligned/array blocks.
-  return String(s || "")
-    .replace(/(?<!\\)\\\[|(?<!\\)\\\]/g, "$$$$") // \[ \]  -> $$
-    .replace(/(?<!\\)\\\(|(?<!\\)\\\)/g, "$$");  // \( \)  -> $
+  return String(s || "").replace(/(?<!\\)\\\[|(?<!\\)\\\]/g, "$$$$").replace(/(?<!\\)\\\(|(?<!\\)\\\)/g, "$$");
 }
-
+function Latex({ tex, block }) {
+  const t = String(tex).replace(/(?<!\\)[#%]/g, (c) => "\\" + c);
+  let html = "";
+  try { html = katex.renderToString(t, { displayMode: !!block, throwOnError: false }); } catch { html = String(tex); }
+  return <span className={block ? "block my-1 overflow-x-auto" : ""} dangerouslySetInnerHTML={{ __html: html }} />;
+}
 function mdInline(text, kp) {
   const out = [];
-  // math ($$..$$ / $..$ / \(..\)) is matched first so KaTeX renders it
   const re = /(\$\$[^$]+\$\$|\$[^$\n]+\$|\\\([^)]+\\\)|`[^`]+`|\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|_[^_]+_)/g;
   let last = 0, m, i = 0;
   while ((m = re.exec(text))) {
@@ -723,19 +675,6 @@ function mdInline(text, kp) {
   if (last < text.length) out.push(text.slice(last));
   return out;
 }
-
-// Lightweight markdown block renderer (no dependency): paragraphs, headings,
-// bullet/ordered lists, and fenced code blocks.
-// KaTeX renderers (math for the Aptitude subject).
-function Latex({ tex, block }) {
-  // Escape stray # / % (KaTeX-special: macro-param & comment) that models often
-  // leave unescaped inside \text{...}; we never define macros, so this is safe.
-  const t = String(tex).replace(/(?<!\\)[#%]/g, (c) => "\\" + c);
-  let html = "";
-  try { html = katex.renderToString(t, { displayMode: !!block, throwOnError: false }); } catch { html = String(tex); }
-  return <span className={block ? "block my-1 overflow-x-auto" : ""} dangerouslySetInnerHTML={{ __html: html }} />;
-}
-// Mixed prose + inline ($...$) / block ($$...$$) math, with \n as line breaks.
 function MathText({ text, className = "" }) {
   const lines = normalizeMath(text).split("\n");
   return (
@@ -754,10 +693,8 @@ function MathText({ text, className = "" }) {
     </div>
   );
 }
-
 function Markdown({ text, className = "" }) {
-  const lines = normalizeMath(text).split("\n");
-  const blocks = [];
+  const lines = normalizeMath(text).split("\n"), blocks = [];
   let i = 0;
   const isItem = (l) => /^\s*([-*+]|\d+\.)\s+/.test(l);
   const isHr = (l) => /^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(l);
@@ -773,15 +710,12 @@ function Markdown({ text, className = "" }) {
     const h = line.match(/^(#{1,6})\s+(.*)$/);
     if (h) { blocks.push(<div key={blocks.length} className="font-semibold mt-1.5 mb-0.5">{mdInline(h[2], blocks.length + "-")}</div>); i++; continue; }
     if (isHr(line)) { blocks.push(<hr key={blocks.length} className="my-2 border-stone-200" />); i++; continue; }
-    // Markdown tables: a header row, a |---|---| separator, then body rows.
     const isTableSep = (l) => /^[\s|:-]+$/.test(l) && l.includes("|") && l.includes("-");
     if (line.includes("|") && i + 1 < lines.length && isTableSep(lines[i + 1])) {
       const cells = (l) => l.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
-      const header = cells(line);
-      const aligns = cells(lines[i + 1]).map((s) => (s.startsWith(":") && s.endsWith(":")) ? "center" : s.endsWith(":") ? "right" : "left");
+      const header = cells(line), aligns = cells(lines[i + 1]).map((s) => (s.startsWith(":") && s.endsWith(":")) ? "center" : s.endsWith(":") ? "right" : "left");
       const al = (j) => aligns[j] === "center" ? "text-center" : aligns[j] === "right" ? "text-right" : "text-left";
-      i += 2;
-      const rows = [];
+      i += 2; const rows = [];
       while (i < lines.length && lines[i].includes("|") && lines[i].trim() !== "" && !isHr(lines[i])) { rows.push(cells(lines[i])); i++; }
       blocks.push(
         <div key={blocks.length} className="my-1.5 overflow-x-auto">
@@ -794,14 +728,9 @@ function Markdown({ text, className = "" }) {
       continue;
     }
     if (isItem(line)) {
-      const ordered = /^\s*\d+\./.test(line); const items = [];
-      while (i < lines.length && isItem(lines[i])) {
-        items.push(<li key={items.length}>{mdInline(lines[i].replace(/^\s*([-*+]|\d+\.)\s+/, ""), blocks.length + "-" + items.length + "-")}</li>);
-        i++;
-      }
-      blocks.push(ordered
-        ? <ol key={blocks.length} className="list-decimal pl-5 my-1 space-y-0.5">{items}</ol>
-        : <ul key={blocks.length} className="list-disc pl-5 my-1 space-y-0.5">{items}</ul>);
+      const ordered = /^\s*\d+\./.test(line), items = [];
+      while (i < lines.length && isItem(lines[i])) { items.push(<li key={items.length}>{mdInline(lines[i].replace(/^\s*([-*+]|\d+\.)\s+/, ""), blocks.length + "-" + items.length + "-")}</li>); i++; }
+      blocks.push(ordered ? <ol key={blocks.length} className="list-decimal pl-5 my-1 space-y-0.5">{items}</ol> : <ul key={blocks.length} className="list-disc pl-5 my-1 space-y-0.5">{items}</ul>);
       continue;
     }
     if (line.trim() === "") { i++; continue; }
@@ -812,109 +741,165 @@ function Markdown({ text, className = "" }) {
   return <div className={className}>{blocks}</div>;
 }
 
-/* ═══════════════════════════ AI EXPLAIN ═══════════════════════════ */
+/* ═══════════════════════════ GROQ AI & TUTOR ═══════════════════════════ */
 
-// Reusable "Explain with AI" affordance. `run` is an async fn returning text.
-// When `chatContext` is provided, also offers a "Chat about this" popup.
+const GROQ_KEY = "groq_api_key";
+const GROQ_MODEL_KEY = "groq_model";
+const GROQ_MODELS = [
+  { id: "openai/gpt-oss-120b", label: "GPT-OSS 120B", sub: "OpenAI open model · default" },
+  { id: "openai/gpt-oss-20b", label: "GPT-OSS 20B", sub: "OpenAI open model · fast" },
+  { id: "llama-3.3-70b-versatile", label: "Llama 3.3 70B", sub: "versatile" },
+  { id: "llama-3.1-8b-instant", label: "Llama 3.1 8B", sub: "fastest · cheap" },
+  { id: "gemma2-9b-it", label: "Gemma 2 9B", sub: "lightweight" },
+];
+const DEFAULT_MODEL = "openai/gpt-oss-120b";
+function loadGroqKey() { try { return (typeof window !== "undefined" && window.localStorage.getItem(GROQ_KEY)) || ""; } catch { return ""; } }
+function saveGroqKey(k) { try { if (k) window.localStorage.setItem(GROQ_KEY, k); else window.localStorage.removeItem(GROQ_KEY); } catch {} }
+function loadGroqModel() { try { return (typeof window !== "undefined" && window.localStorage.getItem(GROQ_MODEL_KEY)) || DEFAULT_MODEL; } catch { return DEFAULT_MODEL; } }
+function saveGroqModel(m) { try { window.localStorage.setItem(GROQ_MODEL_KEY, m); } catch {} }
+
+async function groqChat(messages, { key, model, json = false, temperature = 0.4, max_tokens = 1024 } = {}) {
+  const apiKey = key || loadGroqKey();
+  if (!apiKey) throw new Error("Add your Groq API key in Manage → AI settings first.");
+  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + apiKey },
+    body: JSON.stringify({ model: model || loadGroqModel(), temperature, max_tokens, ...(json ? { response_format: { type: "json_object" } } : {}), messages }),
+  });
+  if (!res.ok) { let msg = "HTTP " + res.status; try { const e = await res.json(); if (e?.error?.message) msg = e.error.message; } catch {} throw new Error(msg); }
+  const d = await res.json();
+  return (d.choices?.[0]?.message?.content || "").trim();
+}
+async function groqChatRaw(messages, { key, model, tools, temperature = 0.4, max_tokens = 1024 } = {}) {
+  const apiKey = key || loadGroqKey();
+  if (!apiKey) throw new Error("Add your Groq API key in Manage → AI settings first.");
+  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + apiKey },
+    body: JSON.stringify({ model: model || loadGroqModel(), temperature, max_tokens, ...(tools ? { tools, tool_choice: "auto" } : {}), messages }),
+  });
+  if (!res.ok) { let msg = "HTTP " + res.status; try { const e = await res.json(); if (e?.error?.message) msg = e.error.message; } catch {} throw new Error(msg); }
+  const d = await res.json();
+  return d.choices?.[0]?.message || { role: "assistant", content: "" };
+}
+function stripFences(txt) { return txt.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim(); }
+
+async function callAI(notes, apiKey) {
+  const txt = await groqChat([{ role: "user", content: 'Turn these study notes into spaced-repetition flashcards.\nReturn ONLY JSON {"cards":[{"front":"...","back":"..."}]}.\nOne atomic fact per card. Max 20 cards.\n\nNOTES:\n' + notes }], { key: apiKey, json: true, temperature: 0.3 });
+  const parsed = JSON.parse(stripFences(txt));
+  const arr = Array.isArray(parsed) ? parsed : (parsed.cards || []);
+  return arr.filter((x) => x.front && x.back).map((x) => ({ front: String(x.front), back: String(x.back) }));
+}
+async function categorizeCards(cards, existingDecks, subjectLabel, apiKey) {
+  const list = cards.map((c, i) => `${i}: ${c.front} => ${c.back}`).join("\n");
+  const txt = await groqChat([{ role: "user", content: `Group these ${subjectLabel} flashcards into modules. Existing modules: ${existingDecks.join(", ") || "(none)"}. Return ONLY JSON {"decks":["module 0",...]}.\n\nCARDS:\n${list}` }], { key: apiKey, json: true, temperature: 0.2 });
+  const parsed = JSON.parse(stripFences(txt));
+  const decks = Array.isArray(parsed) ? parsed : (parsed.decks || []);
+  return cards.map((c, i) => ({ ...c, deck: decks[i] ? String(decks[i]).slice(0, 40) : undefined }));
+}
+async function callAIQuiz(topic, apiKey, n = 8) {
+  const txt = await groqChat([{ role: "user", content: 'Create a multiple-choice quiz from the topic below. Return ONLY JSON: {"questions":[{"prompt":"...","options":["a","b","c","d"],"answer":"<exact option text>","explain":"one short sentence"}]}. Exactly 4 options each. Max ' + n + ' questions.\n\nTOPIC:\n' + topic }], { key: apiKey, json: true, temperature: 0.5, max_tokens: 2048 });
+  const parsed = JSON.parse(stripFences(txt));
+  const arr = Array.isArray(parsed) ? parsed : (parsed.questions || []);
+  return arr.filter((x) => x.prompt && Array.isArray(x.options) && x.options.length >= 2 && x.answer)
+    .map((x) => ({ section: "AI Quiz", prompt: String(x.prompt), options: shuffle(x.options.map(String)), answer: String(x.answer), explain: x.explain ? String(x.explain) : undefined }))
+    .filter((x) => x.options.includes(x.answer));
+}
+function subjectCourse(subject, userCards = []) {
+  const byCh = {};
+  const add = (cat, text) => { if (!cat || !text) return; (byCh[cat] = byCh[cat] || []).push(text); };
+  if (subject === "aptitude") {
+    APTITUDE_MODULE_CARDS.forEach(([c, q, a]) => add(c, `${q} — ${a}`));
+    APTITUDE_PROBLEMS.forEach((p) => add(p.topic, `${qPreview(p.q)} (answer: ${p.answer})`));
+  } else if (subject === "dsa") {
+    [...DSA_MODULE_CARDS, ...DSA2_MODULE_CARDS].forEach(([c, q, a]) => add(c, `${q} — ${a}`));
+  } else if (subject === "react") {
+    REACT_MODULE_CARDS.forEach(([c, q, a]) => add(c, `${q} — ${a}`));
+  } else if (subject === "ai") {
+    AI_MODULE_CARDS.forEach(([c, q, a]) => add(c, `${q} — ${a}`));
+  } else if (subject === "sepm") {
+    SEPM_MODULE_CARDS.forEach(([c, q, a]) => add(c, `${q} — ${a}`));
+  } else if (subject === "ml") {
+    ML_MODULE_CARDS.forEach(([c, q, a]) => add(c, `${q} — ${a}`));
+  }
+  userCards.forEach((c) => add(c.deck || "General", `${c.front} — ${c.back}`));
+  return byCh;
+}
+async function callAICourseQuiz(subjectLabel, course, chapters, perChapter = 2) {
+  const blocks = chapters.map((ch) => `### Chapter: ${ch}\n${(course[ch] || []).slice(0, 12).join("\n")}`).join("\n\n");
+  const txt = await groqChat([{ role: "user", content: `Create one balanced MCQ ${subjectLabel} quiz covering ALL chapters below (${perChapter} question(s) per chapter). Return ONLY JSON {"questions":[{"chapter":"...","prompt":"...","options":["a","b","c","d"],"answer":"<exact option>","explain":"..."}]}.\n\n${blocks}` }], { json: true, temperature: 0.5, max_tokens: 4096 });
+  const parsed = JSON.parse(stripFences(txt));
+  const arr = Array.isArray(parsed) ? parsed : (parsed.questions || []);
+  return arr.filter((x) => x.prompt && Array.isArray(x.options) && x.options.length >= 2 && x.answer)
+    .map((x) => ({ section: x.chapter ? String(x.chapter) : subjectLabel, prompt: String(x.prompt), options: shuffle(x.options.map(String)), answer: String(x.answer), explain: x.explain ? String(x.explain) : undefined }))
+    .filter((x) => x.options.includes(x.answer));
+}
+async function explainAnswer({ prompt, options, answer, picked }, subjectLabel) {
+  return groqChat([{ role: "user", content: `Concise ${subjectLabel} tutor. Question: ${prompt}\nOptions: ${options.join(" | ")}\nCorrect: ${answer}\nPicked: ${picked}\nExplain in 2-3 clear English sentences.` }], { temperature: 0.3, max_tokens: 320 });
+}
+async function aiEditCard(card, instruction, subjectLabel) {
+  const txt = await groqChat([{ role: "user", content: `Edit this ${subjectLabel} flashcard per: ${instruction}. Return ONLY JSON {"front":"...","back":"..."}.\nFront: ${card.front}\nBack: ${card.back}` }], { json: true, temperature: 0.2, max_tokens: 400 });
+  const p = JSON.parse(stripFences(txt));
+  return { front: String(p.front || card.front), back: String(p.back || card.back) };
+}
+
 function AIExplain({ run, label = "Explain with AI", subjectLabel = "this subject", chatContext }) {
-  const [text, setText]       = useState("");
-  const [loading, setLoading] = useState(false);
-  const [err, setErr]         = useState("");
-  const [chatOpen, setChatOpen] = useState(false);
-
+  const [text, setText] = useState(""), [loading, setLoading] = useState(false), [err, setErr] = useState(""), [chatOpen, setChatOpen] = useState(false);
   const chatBtn = chatContext ? (
-    <button onClick={() => setChatOpen(true)}
-      className="inline-flex items-center gap-1.5 text-xs font-medium text-teal-600 hover:text-teal-800 transition-colors py-1">
-      <MessageCircle size={13} /> Chat about this
+    <button type="button" onClick={() => setChatOpen(true)} className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-primary-ink)] hover:underline py-1">
+      <MessageCircle size={14} strokeWidth={1.5} /> Chat about this
     </button>
   ) : null;
-
   return (
     <div>
       {text ? (
-        <div className="rounded-lg bg-sky-50 border border-sky-200 px-3 py-2 text-xs text-sky-900 leading-relaxed">
-          <div className="flex items-center gap-1.5 font-semibold text-sky-700 mb-1"><Sparkles size={12} /> AI explanation</div>
+        <div className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-soft)] px-4 py-3 text-xs text-[var(--text-main)] leading-relaxed">
+          <div className="flex items-center gap-1.5 font-medium text-[var(--accent-primary-ink)] mb-1"><Lightbulb size={14} strokeWidth={1.5} /> AI explanation</div>
           <Markdown text={text} />
-          {chatBtn && <div className="mt-1.5 pt-1.5 border-t border-sky-200">{chatBtn}</div>}
+          {chatBtn && <div className="mt-2 pt-2 border-t border-[var(--border-soft)]">{chatBtn}</div>}
         </div>
       ) : (
-        <div className="flex items-center gap-3">
-          <button disabled={loading}
-            onClick={async () => {
-              setErr(""); setLoading(true);
-              try { setText(await run()); } catch (e) { setErr(e?.message || "request failed"); }
-              setLoading(false);
-            }}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-sky-600 hover:text-sky-800 transition-colors py-1 disabled:opacity-50">
-            {loading ? <Loader2 size={13} className="animate-spin" /> : <Lightbulb size={13} />}
-            {loading ? "Thinking…" : label}
+        <div className="flex items-center gap-4">
+          <button type="button" disabled={loading} onClick={async () => { setErr(""); setLoading(true); try { setText(await run()); } catch (e) { setErr(e?.message || "request failed"); } setLoading(false); }}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-main)] py-1 disabled:opacity-50 transition-colors">
+            {loading ? <Loader2 size={14} strokeWidth={1.5} className="animate-spin" /> : <Lightbulb size={14} strokeWidth={1.5} />} {loading ? "Thinking" : label}
           </button>
           {chatBtn}
         </div>
       )}
-      {err && <div className="mt-1 flex items-center gap-1.5 text-xs text-amber-700"><AlertCircle size={12} />{err}</div>}
+      {err && <div className="mt-1 flex items-center gap-1.5 text-xs text-[var(--sem-warn)]"><AlertCircle size={14} strokeWidth={1.5} />{err}</div>}
       {chatOpen && <ChatPopup subjectLabel={subjectLabel} context={chatContext} onClose={() => setChatOpen(false)} />}
     </div>
   );
 }
 
-// "Edit with AI" affordance for a flashcard: describe a change, AI rewrites it.
 function AICardEdit({ card, subjectLabel = "this subject", onEdit }) {
-  const [open, setOpen]       = useState(false);
-  const [instr, setInstr]     = useState("");
-  const [loading, setLoading] = useState(false);
-  const [err, setErr]         = useState("");
-
-  if (!open) {
-    return (
-      <button onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-1.5 text-xs font-medium text-violet-600 hover:text-violet-800 transition-colors py-1">
-        <Wand2 size={13} /> Edit with AI
-      </button>
-    );
-  }
+  const [open, setOpen] = useState(false), [instr, setInstr] = useState(""), [loading, setLoading] = useState(false), [err, setErr] = useState("");
+  if (!open) return <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-main)] py-1 transition-colors"><Wand2 size={14} strokeWidth={1.5} /> Edit with AI</button>;
   return (
-    <div className="rounded-lg bg-violet-50 border border-violet-200 px-3 py-2 space-y-2">
-      <input value={instr} onChange={(e) => setInstr(e.target.value)} autoFocus
-        placeholder="Describe your edit (e.g. add an example, make the back shorter)…"
-        onKeyDown={(e) => { if (e.key === "Enter" && instr.trim()) e.currentTarget.blur(); }}
-        className="w-full rounded-lg border border-stone-200 px-2 py-1.5 text-sm focus:outline-none focus:border-violet-400" />
+    <div className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-soft)] p-3 space-y-2">
+      <input value={instr} onChange={(e) => setInstr(e.target.value)} autoFocus placeholder="Describe edit" className="w-full h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-main)]" />
       <div className="flex gap-2">
-        <Btn kind="primary" disabled={!instr.trim() || loading}
-          onClick={async () => {
-            setErr(""); setLoading(true);
-            try { const fields = await aiEditCard(card, instr.trim(), subjectLabel); onEdit(fields); setOpen(false); setInstr(""); }
-            catch (e) { setErr(e?.message || "edit failed"); }
-            setLoading(false);
-          }}>
-          {loading ? <Loader2 size={14} className="animate-spin" /> : <Wand2 size={14} />} {loading ? "Editing…" : "Apply"}
+        <Btn kind="primary" disabled={!instr.trim() || loading} onClick={async () => { setErr(""); setLoading(true); try { const fields = await aiEditCard(card, instr.trim(), subjectLabel); onEdit(fields); setOpen(false); setInstr(""); } catch (e) { setErr(e?.message || "edit failed"); } setLoading(false); }}>
+          {loading ? <Loader2 size={14} strokeWidth={1.5} className="animate-spin" /> : <Wand2 size={14} strokeWidth={1.5} />} Apply
         </Btn>
         <Btn onClick={() => { setOpen(false); setInstr(""); setErr(""); }}>Cancel</Btn>
       </div>
-      {err && <div className="flex items-center gap-1.5 text-xs text-amber-700"><AlertCircle size={12} />{err}</div>}
+      {err && <div className="text-xs text-[var(--sem-warn)]">{err}</div>}
     </div>
   );
 }
 
-/* ═══════════════════════════ EXAM (MCQ) ═══════════════════════════ */
+/* ═══════════════════════════ EXAM, SRS, DRILLS ═══════════════════════════ */
 
 function Exam({ make, sectioned, onReview, subjectLabel = "this subject", timeLimitSec = 0, onAddMissed, onGame }) {
   const [questions, setQuestions] = useState(make);
-  const [qi, setQi]    = useState(0);
-  const [picked, setPk] = useState(null);
-  const [history, setH]= useState([]);
-  const [showT, setShowT] = useState(false); // translate panel toggle
-  const [fresh, setFresh] = useState(false);  // trigger re-generate
-  const [timeLeft, setTimeLeft] = useState(timeLimitSec);
-  const [added, setAdded] = useState(false);  // missed-to-flashcards done
-  const [combo, setCombo] = useState(0);       // consecutive-correct streak
+  const [qi, setQi] = useState(0), [picked, setPk] = useState(null), [history, setH] = useState([]);
+  const [showT, setShowT] = useState(false), [timeLeft, setTimeLeft] = useState(timeLimitSec);
+  const [added, setAdded] = useState(false), [combo, setCombo] = useState(0);
   const finishedFired = useRef(false);
+  const finished = qi >= questions.length, q = finished ? null : questions[qi], answered = picked !== null;
 
-  const finished = qi >= questions.length;
-  const q = finished ? null : questions[qi];
-  const answered = picked !== null;
-
-  // countdown timer (timed sprints) — auto-finish when it hits zero
   useEffect(() => {
     if (!timeLimitSec || finished) return;
     if (timeLeft <= 0) { setQi(questions.length); return; }
@@ -922,7 +907,6 @@ function Exam({ make, sectioned, onReview, subjectLabel = "this subject", timeLi
     return () => clearTimeout(t);
   }, [timeLeft, timeLimitSec, finished, questions.length]);
 
-  // award XP for the whole quiz once, when it finishes
   useEffect(() => {
     if (finished && !finishedFired.current) {
       finishedFired.current = true;
@@ -941,19 +925,18 @@ function Exam({ make, sectioned, onReview, subjectLabel = "this subject", timeLi
     if (ok) { onGame && onGame("quizAnswer", { ok: true, mult: 1 + Math.min(combo, 5) * 0.1 }); setCombo((c) => c + 1); }
     else { onGame && onGame("quizAnswer", { ok: false }); setCombo(0); }
   }
-
   function next() { setPk(null); setShowT(false); setQi((n) => n + 1); }
 
-  // keyboard
   useEffect(() => {
     if (finished) return;
     function onKey(e) {
+      if (isTypingTarget()) return;
       if (!answered) {
         const idx = parseInt(e.key, 10);
         if (idx >= 1 && idx <= (q.options || []).length) { e.preventDefault(); choose(q.options[idx - 1]); }
       } else {
         if (e.key === "Enter" || e.key === " ") { e.preventDefault(); next(); }
-        if (e.key === "t" || e.key === "T") { e.preventDefault(); if (q.translate) setShowT((v) => !v); }
+        if ((e.key === "t" || e.key === "T") && q.translate) { e.preventDefault(); setShowT((v) => !v); }
       }
     }
     window.addEventListener("keydown", onKey);
@@ -961,63 +944,43 @@ function Exam({ make, sectioned, onReview, subjectLabel = "this subject", timeLi
   }, [qi, answered, q, finished]);
 
   if (finished) {
-    const total = questions.length;
-    const ok = history.filter((h) => h.ok).length;
-    const secs = [...new Set(questions.map((x) => x.section))];
-    const missed = history.filter((h) => !h.ok);
+    const total = questions.length, ok = history.filter((h) => h.ok).length;
+    const secs = [...new Set(questions.map((x) => x.section))], missed = history.filter((h) => !h.ok);
     return (
-      <div className="text-center">
-        <Trophy size={28} className="mx-auto text-teal-600" />
-        <div className="text-4xl font-bold mt-2 text-stone-800">{ok}/{total}</div>
-        <p className="text-stone-500 mt-1">{Math.round(ok / total * 100)}% · {ok === total ? "perfect 🎉" : ok >= total * 0.8 ? "strong" : "keep going"}</p>
+      <div className="text-center space-y-4">
+        <AlgoMascot mood={ok === total ? "cheer" : "happy"} size={64} className="mx-auto" />
+        <div className="text-4xl font-mono font-medium text-[var(--text-main)] tabular-nums">{ok}/{total}</div>
+        <p className="text-sm text-[var(--text-secondary)] tabular-nums">{Math.round(ok / Math.max(1, total) * 100)}% · {ok === total ? "Perfect" : ok >= total * 0.8 ? "Strong" : "Keep going"}</p>
         {sectioned && secs.length > 1 && (
-          <div className="mt-4 text-left space-y-1.5">
+          <div className="text-left space-y-2">
             {secs.map((sec) => {
-              const sh = history.filter((h) => h.q.section === sec);
-              const sc = sh.filter((h) => h.ok).length;
-              return (
-                <div key={sec} className="flex justify-between rounded-lg bg-stone-50 border border-stone-200 px-3 py-1.5 text-sm">
-                  <span className="text-stone-500">{sec}</span>
-                  <span className={sc === sh.length ? "font-semibold text-emerald-600" : "font-medium text-stone-700"}>{sc}/{sh.length}</span>
-                </div>
-              );
+              const sh = history.filter((h) => h.q.section === sec), sc = sh.filter((h) => h.ok).length;
+              return <div key={sec} className="flex justify-between rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-soft)] px-4 py-2 text-sm"><span className="text-[var(--text-secondary)]">{sec}</span><span className={sc === sh.length ? "font-mono font-medium text-[var(--sem-positive)] tabular-nums" : "font-mono font-medium text-[var(--text-main)] tabular-nums"}>{sc}/{sh.length}</span></div>;
             })}
           </div>
         )}
         {missed.length > 0 && (
-          <div className="mt-4 text-left">
-            <div className="text-xs font-semibold uppercase tracking-wide text-stone-400 mb-2">Review {missed.length} missed</div>
-            <div className="space-y-1.5 max-h-48 overflow-auto">
+          <div className="text-left space-y-2">
+            <div className="text-xs font-mono text-[var(--text-muted)]">Review {missed.length} missed</div>
+            <div className="space-y-2 max-h-48 overflow-auto">
               {missed.map((h, i) => (
-                <div key={i} className="rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm">
-                  <div className="text-stone-600">{h.q.prompt}</div>
-                  <div className="mt-0.5 text-xs"><span className="text-rose-400 line-through">{h.picked}</span><span className="text-emerald-600 font-medium"> → {h.q.answer}</span></div>
+                <div key={i} className="rounded-lg border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-4 py-3 text-sm">
+                  <div className="text-[var(--text-main)] font-medium">{h.q.prompt}</div>
+                  <div className="mt-1 text-xs"><span className="text-[var(--sem-negative)] line-through">{h.picked}</span><span className="text-[var(--sem-positive)] font-medium"> → {h.q.answer}</span></div>
                 </div>
               ))}
             </div>
           </div>
         )}
-        {timeLimitSec > 0 && timeLeft <= 0 && (
-          <p className="mt-2 text-xs text-amber-600">⏱ Time's up — unanswered questions counted as missed.</p>
-        )}
-        <div className="mt-5 flex flex-wrap gap-2.5 justify-center">
-          {missed.length > 0 && (
-            <Btn kind="primary" onClick={() => { setQuestions(missed.map((h) => h.q)); setQi(0); setPk(null); setH([]); setShowT(false); setTimeLeft(timeLimitSec); setAdded(false); }}>
-              <RotateCcw size={15} /> Retry {missed.length} missed
-            </Btn>
-          )}
-          <Btn kind={missed.length > 0 ? "ghost" : "primary"} onClick={() => { setQuestions(make()); setQi(0); setPk(null); setH([]); setShowT(false); setTimeLeft(timeLimitSec); setAdded(false); }}>
-            <RefreshCw size={15} /> New round
-          </Btn>
+        <div className="flex flex-wrap gap-3 justify-center">
+          {missed.length > 0 && <Btn kind="primary" onClick={() => { setQuestions(missed.map((h) => h.q)); setQi(0); setPk(null); setH([]); setShowT(false); setTimeLeft(timeLimitSec); setAdded(false); }}><RotateCcw size={16} strokeWidth={1.5} /> Retry {missed.length} missed</Btn>}
+          <Btn kind={missed.length > 0 ? "ghost" : "primary"} onClick={() => { setQuestions(make()); setQi(0); setPk(null); setH([]); setShowT(false); setTimeLeft(timeLimitSec); setAdded(false); }}><RefreshCw size={16} strokeWidth={1.5} /> New round</Btn>
         </div>
         {onAddMissed && missed.length > 0 && (
-          <div className="mt-3 flex justify-center">
-            <button disabled={added}
-              onClick={() => { onAddMissed(missed.map((h) => ({ front: h.q.prompt, back: h.q.answer }))); setAdded(true); }}
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-teal-600 hover:text-teal-800 disabled:text-emerald-600 transition-colors">
-              {added ? <><Check size={15} /> Added to flashcards</> : <><Plus size={15} /> Add {missed.length} missed to flashcards</>}
-            </button>
-          </div>
+          <button type="button" disabled={added} onClick={() => { onAddMissed(missed.map((h) => ({ front: h.q.prompt, back: h.q.answer }))); setAdded(true); }}
+            className="inline-flex items-center gap-2 text-sm font-medium text-[var(--accent-primary-ink)] disabled:opacity-60">
+            {added ? <><Check size={16} strokeWidth={1.5} /> Added to flashcards</> : <><Plus size={16} strokeWidth={1.5} /> Add {missed.length} missed to flashcards</>}
+          </button>
         )}
       </div>
     );
@@ -1025,111 +988,145 @@ function Exam({ make, sectioned, onReview, subjectLabel = "this subject", timeLi
 
   return (
     <div>
-      <div className="flex justify-between items-center text-xs text-stone-400 mb-2">
-        <span className="rounded-full bg-stone-100 px-2 py-0.5 text-stone-500">{q.section}</span>
+      <div className="flex justify-between items-center text-xs text-[var(--text-muted)] mb-2">
+        <span className="rounded-md bg-[var(--bg-subtle)] border border-[var(--border-soft)] px-2.5 py-1 text-[var(--text-main)] font-mono">{q.section}</span>
         <div className="flex items-center gap-2">
-          {combo >= 2 && <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 text-orange-600 px-2 py-0.5 font-semibold">🔥 {combo} combo</span>}
-          {timeLimitSec > 0 && (
-            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono font-semibold ${timeLeft <= 30 ? "bg-rose-50 text-rose-600" : "bg-sky-50 text-sky-600"}`}>
-              <Clock size={11} /> {Math.floor(timeLeft / 60)}:{pad2(timeLeft % 60)}
-            </span>
-          )}
-          <span>{qi + 1}/{questions.length}</span>
+          {combo >= 2 && <span className="inline-flex items-center gap-1 rounded-md bg-[var(--sem-warn-soft)] text-[var(--sem-warn)] px-2 py-0.5 font-mono tabular-nums">{combo} streak</span>}
+          {timeLimitSec > 0 && <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono tabular-nums ${timeLeft <= 30 ? "bg-[var(--sem-negative-soft)] text-[var(--sem-negative)]" : "bg-[var(--bg-subtle)] text-[var(--text-main)]"}`}><Clock size={12} strokeWidth={1.5} /> {Math.floor(timeLeft / 60)}:{pad2(timeLeft % 60)}</span>}
+          <span className="studio-keycap h-6 px-2 text-xs">{qi + 1}/{questions.length}</span>
         </div>
       </div>
       <Bar value={qi} max={questions.length} />
-
-      <div className="mt-4">
-        {q.passage && (
-          <div className="mb-3 rounded-xl bg-stone-50 border border-stone-200 px-4 py-3 text-sm leading-relaxed text-stone-700">{q.passage}</div>
-        )}
-        <div className="text-xl font-semibold text-stone-800 leading-snug">{q.prompt}</div>
-        {q.sub && <div className="mt-1 text-xs text-stone-400">{q.sub}</div>}
+      <div className="mt-5">
+        {q.passage && <div className="mb-3 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-soft)] px-4 py-3 text-sm leading-relaxed text-[var(--text-main)]">{q.passage}</div>}
+        <div className="font-studio text-xl font-medium text-[var(--text-main)] leading-snug">{q.prompt}</div>
+        {q.sub && <div className="mt-1 text-xs text-[var(--text-muted)]">{q.sub}</div>}
       </div>
-
       <div className="mt-4 grid gap-2">
         {q.options.map((opt, idx) => {
-          let cls = "bg-white border-stone-200 text-stone-700 hover:bg-stone-50 cursor-pointer";
-          if (answered && opt === q.answer) cls = "bg-emerald-50 border-emerald-300 text-emerald-800";
-          else if (answered && opt === picked) cls = "bg-rose-50 border-rose-300 text-rose-700";
-          else if (answered) cls = "bg-white border-stone-200 text-stone-400";
+          let cls = "bg-[var(--bg-surface)] border-[var(--border-soft)] text-[var(--text-main)] hover:border-[var(--border-strong)]";
+          if (answered && opt === q.answer) cls = "bg-[var(--sem-positive-soft)] border-[var(--sem-positive-border)] text-[var(--sem-positive)]";
+          else if (answered && opt === picked) cls = "bg-[var(--sem-negative-soft)] border-[var(--sem-negative-border)] text-[var(--sem-negative)]";
+          else if (answered) cls = "bg-[var(--bg-surface)] border-[var(--border-soft)] text-[var(--text-muted)] opacity-55";
           return (
-            <button key={opt + idx} onClick={() => choose(opt)} disabled={answered}
-              className={`flex items-center gap-3 text-left rounded-xl border px-4 py-3 text-sm font-medium transition-colors ${cls}`}>
-              <span className="flex items-center justify-center w-5 h-5 rounded border border-current/30 font-mono text-[11px] shrink-0 opacity-50">{idx + 1}</span>
+            <button type="button" key={opt + idx} onClick={() => choose(opt)} disabled={answered}
+              className={`duo-btn flex items-center gap-3 text-left rounded-xl border px-4 py-3 text-sm font-medium ${cls}`}>
+              <span className="studio-keycap w-7 h-7 text-xs shrink-0">{idx + 1}</span>
               <span className="flex-1">{opt}</span>
-              {answered && opt === q.answer && <Check size={15} className="text-emerald-600 shrink-0" />}
-              {answered && opt === picked && opt !== q.answer && <X size={15} className="text-rose-500 shrink-0" />}
+              {answered && opt === q.answer && <Check size={16} strokeWidth={1.5} className="text-[var(--sem-positive)] shrink-0" />}
+              {answered && opt === picked && opt !== q.answer && <X size={16} strokeWidth={1.5} className="text-[var(--sem-negative)] shrink-0" />}
             </button>
           );
         })}
       </div>
-
-      {/* post-answer area */}
       {answered && (
-        <div className="mt-3 space-y-2">
-          {/* translate toggle button */}
+        <div className="mt-4 space-y-3">
           {q.translate && (
             <div>
-              <button onClick={() => setShowT((v) => !v)}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-600 hover:text-indigo-800 transition-colors py-1">
-                <Globe size={13} />
-                {showT ? "Hide translation" : "Translate"}
-                <kbd className="rounded border border-indigo-200 bg-indigo-50 px-1 font-mono text-indigo-400 ml-0.5">T</kbd>
+              <button type="button" onClick={() => setShowT((v) => !v)} className="inline-flex items-center gap-2 text-xs font-medium text-[var(--accent-primary-ink)] py-1">
+                <Globe size={14} strokeWidth={1.5} /> {showT ? "Hide translation" : "Translate"} <kbd className="studio-keycap h-5 px-1.5 text-[10px]">T</kbd>
               </button>
               {showT && <TranslatePanel t={q.translate} />}
             </div>
           )}
-          {/* explanation */}
-          {q.explain && (
-            <div className="rounded-lg bg-stone-50 border border-stone-200 px-3 py-2 text-xs text-stone-500">{q.explain}</div>
-          )}
-          <AIExplain key={"ai" + qi} subjectLabel={subjectLabel}
-            chatContext={`Quiz question: "${q.prompt}" — correct answer: "${q.answer}"` + (picked && picked !== q.answer ? `; I answered: "${picked}"` : "")}
-            run={() => explainAnswer({ prompt: q.prompt, options: q.options, answer: q.answer, picked }, subjectLabel)} />
-          <Btn kind="primary" className="w-full" onClick={next}>
-            Next <ChevronRight size={16} />
-          </Btn>
+          {q.explain && <div className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-soft)] px-4 py-3 text-xs text-[var(--text-secondary)]">{q.explain}</div>}
+          <AIExplain key={"ai" + qi} subjectLabel={subjectLabel} chatContext={`Quiz question: "${q.prompt}" — answer: "${q.answer}"`} run={() => explainAnswer({ prompt: q.prompt, options: q.options, answer: q.answer, picked }, subjectLabel)} />
+          <Btn kind="primary" className="w-full" onClick={next}>Next <ChevronRight size={16} strokeWidth={1.5} /></Btn>
         </div>
       )}
-
       {!answered && <Keys items={[["1–" + q.options.length, "answer"], ["Esc", "back"]]} />}
-      {answered  && <Keys items={[["Enter", "next"], ["T", "translate"], ["Esc", "back"]]} />}
+      {answered && <Keys items={[["Enter", "next"], ["T", "translate"], ["Esc", "back"]]} />}
     </div>
   );
 }
 
-/* ═══════════════════════════ SRS SESSION ═══════════════════════════ */
-
 const STUDY_TOUR_KEY = "gt_study_tour_v1";
 function studyTourDone() { try { return !!window.localStorage.getItem(STUDY_TOUR_KEY); } catch { return false; } }
 function markStudyTourDone() { try { window.localStorage.setItem(STUDY_TOUR_KEY, "1"); } catch {} }
-
-// One-time in-session coachmark explaining the four rating buttons (in the user's words).
 const RATING_GUIDE = [
-  { tone: "again", label: "Again", desc: "Didn't know it / got it wrong 🙈" },
-  { tone: "hard",  label: "Hard",  desc: "Knew it, but it was hard to recall" },
-  { tone: "good",  label: "Good",  desc: "Recalled it — okay-ish 👍" },
-  { tone: "easy",  label: "Easy",  desc: "Halwa question 🍮 — too easy" },
+  { tone: "again", label: "Again", desc: "Missed or could not recall" },
+  { tone: "hard", label: "Hard", desc: "Recalled with effort" },
+  { tone: "good", label: "Good", desc: "Recalled cleanly" },
+  { tone: "easy", label: "Easy", desc: "Instant recall" },
 ];
-const GUIDE_DOT = { again: "bg-rose-500", hard: "bg-orange-500", good: "bg-teal-600", easy: "bg-sky-500" };
+const GUIDE_DOT = { again: "bg-[var(--sem-negative)]", hard: "bg-[var(--sem-warn)]", good: "bg-[var(--sem-positive)]", easy: "bg-[var(--sem-info)]" };
 function RatingGuide({ onDismiss }) {
   return (
-    <div className="rounded-xl border border-teal-300 bg-teal-50 p-3 text-sm">
-      <div className="flex items-center justify-between mb-2">
-        <span className="font-semibold text-teal-800 inline-flex items-center gap-1.5"><Lightbulb size={15} /> How to rate</span>
-        <button onClick={onDismiss} className="text-xs text-teal-700 hover:text-teal-900 font-medium">Got it ✕</button>
+    <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] p-4 text-sm space-y-2">
+      <div className="flex items-center justify-between">
+        <span className="font-medium text-[var(--text-main)] inline-flex items-center gap-2 text-xs"><Lightbulb size={16} strokeWidth={1.5} className="text-[var(--text-muted)]" /> How to rate</span>
+        <button type="button" onClick={onDismiss} className="text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] font-medium">Dismiss</button>
       </div>
-      <p className="text-xs text-stone-600 mb-2">You answered it in your head — now tell the app how it went. It schedules the card based on your honesty:</p>
-      <div className="space-y-1.5">
+      <div className="space-y-1">
         {RATING_GUIDE.map((r) => (
-          <div key={r.tone} className="flex items-start gap-2">
-            <span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${GUIDE_DOT[r.tone]}`} />
-            <div className="text-xs text-stone-700"><span className="font-semibold">{r.label}</span> — {r.desc}</div>
+          <div key={r.tone} className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+            <span className={`w-2 h-2 rounded-full shrink-0 ${GUIDE_DOT[r.tone]}`} />
+            <span><span className="font-medium text-[var(--text-main)]">{r.label}</span> — {r.desc}</span>
           </div>
         ))}
       </div>
     </div>
+  );
+}
+
+function SwipeableFlashcardFace({ flipped, onFlip, onSwipeLeft, onSwipeRight, leftLabel = "Again", rightLabel = "Good", children }) {
+  const dragX = useMotionValue(0);
+  const rotate = useTransform(dragX, [-180, 180], [-4, 4]);
+  const rightGlow = useTransform(dragX, [20, 110], [0, 1]);
+  const leftGlow = useTransform(dragX, [-110, -20], [1, 0]);
+  const draggedRef = useRef(false);
+
+  return (
+    <motion.div
+      drag={flipped ? "x" : false}
+      dragConstraints={{ left: 0, right: 0 }}
+      dragElastic={0.35}
+      dragDirectionLock
+      dragSnapToOrigin
+      style={{ x: dragX, rotate }}
+      whileTap={{ scale: 0.99 }}
+      transition={APPLE_SPRING_SNAPPY}
+      onDragStart={() => {
+        draggedRef.current = true;
+      }}
+      onDragEnd={(_, info) => {
+        if (flipped) {
+          if (info.offset.x > 105 || info.velocity.x > 360) {
+            onSwipeRight && onSwipeRight();
+          } else if (info.offset.x < -105 || info.velocity.x < -360) {
+            onSwipeLeft && onSwipeLeft();
+          }
+        }
+        setTimeout(() => {
+          draggedRef.current = false;
+        }, 90);
+      }}
+      onClick={() => {
+        if (draggedRef.current) return;
+        onFlip && onFlip();
+      }}
+      className={`mt-4 w-full min-h-60 studio-card px-6 py-8 flex flex-col items-center justify-center text-center relative overflow-hidden select-none transition-colors ${
+        !flipped ? "cursor-pointer hover:border-[var(--border-strong)]" : "cursor-grab active:cursor-grabbing"
+      }`}
+    >
+      {flipped && (
+        <>
+          <motion.div
+            style={{ opacity: rightGlow }}
+            className="absolute top-3 right-3 rounded-lg bg-[var(--sem-positive)] text-white px-2.5 py-1 text-xs font-medium pointer-events-none"
+          >
+            {rightLabel} →
+          </motion.div>
+          <motion.div
+            style={{ opacity: leftGlow }}
+            className="absolute top-3 left-3 rounded-lg bg-[var(--sem-negative)] text-white px-2.5 py-1 text-xs font-medium pointer-events-none"
+          >
+            ← {leftLabel}
+          </motion.div>
+        </>
+      )}
+      {children}
+    </motion.div>
   );
 }
 
@@ -1138,66 +1135,45 @@ function SRSSession({ cards, maxNew = 20, cram = false, studyAll = false, initia
     if (initialQueue) return initialQueue.filter((id) => cards.some((c) => c.id === id));
     if (cram || studyAll) return shuffle(cards.map((c) => c.id));
     const now = Date.now();
-    const due  = cards.filter((c) => c.state !== "new" && c.due <= now);
+    const due = cards.filter((c) => c.state !== "new" && c.due <= now);
     const newC = cards.filter((c) => c.state === "new");
     return shuffle(due.map((c) => c.id)).concat(newC.slice(0, maxNew).map((c) => c.id));
   }
-
-  const [queue,   setQueue]   = useState(buildQueue);
-  const [flipped, setFlipped] = useState(false);
-  const [done,    setDone]    = useState(initialDone);
-  const [lastAction, setLastAction] = useState(null); // snapshot for undo
-  const [showGuide, setShowGuide] = useState(() => !studyTourDone()); // first-run rating walkthrough
-
-  // report progress so the session can be saved/resumed
+  const [queue, setQueue] = useState(buildQueue), [flipped, setFlipped] = useState(false), [done, setDone] = useState(initialDone);
+  const [lastAction, setLastAction] = useState(null), [showGuide, setShowGuide] = useState(() => !studyTourDone());
   useEffect(() => { onProgress && onProgress(queue, done, cram); }, [queue, done]);
-
   const card = cards.find((c) => c.id === queue[0]);
 
   useEffect(() => {
     function onKey(e) {
+      if (isTypingTarget()) return;
       if ((e.key === "u" || e.key === "U" || ((e.metaKey || e.ctrlKey) && e.key === "z")) && lastAction) { e.preventDefault(); undo(); return; }
       if (!card) return;
-      if (!flipped) {
-        if (e.key === " " || e.key === "Enter") { e.preventDefault(); setFlipped(true); }
-      } else {
-        const map = { "1": "again", "2": "hard", "3": "good", "4": "easy" };
-        if (map[e.key]) { e.preventDefault(); rate(map[e.key]); }
-      }
+      if (!flipped) { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setFlipped(true); } }
+      else { const map = { 1: "again", 2: "hard", 3: "good", 4: "easy" }; if (map[e.key]) { e.preventDefault(); rate(map[e.key]); } }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [card, flipped, queue, lastAction]);
 
   function rate(r) {
-    // snapshot the pre-rating state so it can be undone (Anki-style)
     setLastAction({ prevCard: card, wasNew: card.state === "new", prevQueue: queue, prevDone: done });
-    onRate(card, r, cram);
-    setDone((d) => d + 1);
-    setFlipped(false);
-    setQueue((q) => {
-      const rest = q.slice(1);
-      if (r === "again") { const p = Math.min(rest.length, 3); const a = [...rest]; a.splice(p, 0, card.id); return a; }
-      return rest;
-    });
+    onRate(card, r, cram); setDone((d) => d + 1); setFlipped(false);
+    setQueue((q) => { const rest = q.slice(1); if (r === "again") { const p = Math.min(rest.length, 3); const a = [...rest]; a.splice(p, 0, card.id); return a; } return rest; });
   }
-
   function undo() {
     if (!lastAction) return;
-    onUndo && onUndo(lastAction.prevCard, lastAction.wasNew); // restore card scheduling + daily count
-    setQueue(lastAction.prevQueue);
-    setDone(lastAction.prevDone);
-    setFlipped(true);
-    setLastAction(null);
+    onUndo && onUndo(lastAction.prevCard, lastAction.wasNew);
+    setQueue(lastAction.prevQueue); setDone(lastAction.prevDone); setFlipped(true); setLastAction(null);
   }
 
   if (!card) {
     return (
-      <div className="text-center py-10">
-        <div className="text-5xl mb-2">🎉</div>
-        <div className="text-3xl font-bold text-stone-800">{done}</div>
-        <p className="text-stone-500 mt-1">{cram ? "cards practiced" : "reviews complete"}</p>
-        <div className="mt-6 flex gap-2.5 justify-center">
+      <div className="text-center py-10 space-y-3">
+        <AlgoMascot mood="cheer" size={84} className="mx-auto" />
+        <div className="text-3xl font-mono font-semibold text-[var(--text-main)]">{done}</div>
+        <p className="text-[var(--text-muted)]">{cram ? "cards practiced" : "reviews complete"}</p>
+        <div className="mt-4 flex gap-2.5 justify-center">
           {lastAction && <Btn onClick={undo}><RotateCcw size={15} /> Undo last</Btn>}
           <Btn kind="primary" onClick={onEnd}>Done</Btn>
         </div>
@@ -1206,102 +1182,76 @@ function SRSSession({ cards, maxNew = 20, cram = false, studyAll = false, initia
   }
 
   const state = card.state;
-  const stateBadge = { new: "bg-teal-50 text-teal-600", learning: "bg-orange-50 text-orange-600", review: "bg-violet-50 text-violet-600" };
-
+  const stateBadge = {
+    new: "bg-[var(--sem-info-soft)] text-[var(--sem-info)]",
+    learning: "bg-[var(--sem-warn-soft)] text-[var(--sem-warn)]",
+    review: "bg-[var(--sem-positive-soft)] text-[var(--sem-positive)]",
+  };
   return (
     <div>
-      <div className="flex items-center justify-between text-xs text-stone-400 mb-2">
-        <div className="flex items-center gap-1.5">
-          <span className={`rounded-full px-2 py-0.5 font-medium text-[11px] ${stateBadge[state] || ""}`}>{state}</span>
-          <span className="text-stone-300">{card.deck}</span>
+      <div className="flex items-center justify-between text-xs text-[var(--text-muted)] mb-2">
+        <div className="flex items-center gap-2">
+          <span className={`rounded-md px-2 py-0.5 font-mono text-xs ${stateBadge[state] || ""}`}>{state}</span>
+          <span className="truncate max-w-[180px]">{card.deck}</span>
         </div>
-        <div className="flex items-center gap-2.5">
-          {lastAction && (
-            <button onClick={undo} title="Undo last rating (U)" className="inline-flex items-center gap-1 text-stone-400 hover:text-teal-600 transition-colors">
-              <RotateCcw size={12} /> Undo
-            </button>
-          )}
-          <span>{done} done · {queue.length} left</span>
+        <div className="flex items-center gap-3">
+          {lastAction && <button type="button" onClick={undo} className="inline-flex items-center gap-1 text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors"><RotateCcw size={14} strokeWidth={1.5} /> Undo</button>}
+          <span className="font-mono tabular-nums">{done} done · {queue.length} left</span>
         </div>
       </div>
       <Bar value={done} max={done + queue.length} />
-
-      <div
-        onClick={() => !flipped && setFlipped(true)}
-        className={`mt-5 min-h-60 rounded-2xl border bg-white px-6 py-8 flex flex-col items-center justify-center text-center transition-colors ${!flipped ? "cursor-pointer hover:border-teal-300 border-stone-200" : "border-stone-200"}`}>
-        <div className="text-xs uppercase tracking-wide text-stone-300 mb-3">Front</div>
-        <div className={`${fitText(card.front)} font-semibold text-stone-800 leading-snug break-words [overflow-wrap:anywhere] max-w-full`}>{subjectLabel === "DSA" ? <GlossaryText text={card.front} /> : card.front}</div>
+      <SwipeableFlashcardFace
+        flipped={flipped}
+        onFlip={() => !flipped && setFlipped(true)}
+        onSwipeLeft={() => rate("again")}
+        onSwipeRight={() => rate("good")}
+      >
+        <div className="text-xs font-mono text-[var(--text-muted)] mb-3">Front</div>
+        <div className={`${fitText(card.front)} font-medium text-[var(--text-main)] leading-snug break-words [overflow-wrap:anywhere] max-w-full`}>{subjectLabel.startsWith("DSA") ? <GlossaryText text={card.front} /> : card.front}</div>
         {flipped && (
           <>
-            <div className="my-4 h-px w-12 bg-stone-200" />
-            <div className={`${fitText(card.back)} font-semibold text-teal-700 leading-snug break-words [overflow-wrap:anywhere] max-w-full`}>{subjectLabel === "DSA" ? <GlossaryText text={card.back} /> : card.back}</div>
-            {card.note && <div className="mt-3 text-xs text-stone-400 italic break-words">{card.note}</div>}
+            <div className="my-4 h-px w-16 bg-[var(--border-soft)]" />
+            <div className={`${fitText(card.back)} font-medium text-[var(--sem-positive)] leading-snug break-words [overflow-wrap:anywhere] max-w-full`}>{subjectLabel.startsWith("DSA") ? <GlossaryText text={card.back} /> : card.back}</div>
+            {card.note && <div className="mt-3 text-xs text-[var(--text-muted)] break-words">{card.note}</div>}
+            <div className="mt-4 text-xs font-mono text-[var(--text-muted)]">Swipe ← Again · Good →</div>
           </>
         )}
-        {!flipped && <div className="mt-5 text-xs text-stone-400">tap or Space to reveal</div>}
-      </div>
-
+        {!flipped && <div className="mt-5 text-xs text-[var(--text-muted)]">Tap or press Space to reveal</div>}
+      </SwipeableFlashcardFace>
       {flipped ? (
         <div className="mt-4 space-y-3">
-          <AIExplain key={card.id} label="Explain this card" subjectLabel={subjectLabel}
-            chatContext={`Flashcard — front: "${card.front}"; back: "${card.back}"`}
-            run={() => groqChat(
-              [{ role: "user", content:
-                `You are a concise ${subjectLabel} tutor. Briefly explain this flashcard in 2-3 sentences so it sticks.\n` +
-                `Front: ${card.front}\nBack: ${card.back}` + (card.note ? `\nNote: ${card.note}` : "") +
-                "\nAlways write the explanation in English (you may quote German words/phrases). Plain text, no markdown headers."
-              }],
-              { temperature: 0.3, max_tokens: 320 },
-            )} />
-          {onEditCard && (
-            <AICardEdit key={"edit" + card.id} card={card} subjectLabel={subjectLabel}
-              onEdit={(fields) => onEditCard(card.id, fields)} />
-          )}
+          <AIExplain key={card.id} label="Explain this card" subjectLabel={subjectLabel} chatContext={`Flashcard — front: "${card.front}"; back: "${card.back}"`}
+            run={() => groqChat([{ role: "user", content: `Concise ${subjectLabel} tutor. Briefly explain this card in 2-3 sentences:\nFront: ${card.front}\nBack: ${card.back}` }], { temperature: 0.3, max_tokens: 320 })} />
+          {onEditCard && <AICardEdit key={"edit" + card.id} card={card} subjectLabel={subjectLabel} onEdit={(fields) => onEditCard(card.id, fields)} />}
           {showGuide && <RatingGuide onDismiss={() => { setShowGuide(false); markStudyTourDone(); }} />}
           <div className="flex gap-2">
             <RatingBtn tone="again" label="Again" sub={fmtInt(prevInt(card, "again"))} onClick={() => rate("again")} />
-            <RatingBtn tone="hard"  label="Hard"  sub={fmtInt(prevInt(card, "hard"))}  onClick={() => rate("hard")} />
-            <RatingBtn tone="good"  label="Good"  sub={fmtInt(prevInt(card, "good"))}  onClick={() => rate("good")} />
-            <RatingBtn tone="easy"  label="Easy"  sub={fmtInt(prevInt(card, "easy"))}  onClick={() => rate("easy")} />
+            <RatingBtn tone="hard" label="Hard" sub={fmtInt(prevInt(card, "hard"))} onClick={() => rate("hard")} />
+            <RatingBtn tone="good" label="Good" sub={fmtInt(prevInt(card, "good"))} onClick={() => rate("good")} />
+            <RatingBtn tone="easy" label="Easy" sub={fmtInt(prevInt(card, "easy"))} onClick={() => rate("easy")} />
           </div>
         </div>
       ) : (
         <div className="mt-4"><Btn kind="primary" className="w-full" onClick={() => setFlipped(true)}>Show answer</Btn></div>
       )}
-
-      <Keys items={flipped
-        ? [["1","again"],["2","hard"],["3","good"],["4","easy"],["U","undo"],["Esc","end"]]
-        : [["Space","reveal"],["Esc","end"]]} />
+      <Keys items={flipped ? [["1", "again"], ["2", "hard"], ["3", "good"], ["4", "easy"], ["U", "undo"], ["Esc", "end"]] : [["Space", "reveal"], ["Esc", "end"]]} />
     </div>
   );
 }
 
-/* ═══════════════════════════ FLIP DRILL ═══════════════════════════ */
-
-function FlipDrill({ deck, quizMake, onBack }) {
-  const [mode,    setMode]    = useState("cards"); // cards | quiz
-  const [order,   setOrder]   = useState(() => deck.map((_, i) => i));
-  const [pos,     setPos]     = useState(0);
-  const [flipped, setFlipped] = useState(false);
-  const [results, setResults] = useState({});
-  const [deToEn,  setDeToEn]  = useState(false);
-
+function FlipDrill({ deck, quizMake }) {
+  const [mode, setMode] = useState("cards"), [order, setOrder] = useState(() => deck.map((_, i) => i));
+  const [pos, setPos] = useState(0), [flipped, setFlipped] = useState(false), [results, setResults] = useState({}), [deToEn, setDeToEn] = useState(false);
   const total = order.length;
-
-  function mark(ok) {
-    const idx = order[pos];
-    setResults((r) => ({ ...r, [idx]: ok }));
-    setFlipped(false);
-    setPos((p) => p + 1);
-  }
+  function mark(ok) { const idx = order[pos]; setResults((r) => ({ ...r, [idx]: ok })); setFlipped(false); setPos((p) => p + 1); }
 
   useEffect(() => {
     if (mode !== "cards") return;
     function onKey(e) {
-      if (pos >= total) return;
+      if (isTypingTarget() || pos >= total) return;
       if (!flipped && (e.key === " " || e.key === "Enter")) { e.preventDefault(); setFlipped(true); }
       else if (flipped && e.key === "ArrowRight") { e.preventDefault(); mark(true); }
-      else if (flipped && e.key === "ArrowLeft")  { e.preventDefault(); mark(false); }
+      else if (flipped && e.key === "ArrowLeft") { e.preventDefault(); mark(false); }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -1309,1111 +1259,473 @@ function FlipDrill({ deck, quizMake, onBack }) {
 
   if (mode === "quiz") return (
     <div>
-      <div className="mb-4 inline-flex rounded-xl bg-stone-200 p-1 text-sm">
-        {[["cards","Cards"],["quiz","Quiz"]].map(([k,l]) => (
-          <button key={k} onClick={() => setMode(k)} className={`px-3.5 py-1.5 rounded-lg font-medium transition-colors ${mode===k?"bg-white text-stone-800 shadow-sm":"text-stone-500"}`}>{l}</button>
-        ))}
+      <div className="mb-4 inline-flex rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-soft)] p-1 text-xs">
+        {[["cards", "Cards"], ["quiz", "Quiz"]].map(([k, l]) => <button type="button" key={k} onClick={() => setMode(k)} className={`h-8 px-3 rounded-lg font-medium transition-colors ${mode === k ? "bg-[var(--bg-surface)] text-[var(--text-main)] border border-[var(--border-soft)]" : "text-[var(--text-muted)]"}`}>{l}</button>)}
       </div>
       <Exam make={quizMake || (() => buildDeckQ(deck))} />
     </div>
   );
-
   if (pos >= total) {
-    const ok = Object.values(results).filter(Boolean).length;
-    const missed = order.filter((i) => results[i] === false);
+    const ok = Object.values(results).filter(Boolean).length, missed = order.filter((i) => results[i] === false);
     return (
-      <div>
-        <div className="mb-4 inline-flex rounded-xl bg-stone-200 p-1 text-sm">
-          {[["cards","Cards"],["quiz","Quiz"]].map(([k,l]) => (
-            <button key={k} onClick={() => setMode(k)} className={`px-3.5 py-1.5 rounded-lg font-medium transition-colors ${mode===k?"bg-white text-stone-800 shadow-sm":"text-stone-500"}`}>{l}</button>
-          ))}
-        </div>
-        <div className="text-center py-8">
-          <div className="text-4xl font-bold text-stone-800">{ok}/{total}</div>
-          <p className="mt-1 text-stone-500">known this round</p>
-          <div className="mt-5 flex flex-col gap-2.5 items-center">
-            {missed.length > 0 && (
-              <Btn kind="primary" onClick={() => { setOrder(missed); setPos(0); setResults({}); setFlipped(false); }}>
-                <ListChecks size={15} /> Review {missed.length} missed
-              </Btn>
-            )}
-            <Btn onClick={() => { setOrder(shuffle(deck.map((_, i) => i))); setPos(0); setResults({}); setFlipped(false); }}>
-              <Shuffle size={15} /> Shuffle & restart
-            </Btn>
-          </div>
+      <div className="text-center py-8 space-y-3">
+        <div className="text-4xl font-mono font-medium text-[var(--text-main)] tabular-nums">{ok}/{total}</div>
+        <p className="text-sm text-[var(--text-secondary)]">known this round</p>
+        <div className="flex flex-col gap-2 items-center">
+          {missed.length > 0 && <Btn kind="primary" onClick={() => { setOrder(missed); setPos(0); setResults({}); setFlipped(false); }}><ListChecks size={16} strokeWidth={1.5} /> Review {missed.length} missed</Btn>}
+          <Btn onClick={() => { setOrder(shuffle(deck.map((_, i) => i))); setPos(0); setResults({}); setFlipped(false); }}><Shuffle size={16} strokeWidth={1.5} /> Shuffle and restart</Btn>
         </div>
       </div>
     );
   }
-
-  const card  = deck[order[pos]];
-  const front = deToEn ? card.de : card.en;
-  const back  = deToEn ? card.en : card.de;
-
+  const card = deck[order[pos]], front = deToEn ? card.de : card.en, back = deToEn ? card.en : card.de;
   return (
     <div>
       <div className="flex items-center justify-between mb-3">
-        <div className="inline-flex rounded-xl bg-stone-200 p-1 text-sm">
-          {[["cards","Cards"],["quiz","Quiz"]].map(([k,l]) => (
-            <button key={k} onClick={() => setMode(k)} className={`px-3.5 py-1.5 rounded-lg font-medium transition-colors ${mode===k?"bg-white text-stone-800 shadow-sm":"text-stone-500"}`}>{l}</button>
-          ))}
+        <div className="inline-flex rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-soft)] p-1 text-xs">
+          {[["cards", "Cards"], ["quiz", "Quiz"]].map(([k, l]) => <button type="button" key={k} onClick={() => setMode(k)} className={`h-8 px-3 rounded-lg font-medium transition-colors ${mode === k ? "bg-[var(--bg-surface)] text-[var(--text-main)] border border-[var(--border-soft)]" : "text-[var(--text-muted)]"}`}>{l}</button>)}
         </div>
-        <button onClick={() => setDeToEn((v) => !v)} className="inline-flex items-center gap-1 text-xs text-teal-700 font-medium">
-          <ArrowLeftRight size={12} /> {deToEn ? "DE→EN" : "EN→DE"}
-        </button>
+        <button type="button" onClick={() => setDeToEn((v) => !v)} className="inline-flex items-center gap-1.5 text-xs text-[var(--accent-primary-ink)] font-medium"><ArrowLeftRight size={14} strokeWidth={1.5} /> {deToEn ? "Back → Front" : "Front → Back"}</button>
       </div>
-      <div className="flex justify-between text-xs text-stone-400 mb-2">
-        <span>Card {pos + 1} of {total}</span>
-        <span>{Object.values(results).filter(Boolean).length} known</span>
-      </div>
+      <div className="flex justify-between text-xs font-mono text-[var(--text-muted)] mb-2 tabular-nums"><span>Card {pos + 1} of {total}</span><span>{Object.values(results).filter(Boolean).length} known</span></div>
       <Bar value={pos} max={total} />
-
-      <button onClick={() => setFlipped((f) => !f)}
-        className="mt-5 w-full min-h-56 rounded-2xl border border-stone-200 bg-white px-6 py-8 flex flex-col items-center justify-center text-center hover:border-teal-300 transition-colors">
-        {!flipped ? (
-          <>
-            <div className={`${fitText(front)} font-semibold text-stone-800 break-words [overflow-wrap:anywhere] max-w-full`}>{front}</div>
-            <div className="mt-4 text-xs text-stone-400">tap or Space to flip</div>
-          </>
-        ) : (
-          <>
-            <div className="text-base text-stone-400 break-words [overflow-wrap:anywhere] max-w-full">{front}</div>
-            <div className={`mt-2 ${fitText(back)} font-semibold text-teal-700 break-words [overflow-wrap:anywhere] max-w-full`}>{back}</div>
-            {card.note && <div className="mt-3 text-xs text-stone-500 italic break-words">{card.note}</div>}
-          </>
-        )}
-      </button>
-
+      <SwipeableFlashcardFace
+        flipped={flipped}
+        onFlip={() => setFlipped((f) => !f)}
+        onSwipeLeft={() => mark(false)}
+        onSwipeRight={() => mark(true)}
+        leftLabel="Again"
+        rightLabel="Knew it"
+      >
+        {!flipped ? (<><div className={`${fitText(front)} font-medium text-[var(--text-main)] break-words [overflow-wrap:anywhere] max-w-full`}>{front}</div><div className="mt-4 text-xs text-[var(--text-muted)]">Tap or Space to flip</div></>)
+          : (<><div className="text-base text-[var(--text-muted)] break-words max-w-full">{front}</div><div className={`mt-2 ${fitText(back)} font-medium text-[var(--sem-positive)] break-words [overflow-wrap:anywhere] max-w-full`}>{back}</div>{card.note && <div className="mt-3 text-xs text-[var(--text-secondary)]">{card.note}</div>}<div className="mt-4 text-xs font-mono text-[var(--text-muted)]">Swipe ← Again · Knew it →</div></>)}
+      </SwipeableFlashcardFace>
       {flipped ? (
-        <div className="mt-4 grid grid-cols-2 gap-2.5">
-          <button onClick={() => mark(false)} className="flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700 hover:bg-rose-100">
-            <X size={16} /> Again
-          </button>
-          <button onClick={() => mark(true)} className="flex items-center justify-center gap-2 rounded-xl bg-teal-600 px-4 py-3 text-sm font-medium text-white hover:bg-teal-700">
-            <Check size={16} /> Knew it
-          </button>
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          <Btn kind="danger" onClick={() => mark(false)}><X size={16} strokeWidth={1.5} /> Again</Btn>
+          <Btn kind="primary" onClick={() => mark(true)}><Check size={16} strokeWidth={1.5} /> Knew it</Btn>
         </div>
-      ) : (
-        <div className="mt-4">
-          <Btn kind="primary" className="w-full" onClick={() => setFlipped(true)}>Reveal</Btn>
-        </div>
-      )}
-      <Keys items={flipped
-        ? [["←","again"],["→","knew it"],["Esc","back"]]
-        : [["Space","flip"],["Esc","back"]]} />
+      ) : <div className="mt-4"><Btn kind="primary" className="w-full" onClick={() => setFlipped(true)}>Reveal</Btn></div>}
+      <Keys items={flipped ? [["←", "again"], ["→", "knew it"], ["Esc", "back"]] : [["Space", "flip"], ["Esc", "back"]]} />
     </div>
   );
 }
 
-/* ═══════════════════════════ MODULE VIEW + OVERVIEW ═══════════════════════════ */
-
-// Editable two-column grid of every card in a module. Click a card to edit it.
-function ModuleOverview({ cards, subjectLabel = "this subject", onEdit, onDelete }) {
-  const [editId, setEditId] = useState(null);
-  const [draft, setDraft]   = useState({ front: "", back: "" });
-  const [q, setQ]           = useState("");
-  const [filter, setFilter] = useState("all"); // all | due | new | learning | known
-  const now = Date.now();
-
-  // Learning breakdown across the whole module (independent of search/filter).
-  const stat = (c) => c.state === "new" ? "new" : c.state === "review" ? "known" : "learning";
+function ModuleOverview({ cards, subjectLabel, onEdit, onDelete }) {
+  const [editId, setEditId] = useState(null), [draft, setDraft] = useState({ front: "", back: "" }), [q, setQ] = useState(""), [filter, setFilter] = useState("all");
+  const now = Date.now(), stat = (c) => c.state === "new" ? "new" : c.state === "review" ? "known" : "learning";
   const counts = { new: 0, learning: 0, known: 0, due: 0 };
   cards.forEach((c) => { counts[stat(c)]++; if (c.state !== "new" && c.due <= now) counts.due++; });
-  const total = cards.length || 1;
-  const pct = (n) => Math.round((n / total) * 100);
-
-  const shown = cards.filter((c) => {
-    if (q && !(c.front + " " + c.back).toLowerCase().includes(q.toLowerCase())) return false;
-    if (filter === "due")  return c.state !== "new" && c.due <= now;
-    if (filter === "all")  return true;
-    return stat(c) === filter;
-  });
-
-  const SEG = [["new", "New", "bg-stone-300", "text-stone-500"],
-               ["learning", "Learning", "bg-amber-400", "text-amber-600"],
-               ["known", "Known", "bg-teal-500", "text-teal-600"]];
-
+  const total = cards.length || 1, pct = (n) => Math.round((n / total) * 100);
+  const shown = cards.filter((c) => (!q || (c.front + " " + c.back).toLowerCase().includes(q.toLowerCase())) && (filter === "due" ? (c.state !== "new" && c.due <= now) : filter === "all" || stat(c) === filter));
   return (
-    <div className="space-y-3">
-      {/* Learning summary — what's new / in progress / mastered, at a glance */}
-      <div className="rounded-2xl border border-stone-200 bg-white p-3">
-        <div className="flex items-baseline justify-between mb-2">
-          <div className="text-xs font-semibold text-stone-500">Module progress</div>
-          <div className="text-xs text-stone-400">{counts.known}/{cards.length} known · {pct(counts.known)}%</div>
-        </div>
-        <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-stone-100">
-          {SEG.map(([k, , bar]) => counts[k] > 0 && (
-            <div key={k} className={bar} style={{ width: pct(counts[k]) + "%" }} />
+    <div className="space-y-4">
+      <div className="studio-card p-4 space-y-3">
+        <div className="flex justify-between text-xs font-medium"><span>Module progress</span><span className="font-mono tabular-nums text-[var(--text-secondary)]">{counts.known}/{cards.length} known ({pct(counts.known)}%)</span></div>
+        <DuoProgressBar value={counts.known} max={total} color="green" height="h-2" />
+        <div className="flex flex-wrap gap-2">
+          {[["new", "New"], ["learning", "Learning"], ["known", "Known"]].map(([k, l]) => (
+            <button key={k} type="button" onClick={() => setFilter(filter === k ? "all" : k)} className={`rounded-lg border h-8 px-3 text-xs font-medium font-mono tabular-nums transition-colors ${filter === k ? "border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary-ink)]" : "border-[var(--border-soft)] text-[var(--text-secondary)]"}`}>{l}: {counts[k]}</button>
           ))}
-        </div>
-        <div className="mt-2.5 flex flex-wrap gap-2">
-          {SEG.map(([k, label, bar, txt]) => (
-            <button key={k} type="button" onClick={() => setFilter(filter === k ? "all" : k)}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors ${filter === k ? "border-stone-400 bg-stone-50" : "border-stone-200"}`}>
-              <span className={`h-2 w-2 rounded-full ${bar}`} /> <span className={txt}>{label}</span>
-              <span className="font-semibold text-stone-700">{counts[k]}</span>
-            </button>
-          ))}
-          {counts.due > 0 && (
-            <button type="button" onClick={() => setFilter(filter === "due" ? "all" : "due")}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors ${filter === "due" ? "border-orange-400 bg-orange-50" : "border-orange-200 bg-orange-50/40"}`}>
-              <Clock size={12} className="text-orange-500" /> <span className="text-orange-600">Due now</span>
-              <span className="font-semibold text-orange-700">{counts.due}</span>
-            </button>
-          )}
         </div>
       </div>
-
-      {cards.length > 6 && (
-        <div className="relative">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-300" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${cards.length} cards…`}
-            className="w-full rounded-xl border border-stone-200 px-9 py-2 text-sm focus:outline-none focus:border-teal-400" />
-        </div>
-      )}
-      <div className="grid grid-cols-2 gap-2">
-      {shown.map((c) => {
-        const editing = editId === c.id;
-        if (editing) {
-          return (
-            <div key={c.id} className="col-span-2 rounded-xl border border-teal-300 bg-white p-3 space-y-2">
-              <textarea value={draft.front} onChange={(e) => setDraft((d) => ({ ...d, front: e.target.value }))} rows={2} placeholder="Front"
-                className="w-full rounded-lg border border-stone-200 px-2 py-1.5 text-sm focus:outline-none focus:border-teal-400" />
-              <textarea value={draft.back} onChange={(e) => setDraft((d) => ({ ...d, back: e.target.value }))} rows={2} placeholder="Back"
-                className="w-full rounded-lg border border-stone-200 px-2 py-1.5 text-sm focus:outline-none focus:border-teal-400" />
-              <AICardEdit key={"ai" + c.id} card={c} subjectLabel={subjectLabel}
-                onEdit={(fields) => { onEdit(c.id, fields); setDraft(fields); }} />
-              <div className="flex items-center gap-2">
-                <Btn kind="primary" disabled={!draft.front.trim() || !draft.back.trim()}
-                  onClick={() => { onEdit(c.id, { front: draft.front.trim(), back: draft.back.trim() }); setEditId(null); }}>
-                  <Check size={14} /> Save
-                </Btn>
-                <Btn onClick={() => setEditId(null)}>Cancel</Btn>
-                <button onClick={() => { onDelete(c.id); setEditId(null); }} className="ml-auto text-stone-300 hover:text-rose-500"><Trash2 size={15} /></button>
-              </div>
+      {cards.length > 6 && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search cards" className="w-full h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-main)]" />}
+      <div className="grid grid-cols-2 gap-3">
+        {shown.map((c) => editId === c.id ? (
+          <div key={c.id} className="col-span-2 rounded-xl border border-[var(--accent-primary)] bg-[var(--bg-surface)] p-4 space-y-2">
+            <textarea value={draft.front} onChange={(e) => setDraft((d) => ({ ...d, front: e.target.value }))} rows={2} className="w-full rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-main)]" />
+            <textarea value={draft.back} onChange={(e) => setDraft((d) => ({ ...d, back: e.target.value }))} rows={2} className="w-full rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-main)]" />
+            <div className="flex gap-2">
+              <Btn kind="primary" onClick={() => { onEdit(c.id, { front: draft.front.trim(), back: draft.back.trim() }); setEditId(null); }}>Save</Btn>
+              <Btn onClick={() => setEditId(null)}>Cancel</Btn>
+              <button type="button" onClick={() => { onDelete(c.id); setEditId(null); }} className="ml-auto text-[var(--sem-negative)]"><Trash2 size={16} strokeWidth={1.5} /></button>
             </div>
-          );
-        }
-        return (
-          <button key={c.id} onClick={() => { setEditId(c.id); setDraft({ front: c.front, back: c.back }); }}
-            className="text-left rounded-xl border border-stone-200 bg-white p-3 hover:border-teal-300 hover:shadow-sm transition-all min-w-0">
-            <div className="text-sm font-medium text-stone-800 break-words [overflow-wrap:anywhere] line-clamp-3">{subjectLabel === "DSA" ? <GlossaryText text={c.front} /> : c.front}</div>
-            <div className="mt-1 text-xs text-stone-400 break-words [overflow-wrap:anywhere] line-clamp-2">{subjectLabel === "DSA" ? <GlossaryText text={c.back} /> : c.back}</div>
-            <div className="mt-1.5 flex items-center justify-between text-[10px]">
-              <span className={`inline-flex items-center gap-1 ${stat(c) === "known" ? "text-teal-600" : stat(c) === "learning" ? "text-amber-600" : "text-stone-400"}`}>
-                <span className={`h-1.5 w-1.5 rounded-full ${stat(c) === "known" ? "bg-teal-500" : stat(c) === "learning" ? "bg-amber-400" : "bg-stone-300"}`} />
-                {c.state === "new" ? "New" : c.due <= now ? "Due now" : `Review ${relTime(c.due)}`}
-              </span>
-              <span className="inline-flex items-center gap-1 text-stone-300"><Pencil size={10} /> edit</span>
-            </div>
+          </div>
+        ) : (
+          <button key={c.id} type="button" onClick={() => { setEditId(c.id); setDraft({ front: c.front, back: c.back }); }} className="text-left rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] p-3 hover:border-[var(--border-strong)] transition-colors">
+            <div className="text-sm font-medium text-[var(--text-main)] line-clamp-3">{subjectLabel.startsWith("DSA") ? <GlossaryText text={c.front} /> : c.front}</div>
+            <div className="mt-1 text-xs text-[var(--text-muted)] line-clamp-2">{c.back}</div>
           </button>
-        );
-      })}
+        ))}
       </div>
-      {shown.length === 0 && <div className="text-center text-sm text-stone-400 py-4">{q ? "No cards match." : filter === "due" ? "Nothing due right now — nice work!" : `No ${filter} cards.`}</div>}
     </div>
   );
 }
 
-// A module's page: study/resume controls + a Flashcards (flip) / Overview toggle.
-function ModuleView({ deckName, cardObjs, savedMod, subjectLabel, onStudy, onResume, onEdit, onDelete }) {
-  const [mode, setMode] = useState("flip"); // flip | overview
+function ModuleView({ cardObjs, savedMod, subjectLabel, onStudy, onResume, onEdit, onDelete }) {
+  const [mode, setMode] = useState("flip");
   const deckCards = cardObjs.map((c) => ({ en: c.front, de: c.back, note: c.note }));
   return (
     <div className="space-y-4">
-      {savedMod && (
-        <button onClick={onResume}
-          className="w-full rounded-xl bg-violet-600 text-white py-3 text-sm font-semibold hover:bg-violet-700 transition-colors flex items-center justify-center gap-2">
-          <RotateCcw size={17} /> Resume study · {savedMod.queue.length} left
-        </button>
-      )}
-      <button onClick={onStudy}
-        className="w-full rounded-xl bg-teal-600 text-white py-3 text-sm font-semibold hover:bg-teal-700 transition-colors flex items-center justify-center gap-2">
-        <Brain size={17} /> {savedMod ? "Restart module study" : "Study this module"} · {cardObjs.length} card{cardObjs.length !== 1 ? "s" : ""}
-      </button>
-
-      <div className="inline-flex rounded-xl bg-stone-200 p-1 text-sm">
-        {[["flip", "Flashcards"], ["overview", "Overview"]].map(([k, l]) => (
-          <button key={k} onClick={() => setMode(k)}
-            className={`px-3.5 py-1.5 rounded-lg font-medium transition-colors ${mode === k ? "bg-white text-stone-800 shadow-sm" : "text-stone-500"}`}>{l}</button>
-        ))}
+      {savedMod && <DuoBtn variant="ghost" full onClick={onResume}><RotateCcw size={16} strokeWidth={1.5} /> Resume study · {savedMod.queue.length} left</DuoBtn>}
+      <DuoBtn variant="primary" full onClick={onStudy}><Brain size={16} strokeWidth={1.5} /> Study module · {cardObjs.length} cards</DuoBtn>
+      <div className="inline-flex rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-soft)] p-1 text-xs">
+        {[["flip", "Flashcards"], ["overview", "Overview"]].map(([k, l]) => <button type="button" key={k} onClick={() => setMode(k)} className={`h-8 px-3 rounded-lg font-medium transition-colors ${mode === k ? "bg-[var(--bg-surface)] text-[var(--text-main)] border border-[var(--border-soft)]" : "text-[var(--text-muted)]"}`}>{l}</button>)}
       </div>
-
-      {mode === "flip"
-        ? <FlipDrill deck={deckCards} />
-        : <ModuleOverview cards={cardObjs} subjectLabel={subjectLabel} onEdit={onEdit} onDelete={onDelete} />}
+      {mode === "flip" ? <FlipDrill deck={deckCards} /> : <ModuleOverview cards={cardObjs} subjectLabel={subjectLabel} onEdit={onEdit} onDelete={onDelete} />}
     </div>
   );
 }
-
-/* ═══════════════════════════ NUMBER TRAINER ═══════════════════════════ */
 
 function NumTrainer() {
-  const [max,    setMax]    = useState(20);
-  const [n2w,    setN2w]    = useState(true);
-  const [q,      setQ]      = useState(() => mkQ(20, true));
-  const [picked, setPicked] = useState(null);
-  const [score,  setScore]  = useState(0);
-  const [count,  setCount]  = useState(0);
-
+  const [max, setMax] = useState(20), [n2w, setN2w] = useState(true);
   function mkQ(m, dir) {
-    const n = 1 + Math.floor(Math.random() * m);
-    const pool = new Set([n]);
+    const n = 1 + Math.floor(Math.random() * m), pool = new Set([n]);
     while (pool.size < 4) pool.add(1 + Math.floor(Math.random() * m));
     const nums = shuffle([...pool]);
-    return dir
-      ? { prompt: String(n), answer: n2g(n), options: nums.map(n2g), num: n }
-      : { prompt: n2g(n), answer: String(n), options: nums.map(String), num: n };
+    return dir ? { prompt: String(n), answer: n2g(n), options: nums.map(n2g), num: n } : { prompt: n2g(n), answer: String(n), options: nums.map(String), num: n };
   }
+  const [q, setQ] = useState(() => mkQ(20, true)), [picked, setPicked] = useState(null), [score, setScore] = useState(0), [count, setCount] = useState(0);
   function regen(m = max, d = n2w) { setQ(mkQ(m, d)); setPicked(null); }
-
+  function choose(opt) { if (picked) return; setPicked(opt); setCount((c) => c + 1); if (opt === q.answer) setScore((s) => s + 1); }
   useEffect(() => {
     function onKey(e) {
-      if (!picked) {
-        const i = parseInt(e.key, 10);
-        if (i >= 1 && i <= q.options.length) { e.preventDefault(); choose(q.options[i - 1]); }
-      } else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); regen(); }
+      if (isTypingTarget()) return;
+      if (!picked) { const i = parseInt(e.key, 10); if (i >= 1 && i <= q.options.length) { e.preventDefault(); choose(q.options[i - 1]); } }
+      else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); regen(); }
     }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey);
   }, [q, picked, max, n2w]);
-
-  function choose(opt) {
-    if (picked) return;
-    setPicked(opt); setCount((c) => c + 1);
-    if (opt === q.answer) setScore((s) => s + 1);
-  }
-
-  const nt = numTranslate(q.num);
-  const ans = picked !== null;
-
+  const nt = numTranslate(q.num), ans = picked !== null;
   return (
-    <div>
-      <div className="flex flex-wrap gap-2 mb-4">
-        {[20, 100].map((r) => (
-          <button key={r} onClick={() => { setMax(r); regen(r); }}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${max===r?"bg-teal-600 text-white border-teal-600":"bg-white text-stone-600 border-stone-200"}`}>1–{r}</button>
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2">
+        {[20, 100].map((r) => <button type="button" key={r} onClick={() => { setMax(r); regen(r); }} className={`h-9 px-3 rounded-lg text-xs font-mono font-medium border transition-colors ${max === r ? "bg-[var(--accent-primary-soft)] text-[var(--accent-primary-ink)] border-[var(--accent-primary-border)]" : "bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-soft)]"}`}>1–{r}</button>)}
+        <button type="button" onClick={() => { const d = !n2w; setN2w(d); regen(max, d); }} className="h-9 px-3 rounded-lg text-xs font-medium border bg-[var(--bg-surface)] text-[var(--text-main)] border-[var(--border-soft)] inline-flex items-center gap-1.5"><ArrowLeftRight size={14} strokeWidth={1.5} /> {n2w ? "12 → zehn" : "zehn → 12"}</button>
+      </div>
+      <div className="flex justify-between text-xs font-mono text-[var(--text-muted)] tabular-nums"><span>Answered: {count}</span><span>Correct: {score}{count > 0 ? ` (${Math.round(score / count * 100)}%)` : ""}</span></div>
+      <div className="studio-card py-10 text-center"><div className="text-4xl font-mono font-medium text-[var(--text-main)] tabular-nums">{q.prompt}</div></div>
+      <div className="grid grid-cols-2 gap-3">
+        {q.options.map((opt, i) => (
+          <button type="button" key={opt + i} onClick={() => choose(opt)} disabled={ans}
+            className={`duo-btn flex items-center gap-3 rounded-xl border px-4 py-3 text-sm font-medium ${ans && opt === q.answer ? "bg-[var(--sem-positive-soft)] border-[var(--sem-positive-border)] text-[var(--sem-positive)]" : ans && opt === picked ? "bg-[var(--sem-negative-soft)] border-[var(--sem-negative-border)] text-[var(--sem-negative)]" : "bg-[var(--bg-surface)] border-[var(--border-soft)] text-[var(--text-main)] hover:border-[var(--border-strong)]"}`}>
+            <span className="studio-keycap w-6 h-6 text-xs shrink-0">{i + 1}</span> {opt}
+          </button>
         ))}
-        <button onClick={() => { const d = !n2w; setN2w(d); regen(max, d); }}
-          className="px-3 py-1.5 rounded-lg text-xs font-medium border bg-white text-teal-700 border-stone-200 inline-flex items-center gap-1">
-          <ArrowLeftRight size={12} /> {n2w ? "Num → word" : "Word → num"}
-        </button>
       </div>
-      <div className="flex justify-between text-xs text-stone-400 mb-3">
-        <span>Answered: {count}</span>
-        <span>Correct: {score}{count > 0 ? " (" + Math.round(score/count*100) + "%)" : ""}</span>
-      </div>
-
-      <div className="rounded-2xl border border-stone-200 bg-white py-10 text-center">
-        <div className="text-xs uppercase tracking-wide text-stone-300 mb-2">{n2w ? "Spell in German" : "Which number?"}</div>
-        <div className="text-5xl font-bold text-stone-800">{q.prompt}</div>
-      </div>
-
-      <div className="mt-4 grid grid-cols-2 gap-2.5">
-        {q.options.map((opt, i) => {
-          let cls = "bg-white border-stone-200 text-stone-700 hover:bg-stone-50";
-          if (ans && opt === q.answer) cls = "bg-emerald-50 border-emerald-300 text-emerald-800";
-          else if (ans && opt === picked) cls = "bg-rose-50 border-rose-300 text-rose-700";
-          else if (ans) cls = "bg-white border-stone-200 text-stone-400";
-          return (
-            <button key={opt+i} onClick={() => choose(opt)} disabled={ans}
-              className={`flex items-center gap-2 rounded-xl border px-3 py-3 text-sm font-medium transition-colors ${cls}`}>
-              <span className="text-[11px] font-mono opacity-40 w-4">{i+1}</span> {opt}
-            </button>
-          );
-        })}
-      </div>
-
-      {ans && (
-        <div className="mt-3 space-y-2">
-          {nt && (
-            <div>
-              <button className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-600" onClick={() => {}}>
-                {/* auto-show breakdown for numbers */}
-              </button>
-              <TranslatePanel t={nt} />
-            </div>
-          )}
-          <Btn kind="primary" className="w-full" onClick={() => regen()}>Next <ChevronRight size={15} /></Btn>
-        </div>
-      )}
-      <p className="mt-4 text-center text-xs text-stone-400">
-        Rule: units first + <b>und</b> + tens. 47 = sieben<b>und</b>vierzig.
-      </p>
-      <Keys items={[["1–4","answer"],["Enter","next"]]} />
+      {ans && <>{nt && <TranslatePanel t={nt} />}<Btn kind="primary" className="w-full" onClick={() => regen()}>Next <ChevronRight size={16} strokeWidth={1.5} /></Btn></>}
     </div>
   );
 }
 
-/* ═══════════════════════════ ADD CARDS ═══════════════════════════ */
+/* ═══════════════════════════ GLOSSARY, SEARCH, ADD, BROWSE ═══════════════════════════ */
+
+function GlossaryText({ text }) {
+  const [active, setActive] = useState(null);
+  if (!text) return null;
+  const terms = GLOSSARY.map((g) => g[0]).sort((a, b) => b.length - a.length);
+  const defOf = (t) => (GLOSSARY.find((g) => g[0].toLowerCase() === t.toLowerCase()) || [])[1];
+  const re = new RegExp("\\b(" + terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")\\b", "gi");
+  const parts = []; let last = 0, m, seen = new Set();
+  while ((m = re.exec(text))) {
+    const term = m[0]; if (seen.has(term.toLowerCase())) continue; seen.add(term.toLowerCase());
+    if (m.index > last) parts.push(text.slice(last, m.index));
+    parts.push(<span key={m.index} role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); setActive({ term, def: defOf(term) }); }} className="cursor-pointer underline decoration-dotted decoration-[var(--accent-primary)] text-[var(--accent-primary-ink)] font-medium">{term}</span>);
+    last = m.index + term.length;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return (
+    <>
+      {parts}
+      {active && createPortal(
+        <div className="fixed inset-0 z-[62] flex items-center justify-center p-4 bg-black/45" onClick={() => setActive(null)}>
+          <div className="w-full max-w-xs studio-card p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center gap-2 text-sm font-medium text-[var(--accent-primary-ink)]"><BookText size={16} strokeWidth={1.5} /> {active.term}</div>
+            <p className="text-sm text-[var(--text-secondary)] leading-relaxed">{active.def}</p>
+            <DuoBtn variant="primary" full size="sm" onClick={() => setActive(null)}>Got it</DuoBtn>
+          </div>
+        </div>,
+        document.body
+      )}
+    </>
+  );
+}
+
+function Glossary() {
+  const [q, setQ] = useState("");
+  const shown = GLOSSARY.filter(([t, d]) => !q || (t + " " + d).toLowerCase().includes(q.toLowerCase()));
+  return (
+    <div className="space-y-4">
+      <div className="relative">
+        <label htmlFor="glossary-search" className="sr-only">Search glossary</label>
+        <Search size={16} strokeWidth={1.5} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+        <input id="glossary-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search glossary" className="w-full h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] pl-9 pr-3 text-sm" />
+      </div>
+      <div className="divide-y divide-[var(--border-soft)] border border-[var(--border-soft)] rounded-2xl bg-[var(--bg-surface)] overflow-hidden">
+        {shown.map(([t, d]) => (
+          <div key={t} className="px-4 py-3">
+            <div className="text-sm font-medium text-[var(--text-main)]">{t}</div>
+            <div className="text-xs text-[var(--text-secondary)] leading-relaxed mt-0.5">{d}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function searchEverything(allCards, query) {
+  const q = query.toLowerCase().trim();
+  if (!q) return { cards: [], glossary: [], problems: [] };
+  const words = q.split(/\s+/).filter(Boolean);
+  const score = (text) => { const t = (text || "").toLowerCase(); let s = t.includes(q) ? 10 : 0; words.forEach((w) => { if (t.includes(w)) s += 2; }); return s; };
+  const cards = allCards.map((c) => ({ c, s: score(c.front + " " + c.back + " " + c.deck) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 24);
+  const glossary = GLOSSARY.map(([t, d]) => ({ t, d, s: score(t + " " + d) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 10);
+  const problems = CODING_PROBLEMS.map((p) => ({ p, s: score(p.title + " " + p.topic + " " + p.pattern) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 10);
+  return { cards, glossary, problems };
+}
 
 function parsePaste(text) {
   const delims = ["|", "\t", " — ", " - ", " = ", ";"];
   return text.split("\n").map((l) => l.trim()).filter(Boolean).flatMap((l) => {
-    for (const d of delims) {
-      const i = l.indexOf(d);
-      if (i > 0) {
-        const front = l.slice(0, i).trim(), back = l.slice(i + d.length).trim();
-        if (front && back) return [{ front, back }];
-      }
-    }
+    for (const d of delims) { const i = l.indexOf(d); if (i > 0) { const front = l.slice(0, i).trim(), back = l.slice(i + d.length).trim(); if (front && back) return [{ front, back }]; } }
     return [];
   });
 }
 
-const GROQ_KEY   = "groq_api_key";
-const GROQ_MODEL_KEY = "groq_model";
-const GROQ_MODELS = [
-  { id: "openai/gpt-oss-120b",    label: "GPT-OSS 120B",  sub: "OpenAI open model · default" },
-  { id: "openai/gpt-oss-20b",     label: "GPT-OSS 20B",   sub: "OpenAI open model · fast" },
-  { id: "llama-3.3-70b-versatile", label: "Llama 3.3 70B", sub: "versatile" },
-  { id: "llama-3.1-8b-instant",   label: "Llama 3.1 8B",  sub: "fastest · cheap" },
-  { id: "gemma2-9b-it",           label: "Gemma 2 9B",    sub: "lightweight" },
-];
-const DEFAULT_MODEL = "openai/gpt-oss-120b"; // ChatGPT's open-source model
+function AddCards({ onAdd, decks = [], subjectLabel }) {
+  const [tab, setTab] = useState("paste"), [deck, setDeck] = useState(decks[0] || "My Notes"), [newDeck, setNewDeck] = useState("");
+  const [creatingDeck, setCreatingDeck] = useState(decks.length === 0), [autoCat, setAutoCat] = useState(false);
+  const [front, setFront] = useState(""), [back, setBack] = useState(""), [bulk, setBulk] = useState(""), [notes, setNotes] = useState("");
+  const [aiCards, setAiCards] = useState([]), [loading, setLoading] = useState(false), [adding, setAdding] = useState(false), [err, setErr] = useState(""), [apiKey, setApiKey] = useState(loadGroqKey);
+  const parsed = parsePaste(bulk), deckValue = (creatingDeck ? newDeck.trim() : deck) || "My Notes";
 
-function loadGroqKey() {
-  try { return (typeof window !== "undefined" && window.localStorage.getItem(GROQ_KEY)) || ""; }
-  catch { return ""; }
-}
-function saveGroqKey(k) {
-  try { if (k) window.localStorage.setItem(GROQ_KEY, k); else window.localStorage.removeItem(GROQ_KEY); }
-  catch {}
-}
-function loadGroqModel() {
-  try { return (typeof window !== "undefined" && window.localStorage.getItem(GROQ_MODEL_KEY)) || DEFAULT_MODEL; }
-  catch { return DEFAULT_MODEL; }
-}
-function saveGroqModel(m) { try { window.localStorage.setItem(GROQ_MODEL_KEY, m); } catch {} }
-
-// Low-level Groq chat call. Returns the assistant message text.
-async function groqChat(messages, { key, model, json = false, temperature = 0.4, max_tokens = 1024 } = {}) {
-  const apiKey = key || loadGroqKey();
-  if (!apiKey) throw new Error("Add your Groq API key in Manage → AI settings first.");
-  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: "Bearer " + apiKey },
-    body: JSON.stringify({
-      model: model || loadGroqModel(),
-      temperature, max_tokens,
-      ...(json ? { response_format: { type: "json_object" } } : {}),
-      messages,
-    }),
-  });
-  if (!res.ok) {
-    let msg = "HTTP " + res.status;
-    try { const e = await res.json(); if (e?.error?.message) msg = e.error.message; } catch {}
-    throw new Error(msg);
-  }
-  const d = await res.json();
-  return (d.choices?.[0]?.message?.content || "").trim();
-}
-
-// Tool-calling variant — returns the full assistant message (may contain tool_calls).
-async function groqChatRaw(messages, { key, model, tools, temperature = 0.4, max_tokens = 1024 } = {}) {
-  const apiKey = key || loadGroqKey();
-  if (!apiKey) throw new Error("Add your Groq API key in Manage → AI settings first.");
-  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: "Bearer " + apiKey },
-    body: JSON.stringify({
-      model: model || loadGroqModel(),
-      temperature, max_tokens,
-      ...(tools ? { tools, tool_choice: "auto" } : {}),
-      messages,
-    }),
-  });
-  if (!res.ok) {
-    let msg = "HTTP " + res.status;
-    try { const e = await res.json(); if (e?.error?.message) msg = e.error.message; } catch {}
-    throw new Error(msg);
-  }
-  const d = await res.json();
-  return d.choices?.[0]?.message || { role: "assistant", content: "" };
-}
-
-function stripFences(txt) { return txt.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim(); }
-
-// Notes → flashcards
-async function callAI(notes, apiKey) {
-  const txt = await groqChat(
-    [{ role: "user", content:
-      "Turn these study notes into spaced-repetition flashcards.\n" +
-      "Return ONLY a JSON object of the form {\"cards\":[{\"front\":\"...\",\"back\":\"...\"}]} — no markdown, no backticks.\n" +
-      "One atomic fact per card. Max 20 cards.\n\nNOTES:\n" + notes
-    }],
-    { key: apiKey, json: true, temperature: 0.3 },
-  );
-  const parsed = JSON.parse(stripFences(txt));
-  const arr = Array.isArray(parsed) ? parsed : (parsed.cards || []);
-  return arr.filter((x) => x.front && x.back).map((x) => ({ front: String(x.front), back: String(x.back) }));
-}
-
-// Auto-assign each card to a module/deck. Returns the cards with a .deck field set.
-async function categorizeCards(cards, existingDecks, subjectLabel, apiKey) {
-  const list = cards.map((c, i) => `${i}: ${c.front} => ${c.back}`).join("\n");
-  const txt = await groqChat(
-    [{ role: "user", content:
-      `Group these ${subjectLabel} flashcards into modules. Prefer reusing an existing module when it fits; otherwise invent a short, clear module name (2-4 words).\n` +
-      `Existing modules: ${existingDecks.length ? existingDecks.join(", ") : "(none yet)"}\n` +
-      `Return ONLY JSON {"decks":["module for card 0","module for card 1", ...]} — one module name per card, in the same order. No markdown.\n\nCARDS:\n${list}`
-    }],
-    { key: apiKey, json: true, temperature: 0.2, max_tokens: 1024 },
-  );
-  const parsed = JSON.parse(stripFences(txt));
-  const decks = Array.isArray(parsed) ? parsed : (parsed.decks || []);
-  return cards.map((c, i) => ({ ...c, deck: decks[i] ? String(decks[i]).slice(0, 40) : undefined }));
-}
-
-// Topic/notes → MCQ quiz (for the AI quiz generator). Returns Exam-format questions.
-async function callAIQuiz(topic, apiKey, n = 8) {
-  const txt = await groqChat(
-    [{ role: "user", content:
-      "Create a multiple-choice quiz from the topic or notes below.\n" +
-      "Return ONLY JSON: {\"questions\":[{\"prompt\":\"...\",\"options\":[\"a\",\"b\",\"c\",\"d\"],\"answer\":\"<exact text of the correct option>\",\"explain\":\"one short sentence\"}]}.\n" +
-      "Exactly 4 options each. 'answer' must be identical to one of the options. Max " + n + " questions. No markdown, no backticks.\n\nTOPIC / NOTES:\n" + topic
-    }],
-    { key: apiKey, json: true, temperature: 0.5, max_tokens: 2048 },
-  );
-  const parsed = JSON.parse(stripFences(txt));
-  const arr = Array.isArray(parsed) ? parsed : (parsed.questions || []);
-  return arr
-    .filter((x) => x.prompt && Array.isArray(x.options) && x.options.length >= 2 && x.answer)
-    .map((x) => ({
-      section: "AI Quiz",
-      prompt: String(x.prompt),
-      options: shuffle(x.options.map(String)),
-      answer: String(x.answer),
-      explain: x.explain ? String(x.explain) : undefined,
-    }))
-    .filter((x) => x.options.includes(x.answer));
-}
-
-// Build a subject's "course map": { chapter -> [study material strings] }, generic
-// across subjects (and future ones — any subject with module cards or user decks).
-function subjectCourse(subject, userCards = []) {
-  const byCh = {};
-  const add = (cat, text) => { if (!cat || !text) return; (byCh[cat] = byCh[cat] || []).push(text); };
-  if (subject === "aptitude") {
-    APTITUDE_MODULE_CARDS.forEach(([c, q, a]) => add(c, `${q} — ${a}`));
-    APTITUDE_PROBLEMS.forEach((p) => add(p.topic, `${qPreview(p.q)} (answer: ${p.answer})`));
-  } else {
-    const reg = { react: REACT_MODULE_CARDS, dsa: DSA_MODULE_CARDS }[subject] || [];
-    reg.forEach(([c, q, a]) => add(c, `${q} — ${a}`));
-  }
-  // Fold in the user's own cards (covers German and any custom decks/subjects).
-  userCards.forEach((c) => add(c.deck || "General", `${c.front} — ${c.back}`));
-  return byCh;
-}
-
-// Generate a quiz that spans several chapters — perChapter questions each, balanced.
-async function callAICourseQuiz(subjectLabel, course, chapters, perChapter = 2) {
-  const blocks = chapters.map((ch) => {
-    const mat = (course[ch] || []).slice(0, 12).join("\n");
-    return `### Chapter: ${ch}\n${mat}`;
-  }).join("\n\n");
-  const txt = await groqChat(
-    [{ role: "user", content:
-      `Create one balanced multiple-choice ${subjectLabel} quiz that covers ALL of the chapters below. ` +
-      `Write EXACTLY ${perChapter} question(s) for EACH chapter, drawn from that chapter's material, testing its key concept(s).\n` +
-      `Return ONLY JSON: {"questions":[{"chapter":"<chapter name>","prompt":"...","options":["a","b","c","d"],"answer":"<exact text of correct option>","explain":"one short sentence"}]}.\n` +
-      `Exactly 4 options each; 'answer' must be identical to one option. No markdown, no backticks.\n\n` +
-      `CHAPTERS & MATERIAL:\n${blocks}`
-    }],
-    { json: true, temperature: 0.5, max_tokens: 4096 },
-  );
-  const parsed = JSON.parse(stripFences(txt));
-  const arr = Array.isArray(parsed) ? parsed : (parsed.questions || []);
-  return arr
-    .filter((x) => x.prompt && Array.isArray(x.options) && x.options.length >= 2 && x.answer)
-    .map((x) => ({
-      section: x.chapter ? String(x.chapter) : subjectLabel,
-      prompt: String(x.prompt),
-      options: shuffle(x.options.map(String)),
-      answer: String(x.answer),
-      explain: x.explain ? String(x.explain) : undefined,
-    }))
-    .filter((x) => x.options.includes(x.answer));
-}
-
-// Explain a single MCQ answer
-async function explainAnswer({ prompt, options, answer, picked }, subjectLabel) {
-  return groqChat(
-    [{ role: "user", content:
-      `You are a concise ${subjectLabel} tutor. A student answered a quiz question.\n` +
-      `Question: ${prompt}\nOptions: ${options.join(" | ")}\n` +
-      `Correct answer: ${answer}\nStudent picked: ${picked}\n` +
-      "In 2-3 short sentences, explain why the correct answer is right" +
-      (picked && picked !== answer ? " and why the student's choice is wrong." : ".") +
-      " Always write the explanation in English (you may quote German words/phrases). Plain text, no markdown headers."
-    }],
-    { temperature: 0.3, max_tokens: 320 },
-  );
-}
-
-// Edit a flashcard per a natural-language instruction; returns { front, back }.
-async function aiEditCard(card, instruction, subjectLabel) {
-  const txt = await groqChat(
-    [{ role: "user", content:
-      `Edit this ${subjectLabel} flashcard according to the instruction. ` +
-      `Return ONLY JSON {"front":"...","back":"..."} with the full updated card (keep whatever the instruction doesn't change). No markdown.\n` +
-      `Current front: ${card.front}\nCurrent back: ${card.back}\nInstruction: ${instruction}`
-    }],
-    { json: true, temperature: 0.2, max_tokens: 400 },
-  );
-  const p = JSON.parse(stripFences(txt));
-  return { front: String(p.front || card.front), back: String(p.back || card.back) };
-}
-
-function AddCards({ onAdd, decks = [], subjectLabel = "this subject" }) {
-  const [tab,     setTab]     = useState("paste");
-  const [deck,    setDeck]    = useState(decks[0] || "My Notes");
-  const [newDeck, setNewDeck] = useState("");
-  const [creatingDeck, setCreatingDeck] = useState(decks.length === 0);
-  const [autoCat, setAutoCat] = useState(false);
-  const [front,   setFront]   = useState("");
-  const [back,    setBack]    = useState("");
-  const [bulk,    setBulk]    = useState("");
-  const [notes,   setNotes]   = useState("");
-  const [aiCards, setAiCards] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [adding,  setAdding]  = useState(false);
-  const [err,     setErr]     = useState("");
-  const [apiKey,  setApiKey]  = useState(loadGroqKey);
-
-  const parsed = parsePaste(bulk);
-  const deckValue = (creatingDeck ? newDeck.trim() : deck) || "My Notes";
-
-  function updateKey(k) { setApiKey(k); saveGroqKey(k.trim()); }
-
-  // Shared add path: optionally AI-categorize into modules, then hand off.
   async function doAdd(list, after) {
     if (!list.length) return;
     if (autoCat) {
-      if (!apiKey.trim()) { setErr("Add your Groq key to auto-categorize."); return; }
+      if (!apiKey.trim()) { setErr("Add your Groq key first."); return; }
       setErr(""); setAdding(true);
-      try { list = await categorizeCards(list, decks, subjectLabel, apiKey.trim()); }
-      catch (e) { setErr("Auto-categorize failed: " + (e?.message || "error")); setAdding(false); return; }
+      try { list = await categorizeCards(list, decks, subjectLabel, apiKey.trim()); } catch (e) { setErr("Failed: " + (e?.message || "err")); setAdding(false); return; }
       setAdding(false);
     }
-    onAdd(list, deckValue);
-    after && after();
+    onAdd(list, deckValue); after && after();
   }
-
   async function generate() {
     if (!notes.trim()) return;
     if (!apiKey.trim()) { setErr("Add your Groq API key first."); return; }
     setErr(""); setLoading(true); setAiCards([]);
-    try {
-      const cards = await callAI(notes.trim(), apiKey.trim());
-      if (!cards.length) setErr("No cards generated — try different notes.");
-      setAiCards(cards);
-    }
-    catch (e) { setErr("Groq error: " + (e?.message || "request failed")); }
+    try { const cards = await callAI(notes.trim(), apiKey.trim()); setAiCards(cards); } catch (e) { setErr("Groq error: " + (e?.message || "failed")); }
     setLoading(false);
   }
-
   return (
     <div className="space-y-4">
       <div>
-        <label className="block text-xs text-stone-400 mb-1">Module / deck</label>
-        {autoCat ? (
-          <div className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-700 inline-flex items-center gap-1.5">
-            <Sparkles size={13} /> AI will sort each card into the best module
-          </div>
-        ) : creatingDeck ? (
-          <div className="flex gap-2">
-            <input value={newDeck} onChange={(e) => setNewDeck(e.target.value)} maxLength={40} placeholder="New module name"
-              className="flex-1 rounded-xl border border-stone-200 px-3 py-2 text-sm focus:outline-none focus:border-teal-400" />
-            {decks.length > 0 && (
-              <button onClick={() => setCreatingDeck(false)} className="shrink-0 rounded-xl border border-stone-200 px-3 text-sm text-stone-500 hover:bg-stone-50">Pick existing</button>
-            )}
-          </div>
-        ) : (
-          <div className="flex gap-2">
-            <div className="relative flex-1">
-              <select value={deck} onChange={(e) => setDeck(e.target.value)}
-                className="w-full appearance-none rounded-xl border border-stone-200 bg-white px-3 py-2 pr-8 text-sm focus:outline-none focus:border-teal-400">
-                {decks.map((d) => <option key={d} value={d}>{d}</option>)}
-              </select>
-              <ChevronDown size={15} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400" />
+        <label htmlFor="add-deck-select" className="block text-xs font-semibold text-[var(--text-muted)] mb-1">Module / deck</label>
+        {autoCat ? <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--accent-primary)] font-semibold">AI will sort each card into the best module</div>
+          : creatingDeck ? (
+            <div className="flex gap-2">
+              <label htmlFor="new-deck-name" className="sr-only">New module name</label>
+              <input id="new-deck-name" value={newDeck} onChange={(e) => setNewDeck(e.target.value)} maxLength={40} placeholder="New module name" className="flex-1 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] px-3 py-2 text-base sm:text-sm" />
+              {decks.length > 0 && <Btn onClick={() => setCreatingDeck(false)}>Existing</Btn>}
             </div>
-            <button onClick={() => { setCreatingDeck(true); setNewDeck(""); }} className="shrink-0 inline-flex items-center gap-1 rounded-xl border border-stone-200 px-3 text-sm text-teal-700 hover:bg-stone-50"><Plus size={14} /> New</button>
-          </div>
-        )}
-        <label className="mt-2 flex items-center gap-2 text-xs text-stone-500 cursor-pointer">
-          <input type="checkbox" checked={autoCat} onChange={(e) => setAutoCat(e.target.checked)} className="accent-teal-600" />
-          <Wand2 size={12} className="text-sky-500" /> AI auto-categorize into modules
-        </label>
+          ) : (
+            <div className="flex gap-2">
+              <select id="add-deck-select" value={deck} onChange={(e) => setDeck(e.target.value)} className="flex-1 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] px-3 py-2 text-base sm:text-sm">{decks.map((d) => <option key={d} value={d}>{d}</option>)}</select>
+              <Btn onClick={() => { setCreatingDeck(true); setNewDeck(""); }}><Plus size={14} /> New</Btn>
+            </div>
+          )}
+        <label className="mt-2 flex items-center gap-2 text-xs text-[var(--text-muted)] cursor-pointer"><input type="checkbox" checked={autoCat} onChange={(e) => setAutoCat(e.target.checked)} className="accent-[var(--accent-primary)]" /> AI auto-categorize</label>
       </div>
-
-      <div className="inline-flex rounded-xl bg-stone-200 p-1 text-sm">
-        {[["paste", ClipboardPaste, "Paste"], ["ai", Sparkles, "AI"], ["type", Pencil, "Type"]].map(([k, Icon, l]) => (
-          <button key={k} onClick={() => setTab(k)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-colors ${tab===k?"bg-white text-stone-800 shadow-sm":"text-stone-500"}`}>
-            <Icon size={13} />{l}
-          </button>
+      <div className="inline-flex rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-soft)] p-1 text-xs">
+        {[["paste", ClipboardPaste, "Paste"], ["ai", Cpu, "AI"], ["type", Pencil, "Type"]].map(([k, Icon, l]) => (
+          <button type="button" key={k} onClick={() => setTab(k)} className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg font-medium transition-colors ${tab === k ? "bg-[var(--bg-surface)] text-[var(--text-main)] border border-[var(--border-soft)]" : "text-[var(--text-muted)]"}`}><Icon size={14} strokeWidth={1.5} />{l}</button>
         ))}
       </div>
-
       {tab === "paste" && (
         <div>
-          <p className="text-xs text-stone-400 mb-2">One card per line: <code className="bg-stone-100 px-1 rounded">front | back</code> (or - or tab)</p>
-          <textarea value={bulk} onChange={(e) => setBulk(e.target.value)} rows={7} placeholder={"Guten Morgen | Good morning\ndanke - thank you\n7 | sieben"}
-            className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm font-mono focus:outline-none focus:border-teal-400" />
-          <div className="mt-2 flex items-center justify-between">
-            <span className="text-xs text-stone-400">{parsed.length} card(s)</span>
-            <Btn kind="primary" disabled={!parsed.length || adding} onClick={() => doAdd(parsed, () => setBulk(""))}>
-              {adding ? <Loader2 size={15} className="animate-spin" /> : <Plus size={15} />} {adding ? "Sorting…" : "Add " + parsed.length}
-            </Btn>
-          </div>
+          <label htmlFor="bulk-paste-input" className="sr-only">Paste front | back flashcards</label>
+          <textarea id="bulk-paste-input" value={bulk} onChange={(e) => setBulk(e.target.value)} rows={6} placeholder="front | back" className="w-full rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] px-3 py-2 text-sm font-mono" />
+          <div className="mt-2 flex items-center justify-between"><span className="text-xs font-mono text-[var(--text-muted)] tabular-nums">{parsed.length} card(s)</span><Btn kind="primary" disabled={!parsed.length || adding} onClick={() => doAdd(parsed, () => setBulk(""))}>Add {parsed.length}</Btn></div>
         </div>
       )}
-
       {tab === "ai" && (
-        <div>
-          <p className="text-xs text-stone-400 mb-2">Paste any notes — AI generates atomic flashcards via Groq. Review before adding.</p>
-          <div className="mb-3">
-            <label className="block text-xs text-stone-400 mb-1">
-              Groq API key — <a href="https://console.groq.com/keys" target="_blank" rel="noreferrer" className="text-teal-600 hover:underline">get one free</a> · stored only in this browser
-            </label>
-            <input type="password" value={apiKey} onChange={(e) => updateKey(e.target.value)} placeholder="gsk_…" autoComplete="off"
-              className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm font-mono focus:outline-none focus:border-teal-400" />
-          </div>
-          <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={6} maxLength={4000}
-            placeholder="Paste vocab lists, bullet notes, definitions…"
-            className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm focus:outline-none focus:border-teal-400" />
-          {err && <div className="mt-2 flex items-center gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2"><AlertCircle size={13}/>{err}</div>}
-          <div className="mt-2">
-            <Btn kind="primary" disabled={!notes.trim() || loading} onClick={generate}>
-              {loading ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
-              {loading ? "Generating…" : "Generate cards"}
-            </Btn>
-          </div>
+        <div className="space-y-3">
+          <label htmlFor="add-ai-key" className="sr-only">Groq API key</label>
+          <input id="add-ai-key" type="password" value={apiKey} onChange={(e) => { setApiKey(e.target.value); saveGroqKey(e.target.value.trim()); }} placeholder="Groq API key" className="w-full h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] px-3 text-sm font-mono" />
+          <label htmlFor="add-ai-notes" className="sr-only">Notes for AI flashcards</label>
+          <textarea id="add-ai-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={5} placeholder="Paste notes to generate flashcards" className="w-full rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] px-3 py-2 text-sm" />
+          {err && <div className="text-xs text-[var(--sem-warn)]">{err}</div>}
+          <Btn kind="primary" disabled={!notes.trim() || loading} onClick={generate}>{loading ? "Generating" : "Generate cards"}</Btn>
           {aiCards.length > 0 && (
-            <div className="mt-3">
-              <div className="text-xs text-stone-400 mb-2">{aiCards.length} generated — remove any you don't want</div>
-              <div className="space-y-1.5 max-h-64 overflow-auto pr-1">
-                {aiCards.map((c, i) => (
-                  <div key={i} className="rounded-xl border border-stone-200 bg-white px-3 py-2 flex items-start gap-2">
-                    <div className="flex-1 text-sm">
-                      <div className="font-medium text-stone-800">{c.front}</div>
-                      <div className="text-stone-500">{c.back}</div>
-                    </div>
-                    <button onClick={() => setAiCards((a) => a.filter((_, k) => k !== i))} className="text-stone-300 hover:text-rose-500"><X size={15}/></button>
-                  </div>
-                ))}
-              </div>
-              <div className="mt-3 flex gap-2">
-                <Btn kind="primary" disabled={adding} onClick={() => doAdd(aiCards, () => { setAiCards([]); setNotes(""); })}>
-                  {adding ? <Loader2 size={15} className="animate-spin" /> : <Plus size={15} />} {adding ? "Sorting…" : "Add all " + aiCards.length}
-                </Btn>
-                <Btn onClick={() => setAiCards([])}>Discard</Btn>
-              </div>
+            <div className="space-y-2">
+              <div className="space-y-1 max-h-52 overflow-auto">{aiCards.map((c, i) => <div key={i} className="rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] p-2 text-xs"><span className="font-medium">{c.front}</span> → {c.back}</div>)}</div>
+              <Btn kind="primary" onClick={() => doAdd(aiCards, () => { setAiCards([]); setNotes(""); })}>Add all {aiCards.length}</Btn>
             </div>
           )}
         </div>
       )}
-
       {tab === "type" && (
         <div className="space-y-3">
-          <div>
-            <label className="block text-xs text-stone-400 mb-1">Front (cue / question)</label>
-            <textarea value={front} onChange={(e) => setFront(e.target.value)} rows={2}
-              className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm focus:outline-none focus:border-teal-400" />
-          </div>
-          <div>
-            <label className="block text-xs text-stone-400 mb-1">Back (answer)</label>
-            <textarea value={back} onChange={(e) => setBack(e.target.value)} rows={2}
-              className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm focus:outline-none focus:border-teal-400" />
-          </div>
-          {err && <div className="flex items-center gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2"><AlertCircle size={13}/>{err}</div>}
-          <Btn kind="primary" disabled={!front.trim() || !back.trim() || adding}
-            onClick={() => doAdd([{ front: front.trim(), back: back.trim() }], () => { setFront(""); setBack(""); })}>
-            {adding ? <Loader2 size={15} className="animate-spin" /> : <Plus size={15} />} {adding ? "Sorting…" : "Add card"}
-          </Btn>
+          <label htmlFor="type-card-front" className="sr-only">Flashcard front</label>
+          <textarea id="type-card-front" value={front} onChange={(e) => setFront(e.target.value)} rows={2} placeholder="Front" className="w-full rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] px-3 py-2 text-sm" />
+          <label htmlFor="type-card-back" className="sr-only">Flashcard back</label>
+          <textarea id="type-card-back" value={back} onChange={(e) => setBack(e.target.value)} rows={2} placeholder="Back" className="w-full rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] px-3 py-2 text-sm" />
+          <Btn kind="primary" disabled={!front.trim() || !back.trim()} onClick={() => doAdd([{ front: front.trim(), back: back.trim() }], () => { setFront(""); setBack(""); })}>Add card</Btn>
         </div>
       )}
     </div>
   );
 }
 
-/* ═══════════════════════════ BROWSE ═══════════════════════════ */
-
-function Browse({ cards, settings, onDelete, onEdit, onSettings, onReset, onResetAll, subjectLabel = "this subject" }) {
-  const [q, setQ] = useState("");
-  const [confirmReset, setConfirmReset] = useState(false);
-  const [confirmResetAll, setConfirmResetAll] = useState(false);
-  const [apiKey, setApiKey] = useState(loadGroqKey);
-  const [model, setModel]   = useState(loadGroqModel);
-  const [editingId, setEditingId] = useState(null);
-  const [draft, setDraft]   = useState({ front: "", back: "" });
-  const [deck, setDeck]     = useState("__all__");
-  const now = Date.now();
-
-  // deck list with counts, sorted by name
-  const deckCounts = cards.reduce((m, c) => { m[c.deck] = (m[c.deck] || 0) + 1; return m; }, {});
-  const deckNames = Object.keys(deckCounts).sort();
-  const deckExists = deck === "__all__" || deckCounts[deck];
-
-  const filtered = cards
-    .filter((c) => deck === "__all__" || c.deck === deck)
-    .filter((c) => !q || (c.front + c.back + c.deck).toLowerCase().includes(q.toLowerCase()))
-    .slice(0, 200);
+function Browse({ cards, settings, onDelete, onEdit, onSettings, onReset, onResetAll, subjectLabel }) {
+  const [q, setQ] = useState(""), [confirmReset, setConfirmReset] = useState(false), [confirmResetAll, setConfirmResetAll] = useState(false);
+  const [apiKey, setApiKey] = useState(loadGroqKey), [model, setModel] = useState(loadGroqModel), [editingId, setEditingId] = useState(null), [draft, setDraft] = useState({ front: "", back: "" }), [deck, setDeck] = useState("__all__");
+  const now = Date.now(), deckCounts = cards.reduce((m, c) => { m[c.deck] = (m[c.deck] || 0) + 1; return m; }, {}), deckNames = Object.keys(deckCounts).sort();
+  const filtered = cards.filter((c) => (deck === "__all__" || c.deck === deck) && (!q || (c.front + c.back + c.deck).toLowerCase().includes(q.toLowerCase()))).slice(0, 180);
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between rounded-2xl border border-stone-200 bg-white px-4 py-3">
-        <span className="text-sm text-stone-600">New cards / day</span>
+      <div className="flex items-center justify-between rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] px-4 py-3">
+        <span className="text-sm font-medium">New cards per day</span>
         <div className="inline-flex items-center gap-2">
-          <button onClick={() => onSettings(Math.max(5, settings.newPerDay - 5))}
-            className="w-7 h-7 rounded-lg border border-stone-200 hover:bg-stone-50 text-stone-600">–</button>
-          <span className="w-8 text-center font-semibold text-stone-800">{settings.newPerDay}</span>
-          <button onClick={() => onSettings(settings.newPerDay + 5)}
-            className="w-7 h-7 rounded-lg border border-stone-200 hover:bg-stone-50 text-stone-600">+</button>
+          <button type="button" onClick={() => onSettings(Math.max(5, settings.newPerDay - 5))} className="w-8 h-8 rounded-lg border border-[var(--border-soft)] hover:bg-[var(--bg-subtle)]">-</button>
+          <span className="w-8 text-center font-mono font-medium tabular-nums">{settings.newPerDay}</span>
+          <button type="button" onClick={() => onSettings(settings.newPerDay + 5)} className="w-8 h-8 rounded-lg border border-[var(--border-soft)] hover:bg-[var(--bg-subtle)]">+</button>
         </div>
       </div>
-
-      {/* AI settings */}
-      <div className="rounded-2xl border border-stone-200 bg-white px-4 py-3 space-y-3">
-        <div className="flex items-center gap-1.5 text-sm font-semibold text-stone-700"><Cpu size={14} className="text-sky-500" /> AI settings (Groq)</div>
-        <div>
-          <label className="block text-xs text-stone-400 mb-1">
-            API key — <a href="https://console.groq.com/keys" target="_blank" rel="noreferrer" className="text-teal-600 hover:underline">get one free</a> · stored only in this browser
-          </label>
-          <input type="password" value={apiKey} autoComplete="off" placeholder="gsk_…"
-            onChange={(e) => { setApiKey(e.target.value); saveGroqKey(e.target.value.trim()); }}
-            className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm font-mono focus:outline-none focus:border-teal-400" />
-        </div>
-        <div>
-          <label className="block text-xs text-stone-400 mb-1">Model</label>
-          <div className="relative">
-            <select value={model} onChange={(e) => { setModel(e.target.value); saveGroqModel(e.target.value); }}
-              className="w-full appearance-none rounded-xl border border-stone-200 bg-white px-3 py-2 pr-8 text-sm focus:outline-none focus:border-teal-400">
-              {GROQ_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label} — {m.sub}</option>)}
-            </select>
-            <ChevronDown size={15} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400" />
-          </div>
-        </div>
+      <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] p-4 space-y-3">
+        <div className="flex items-center gap-2 text-sm font-medium"><Cpu size={16} strokeWidth={1.5} className="text-[var(--text-muted)]" /> AI settings (Groq)</div>
+        <label htmlFor="browse-groq-key" className="sr-only">Groq API key</label>
+        <input id="browse-groq-key" type="password" value={apiKey} autoComplete="off" placeholder="Groq API key" onChange={(e) => { setApiKey(e.target.value); saveGroqKey(e.target.value.trim()); }} className="w-full h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] text-[var(--text-main)] px-3 text-sm font-mono" />
+        <label htmlFor="browse-groq-model" className="sr-only">Groq model</label>
+        <select id="browse-groq-model" value={model} onChange={(e) => { setModel(e.target.value); saveGroqModel(e.target.value); }} className="w-full h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] text-[var(--text-main)] px-3 text-sm">
+          {GROQ_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label} ({m.sub})</option>)}
+        </select>
       </div>
-
       <div className="flex gap-2">
-        <div className="relative flex-1">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-300" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search cards…"
-            className="w-full rounded-xl border border-stone-200 pl-9 pr-3 py-2 text-sm focus:outline-none focus:border-teal-400" />
+        <label htmlFor="browse-card-search" className="sr-only">Search cards</label>
+        <input id="browse-card-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search cards" className="flex-1 h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] px-3 text-sm" />
+        {deckNames.length > 1 && <select aria-label="Filter cards by deck" value={deck} onChange={(e) => setDeck(e.target.value)} className="max-w-[45%] h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] px-3 text-sm"><option value="__all__">All ({cards.length})</option>{deckNames.map((d) => <option key={d} value={d}>{d} ({deckCounts[d]})</option>)}</select>}
+      </div>
+      <div className="divide-y divide-[var(--border-soft)] border border-[var(--border-soft)] rounded-xl bg-[var(--bg-surface)] max-h-72 overflow-auto">
+        {filtered.map((c) => (
+          <div key={c.id} className="px-4 py-3">
+            {editingId === c.id ? (
+              <div className="space-y-2">
+                <input aria-label="Edit card front" value={draft.front} onChange={(e) => setDraft((d) => ({ ...d, front: e.target.value }))} className="w-full h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] text-[var(--text-main)] px-3 text-sm" />
+                <input aria-label="Edit card back" value={draft.back} onChange={(e) => setDraft((d) => ({ ...d, back: e.target.value }))} className="w-full h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] text-[var(--text-main)] px-3 text-sm" />
+                <div className="flex gap-2 justify-end"><Btn onClick={() => setEditingId(null)}>Cancel</Btn><Btn kind="primary" onClick={() => { onEdit(c.id, draft); setEditingId(null); }}>Save</Btn></div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-3">
+                <div className="flex-1 min-w-0"><div className="text-sm font-medium text-[var(--text-main)] truncate">{c.front}</div><div className="text-xs text-[var(--text-muted)] truncate">{c.back}</div></div>
+                <span className="text-xs font-mono text-[var(--text-muted)] tabular-nums">{c.state === "new" ? "new" : c.due <= now ? "due" : relTime(c.due)}</span>
+                <button type="button" aria-label="Edit card" onClick={() => { setEditingId(c.id); setDraft({ front: c.front, back: c.back }); }} className="text-[var(--text-muted)] hover:text-[var(--text-main)]"><Pencil size={14} strokeWidth={1.5} /></button>
+                <button type="button" aria-label="Delete card" onClick={() => onDelete(c.id)} className="text-[var(--text-muted)] hover:text-[var(--sem-negative)]"><Trash2 size={14} strokeWidth={1.5} /></button>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+      <div className="pt-3 border-t border-[var(--border-soft)] space-y-2">
+        {confirmReset ? <div className="flex gap-2 items-center"><span className="text-xs flex-1">Reset {subjectLabel} progress?</span><Btn kind="danger" onClick={() => { onReset(); setConfirmReset(false); }}>Reset</Btn><Btn onClick={() => setConfirmReset(false)}>Cancel</Btn></div>
+          : <button type="button" onClick={() => setConfirmReset(true)} className="text-xs font-medium text-[var(--text-muted)] hover:text-[var(--sem-negative)] inline-flex items-center gap-2 transition-colors"><RotateCcw size={14} strokeWidth={1.5} /> Reset {subjectLabel} SRS progress</button>}
+        <div>
+          {confirmResetAll ? <div className="flex gap-2 items-center"><span className="text-xs flex-1">Erase all progress?</span><Btn kind="danger" onClick={() => { onResetAll(); setConfirmResetAll(false); }}>Erase</Btn><Btn onClick={() => setConfirmResetAll(false)}>Cancel</Btn></div>
+            : <button type="button" onClick={() => setConfirmResetAll(true)} className="text-xs font-medium text-[var(--text-muted)] hover:text-[var(--sem-negative)] inline-flex items-center gap-2 transition-colors"><Trash2 size={14} strokeWidth={1.5} /> Reset entire app</button>}
         </div>
-        {deckNames.length > 1 && (
-          <div className="relative shrink-0 max-w-[45%]">
-            <select value={deckExists ? deck : "__all__"} onChange={(e) => setDeck(e.target.value)}
-              className="h-full w-full appearance-none rounded-xl border border-stone-200 bg-white pl-3 pr-7 py-2 text-sm text-stone-600 focus:outline-none focus:border-teal-400">
-              <option value="__all__">All decks ({cards.length})</option>
-              {deckNames.map((d) => <option key={d} value={d}>{d} ({deckCounts[d]})</option>)}
-            </select>
-            <ChevronDown size={14} className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-stone-400" />
-          </div>
-        )}
-      </div>
-
-      <div className="text-xs text-stone-400">
-        {deck === "__all__" ? `${cards.length} cards total` : `${filtered.length} in "${deck}" · ${cards.length} total`}
-      </div>
-
-      <div className="space-y-1.5 max-h-80 overflow-auto pr-1">
-        {filtered.map((c) => {
-          const badge =
-            c.state === "new"   ? ["new",  "text-teal-500"] :
-            c.due <= now        ? ["due",  "text-orange-500"] :
-                                  [relTime(c.due), "text-stone-400"];
-          const editing = editingId === c.id;
-          return (
-            <div key={c.id} className="rounded-xl border border-stone-200 bg-white px-3 py-2">
-              {editing ? (
-                <div className="space-y-2">
-                  <input value={draft.front} onChange={(e) => setDraft((d) => ({ ...d, front: e.target.value }))} placeholder="Front"
-                    className="w-full rounded-lg border border-stone-200 px-2 py-1 text-sm focus:outline-none focus:border-teal-400" />
-                  <input value={draft.back} onChange={(e) => setDraft((d) => ({ ...d, back: e.target.value }))} placeholder="Back"
-                    className="w-full rounded-lg border border-stone-200 px-2 py-1 text-sm focus:outline-none focus:border-teal-400" />
-                  <div className="flex gap-2 justify-end">
-                    <Btn onClick={() => setEditingId(null)}>Cancel</Btn>
-                    <Btn kind="primary" disabled={!draft.front.trim() || !draft.back.trim()}
-                      onClick={() => { onEdit(c.id, { front: draft.front.trim(), back: draft.back.trim() }); setEditingId(null); }}>
-                      <Check size={14} /> Save
-                    </Btn>
-                  </div>
-                </div>
-              ) : (
-                <div className="flex items-center gap-3">
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm font-medium text-stone-800 truncate">{c.front}</div>
-                    <div className="text-xs text-stone-400 truncate">{c.back} · <span className="text-stone-300">{c.deck}</span></div>
-                  </div>
-                  <span className={`text-[11px] shrink-0 ${badge[1]}`}>{badge[0]}</span>
-                  <button onClick={() => { setEditingId(c.id); setDraft({ front: c.front, back: c.back }); }} className="text-stone-300 hover:text-teal-500 shrink-0"><Pencil size={13}/></button>
-                  <button onClick={() => onDelete(c.id)} className="text-stone-300 hover:text-rose-500 shrink-0"><Trash2 size={14}/></button>
-                </div>
-              )}
-            </div>
-          );
-        })}
-        {filtered.length === 0 && <div className="text-center text-sm text-stone-400 py-4">No cards match.</div>}
-      </div>
-
-      <div className="pt-2 border-t border-stone-200">
-        {confirmReset ? (
-          <div className="flex items-center gap-2.5">
-            <span className="text-sm text-stone-500 flex-1">Reset all {subjectLabel} progress to new?</span>
-            <Btn kind="danger" onClick={() => { onReset(); setConfirmReset(false); }}>Reset</Btn>
-            <Btn onClick={() => setConfirmReset(false)}>Cancel</Btn>
-          </div>
-        ) : (
-          <button onClick={() => setConfirmReset(true)}
-            className="inline-flex items-center gap-2 text-sm text-stone-400 hover:text-rose-500">
-            <RotateCcw size={13} /> Reset {subjectLabel} progress
-          </button>
-        )}
-      </div>
-
-      <div className="pt-2 border-t border-stone-200">
-        {confirmResetAll ? (
-          <div className="flex items-center gap-2.5">
-            <span className="text-sm text-stone-500 flex-1">Delete all cards and restore the default deck? This erases everything.</span>
-            <Btn kind="danger" onClick={() => { onResetAll(); setConfirmResetAll(false); }}>Erase</Btn>
-            <Btn onClick={() => setConfirmResetAll(false)}>Cancel</Btn>
-          </div>
-        ) : (
-          <button onClick={() => setConfirmResetAll(true)}
-            className="inline-flex items-center gap-2 text-sm text-stone-400 hover:text-rose-500">
-            <Trash2 size={13} /> Reset app (delete all cards)
-          </button>
-        )}
       </div>
     </div>
   );
 }
 
-/* ═══════════════════════════ AI QUIZ MAKER ═══════════════════════════ */
-
-function AIQuizMaker({ subjectLabel = "this subject", onAddMissed, onGame }) {
-  const [topic, setTopic]   = useState("");
-  const [n, setN]           = useState(8);
-  const [loading, setLoading] = useState(false);
-  const [err, setErr]       = useState("");
-  const [questions, setQuestions] = useState(null);
-
+function AIQuizMaker({ subjectLabel, onAddMissed, onGame }) {
+  const [topic, setTopic] = useState(""), [n, setN] = useState(8), [loading, setLoading] = useState(false), [err, setErr] = useState(""), [questions, setQuestions] = useState(null);
   async function gen() {
     if (!topic.trim() || loading) return;
     setErr(""); setLoading(true);
-    try {
-      const qs = await callAIQuiz(topic.trim(), undefined, n);
-      if (!qs.length) setErr("No questions generated — try a clearer topic.");
-      else setQuestions(qs);
-    } catch (e) { setErr("Groq error: " + (e?.message || "request failed")); }
+    try { const qs = await callAIQuiz(topic.trim(), undefined, n); if (!qs.length) setErr("No questions generated"); else setQuestions(qs); } catch (e) { setErr("Groq error: " + (e?.message || "failed")); }
     setLoading(false);
   }
-
-  if (questions) {
-    return (
-      <div className="space-y-3">
-        <button onClick={() => setQuestions(null)} className="inline-flex items-center gap-2 text-sm text-stone-500 hover:text-stone-800">
-          <ArrowLeft size={15} /> New quiz
-        </button>
-        <Exam make={() => questions} subjectLabel={subjectLabel} onAddMissed={onAddMissed} onGame={onGame} />
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-3">
-      <p className="text-xs text-stone-400">Enter a topic or paste notes — Groq writes a fresh multiple-choice quiz on {subjectLabel}.</p>
-      <textarea value={topic} onChange={(e) => setTopic(e.target.value)} rows={5} maxLength={4000}
-        placeholder={subjectLabel === "React" ? "e.g. React hooks: useState, useEffect, custom hooks" : "e.g. German articles and plural forms"}
-        className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm focus:outline-none focus:border-teal-400" />
-      <div className="flex items-center justify-between">
-        <label className="inline-flex items-center gap-2 text-sm text-stone-600">
-          Questions
-          <div className="inline-flex items-center gap-2">
-            <button onClick={() => setN((v) => Math.max(4, v - 2))} className="w-7 h-7 rounded-lg border border-stone-200 hover:bg-stone-50 text-stone-600">–</button>
-            <span className="w-6 text-center font-semibold text-stone-800">{n}</span>
-            <button onClick={() => setN((v) => Math.min(15, v + 2))} className="w-7 h-7 rounded-lg border border-stone-200 hover:bg-stone-50 text-stone-600">+</button>
-          </div>
-        </label>
-        <Btn kind="primary" disabled={!topic.trim() || loading} onClick={gen}>
-          {loading ? <Loader2 size={14} className="animate-spin" /> : <Wand2 size={14} />}
-          {loading ? "Generating…" : "Generate quiz"}
-        </Btn>
-      </div>
-      {err && <div className="flex items-center gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2"><AlertCircle size={13} />{err}</div>}
-    </div>
-  );
-}
-
-/* ═══════════════════════════ TIMED SPRINT ═══════════════════════════ */
-
-const SECS_PER_Q = 35; // assumed pace for sizing a timed quiz
-
-function sprintCount(min) { return Math.max(5, Math.min(25, Math.round((min * 60) / SECS_PER_Q))); }
-
-function TimedQuiz({ subject, subjectLabel = "this subject", onAddMissed, onGame }) {
-  const [phase, setPhase]     = useState("setup"); // setup | loading | run
-  const [minutes, setMinutes] = useState(10);
-  const [built, setBuilt]     = useState(null);    // { questions, timeLimitSec }
-  const [note, setNote]       = useState("");
-
-  async function build() {
-    setPhase("loading");
-    const n = sprintCount(minutes);
-    let questions = [], msg = "";
-    if (loadGroqKey()) {
-      try {
-        const topic =
-          `Build the highest-yield ${subjectLabel} practice quiz that lets a learner master the essentials in ${minutes} minutes. ` +
-          `Prioritize the most important, commonly-tested core concepts, mixing easier recall with a few harder application questions. Exactly ${n} questions.`;
-        questions = await callAIQuiz(topic, undefined, n);
-        if (questions.length) msg = `AI-curated ${questions.length} high-yield questions for your ${minutes}-minute window.`;
-      } catch (e) { msg = "AI unavailable (" + (e?.message || "error") + ") — using the built-in bank."; }
-    }
-    if (!questions.length) {
-      questions = subject === "react" ? makeReactQuiz(n) : subject === "dsa" ? makeDsaQuiz(n) : subject === "aptitude" ? makeAptitudeQuiz(n) : buildTest().slice(0, n);
-      if (!msg) msg = loadGroqKey()
-        ? "Using the built-in question bank."
-        : "Built-in question bank. Add a Groq key in Manage → AI settings for AI-curated sprints.";
-    }
-    setNote(msg);
-    setBuilt({ questions: questions.slice(0, n), timeLimitSec: minutes * 60 });
-    setPhase("run");
-  }
-
-  if (phase === "run" && built) {
-    return (
-      <div className="space-y-3">
-        <button onClick={() => { setPhase("setup"); setBuilt(null); }} className="inline-flex items-center gap-2 text-sm text-stone-500 hover:text-stone-800">
-          <ArrowLeft size={15} /> New sprint
-        </button>
-        {note && <div className="flex items-start gap-1.5 text-xs text-stone-400"><Sparkles size={12} className="mt-0.5 shrink-0 text-sky-400" />{note}</div>}
-        <Exam make={() => built.questions} timeLimitSec={built.timeLimitSec} subjectLabel={subjectLabel} onAddMissed={onAddMissed} onGame={onGame} />
-      </div>
-    );
-  }
-
-  const opts = [5, 10, 15, 20, 30];
+  if (questions) return <div className="space-y-3"><button type="button" onClick={() => setQuestions(null)} className="inline-flex items-center gap-2 text-sm font-medium text-[var(--text-muted)] hover:text-[var(--text-main)]"><ArrowLeft size={16} strokeWidth={1.5} /> New quiz</button><Exam make={() => questions} subjectLabel={subjectLabel} onAddMissed={onAddMissed} onGame={onGame} /></div>;
   return (
     <div className="space-y-4">
-      <p className="text-xs text-stone-400">
-        Tell us how long you've got — we build the best {subjectLabel} quiz to fit, sized so you can finish in time, with a live countdown.
-      </p>
-      <div>
-        <div className="text-sm text-stone-600 mb-2">Time budget</div>
-        <div className="grid grid-cols-5 gap-2">
-          {opts.map((m) => (
-            <button key={m} onClick={() => setMinutes(m)} disabled={phase === "loading"}
-              className={`rounded-xl border px-2 py-3 text-sm font-semibold transition-colors ${minutes === m ? "bg-teal-600 text-white border-teal-600" : "bg-white border-stone-200 text-stone-600 hover:border-teal-300"}`}>
-              {m}m
-            </button>
-          ))}
-        </div>
+      <label htmlFor="ai-quiz-topic" className="sr-only">Topic for AI quiz</label>
+      <textarea id="ai-quiz-topic" value={topic} onChange={(e) => setTopic(e.target.value)} rows={4} placeholder={`Enter a ${subjectLabel} topic`} className="w-full rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] px-4 py-3 text-sm" />
+      <div className="flex items-center justify-between">
+        <div className="inline-flex items-center gap-2 text-sm font-medium">Questions <button type="button" aria-label="Decrease question count" onClick={() => setN((v) => Math.max(4, v - 2))} className="w-8 h-8 rounded-lg border border-[var(--border-soft)]">-</button><span className="font-mono tabular-nums w-6 text-center">{n}</span><button type="button" aria-label="Increase question count" onClick={() => setN((v) => Math.min(15, v + 2))} className="w-8 h-8 rounded-lg border border-[var(--border-soft)]">+</button></div>
+        <Btn kind="primary" disabled={!topic.trim() || loading} onClick={gen}><Wand2 size={16} strokeWidth={1.5} /> {loading ? "Generating" : "Generate quiz"}</Btn>
       </div>
-      <div className="rounded-xl bg-stone-50 border border-stone-200 px-3 py-2 text-xs text-stone-500">
-        ≈ {sprintCount(minutes)} questions · {minutes}:00 on the clock · auto-submits when time runs out
-      </div>
-      <Btn kind="primary" className="w-full" disabled={phase === "loading"} onClick={build}>
-        {phase === "loading" ? <Loader2 size={14} className="animate-spin" /> : <Clock size={14} />}
-        {phase === "loading" ? "Building your sprint…" : `Start ${minutes}-minute sprint`}
-      </Btn>
+      {err && <div className="text-xs text-[var(--sem-warn)]">{err}</div>}
     </div>
   );
 }
 
-/* ═══════════════════════════ AI TUTOR (agentic) ═══════════════════════════ */
+function TimedQuiz({ subject, subjectLabel, onAddMissed, onGame }) {
+  const [phase, setPhase] = useState("setup"), [minutes, setMinutes] = useState(10), [built, setBuilt] = useState(null);
+  const sprintCount = (m) => Math.max(5, Math.min(25, Math.round((m * 60) / 35)));
+  async function build() {
+    setPhase("loading"); const n = sprintCount(minutes); let questions = [];
+    if (loadGroqKey()) { try { questions = await callAIQuiz(`High-yield ${subjectLabel} quiz (${n} questions)`, undefined, n); } catch {} }
+    if (!questions.length) {
+      questions =
+        subject === "react"
+          ? makeReactQuiz(n)
+          : subject === "dsa"
+          ? makeDsaQuiz(n)
+          : subject === "ai"
+          ? makeAiQuiz(n)
+          : subject === "sepm"
+          ? makeSepmQuiz(n)
+          : subject === "ml"
+          ? makeMlQuiz(n)
+          : subject === "aptitude"
+          ? makeAptitudeQuiz(n)
+          : buildTest().slice(0, n);
+    }
+    setBuilt({ questions: questions.slice(0, n), timeLimitSec: minutes * 60 }); setPhase("run");
+  }
+  if (phase === "run" && built) return <div className="space-y-3"><button type="button" onClick={() => { setPhase("setup"); setBuilt(null); }} className="inline-flex items-center gap-2 text-sm font-medium text-[var(--text-muted)] hover:text-[var(--text-main)]"><ArrowLeft size={16} strokeWidth={1.5} /> New sprint</button><Exam make={() => built.questions} timeLimitSec={built.timeLimitSec} subjectLabel={subjectLabel} onAddMissed={onAddMissed} onGame={onGame} /></div>;
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-5 gap-2">{[5, 10, 15, 20, 30].map((m) => <button type="button" key={m} onClick={() => setMinutes(m)} className={`rounded-xl border h-11 text-sm font-mono font-medium tabular-nums transition-colors ${minutes === m ? "bg-[var(--cta-bg)] text-[var(--cta-text)] border-transparent" : "bg-[var(--bg-surface)] text-[var(--text-main)] border-[var(--border-soft)] hover:border-[var(--border-strong)]"}`}>{m}m</button>)}</div>
+      <div className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-soft)] px-4 py-3 text-xs font-mono text-[var(--text-secondary)] tabular-nums">Approx. {sprintCount(minutes)} questions · {minutes}:00 countdown</div>
+      <DuoBtn variant="primary" full disabled={phase === "loading"} onClick={build}>{phase === "loading" ? "Building" : `Start ${minutes}-min sprint`}</DuoBtn>
+    </div>
+  );
+}
 
-// Multi-thread chat storage, per subject. A thread = { id, title, context, messages, created }.
+/* ═══════════════════════════ AGENTIC AI TUTOR ═══════════════════════════ */
+
 function chatKey(label) { return "tutor_threads_" + label; }
-function newThread(title, context, messages) {
-  return { id: uid(), title: title || "New chat", context: context || "", messages: messages || [], created: Date.now() };
-}
-function deriveTitle(messages, context) {
-  const firstUser = (messages || []).find((m) => m.role === "user");
-  const base = (firstUser && firstUser.content) || context || "New chat";
-  return base.length > 42 ? base.slice(0, 42) + "…" : base;
-}
-function loadThreads(label) {
-  try {
-    const raw = window.localStorage.getItem(chatKey(label));
-    if (raw) { const arr = JSON.parse(raw); if (Array.isArray(arr)) return arr; }
-  } catch {}
-  // migrate legacy single-chat storage into one thread
-  try {
-    const old = window.localStorage.getItem("tutor_chat_" + label);
-    if (old) { const msgs = JSON.parse(old); if (Array.isArray(msgs) && msgs.length) return [newThread("Previous chat", "", msgs)]; }
-  } catch {}
-  return [];
-}
-function saveThreads(label, threads) {
-  try { window.localStorage.setItem(chatKey(label), JSON.stringify(threads.map((t) => ({ ...t, messages: (t.messages || []).slice(-60) })))); } catch {}
-}
+function newThread(title, context, messages) { return { id: uid(), title: title || "New chat", context: context || "", messages: messages || [], created: Date.now() }; }
+function deriveTitle(messages, context) { const u = (messages || []).find((m) => m.role === "user"); const b = u?.content || context || "New chat"; return b.length > 42 ? b.slice(0, 42) + "…" : b; }
+function loadThreads(label) { try { const r = window.localStorage.getItem(chatKey(label)); if (r) { const a = JSON.parse(r); if (Array.isArray(a)) return a; } } catch {} return []; }
+function saveThreads(label, threads) { try { window.localStorage.setItem(chatKey(label), JSON.stringify(threads.map((t) => ({ ...t, messages: (t.messages || []).slice(-60) })))); } catch {} }
 
-// Tools the agent can call to act inside the app.
 const AGENT_TOOLS = [
-  { type: "function", function: { name: "get_stats", description: "Get current study stats for the active subject (due count, new available, total cards, streak).", parameters: { type: "object", properties: {} } } },
-  { type: "function", function: { name: "list_cards", description: "List/search the user's flashcards for the active subject. Returns ids you can use to edit or delete.", parameters: { type: "object", properties: { query: { type: "string", description: "optional text filter" }, limit: { type: "number", description: "max results, default 20" } } } } },
-  { type: "function", function: { name: "add_flashcards", description: "Create new flashcards for the active subject.", parameters: { type: "object", properties: { cards: { type: "array", items: { type: "object", properties: { front: { type: "string" }, back: { type: "string" } }, required: ["front", "back"] } }, deck: { type: "string", description: "optional deck name" } }, required: ["cards"] } } },
-  { type: "function", function: { name: "edit_card", description: "Edit a flashcard's front and/or back by id (get the id from list_cards).", parameters: { type: "object", properties: { id: { type: "string" }, front: { type: "string" }, back: { type: "string" } }, required: ["id"] } } },
-  { type: "function", function: { name: "delete_card", description: "Delete a flashcard by id.", parameters: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } } },
-  { type: "function", function: { name: "set_new_per_day", description: "Set how many new cards are introduced per day.", parameters: { type: "object", properties: { count: { type: "number" } }, required: ["count"] } } },
-  { type: "function", function: { name: "switch_subject", description: "Switch the active subject.", parameters: { type: "object", properties: { subject: { type: "string", enum: ["german", "react", "dsa", "aptitude"] } }, required: ["subject"] } } },
-  { type: "function", function: { name: "start_study", description: "Start a study session. mode 'due' studies scheduled cards; mode 'cram' practices all cards (great before a test).", parameters: { type: "object", properties: { mode: { type: "string", enum: ["due", "cram"] } }, required: ["mode"] } } },
-  { type: "function", function: { name: "list_chapters", description: "List the chapters/topics of the active subject. Call this first when the user wants a quiz that covers everything, so you know what chapters exist.", parameters: { type: "object", properties: {} } } },
-  { type: "function", function: { name: "create_quiz", description: "Generate and open a multiple-choice quiz for the active subject. For a focused quiz pass 'topic'. To cover the whole syllabus, set allChapters:true (or pass specific 'chapters'); 'perChapter' controls how many questions per chapter (1-3, default 2). Set save:true with a 'name' to store it in the user's Saved Quizzes so they can retake it later.", parameters: { type: "object", properties: { topic: { type: "string", description: "single topic/notes for a focused quiz" }, chapters: { type: "array", items: { type: "string" }, description: "specific chapters to cover" }, allChapters: { type: "boolean", description: "cover every chapter of the subject" }, perChapter: { type: "number", description: "questions per chapter, default 2" }, count: { type: "number", description: "questions for a single-topic quiz, default 8" }, save: { type: "boolean", description: "save to Saved Quizzes" }, name: { type: "string", description: "name for the saved quiz" } } } } },
-  { type: "function", function: { name: "reset_progress", description: "Reset all spaced-repetition progress for the active subject (cards become new again). Use only when the user clearly asks.", parameters: { type: "object", properties: {} } } },
+  { type: "function", function: { name: "get_stats", description: "Get study stats for active subject.", parameters: { type: "object", properties: {} } } },
+  { type: "function", function: { name: "list_cards", description: "Search flashcards for active subject.", parameters: { type: "object", properties: { query: { type: "string" }, limit: { type: "number" } } } } },
+  { type: "function", function: { name: "add_flashcards", description: "Create flashcards.", parameters: { type: "object", properties: { cards: { type: "array", items: { type: "object", properties: { front: { type: "string" }, back: { type: "string" } }, required: ["front", "back"] } }, deck: { type: "string" } }, required: ["cards"] } } },
+  { type: "function", function: { name: "switch_subject", description: "Switch active subject.", parameters: { type: "object", properties: { subject: { type: "string", enum: ["dsa", "german", "react", "aptitude"] } }, required: ["subject"] } } },
+  { type: "function", function: { name: "start_study", description: "Start SRS study session.", parameters: { type: "object", properties: { mode: { type: "string", enum: ["due", "cram"] } }, required: ["mode"] } } },
+  { type: "function", function: { name: "list_chapters", description: "List chapters of active subject.", parameters: { type: "object", properties: {} } } },
+  { type: "function", function: { name: "create_quiz", description: "Create and open an MCQ quiz.", parameters: { type: "object", properties: { topic: { type: "string" }, chapters: { type: "array", items: { type: "string" } }, allChapters: { type: "boolean" }, perChapter: { type: "number" }, count: { type: "number" }, save: { type: "boolean" }, name: { type: "string" } } } } },
 ];
 
-// Reusable chat engine. Operates on messages/setMessages owned by the parent.
-// Agentic (tools) when `actions` is provided; otherwise a plain focused chat.
-function AgentChat({ subjectLabel = "this subject", actions, messages, setMessages, context, suggestions = [] }) {
-  const [input, setInput]     = useState("");
-  const [loading, setLoading] = useState(false);
-  const [err, setErr]         = useState("");
-  const endRef = useRef(null);
+function AgentChat({ subjectLabel, actions, messages, setMessages, context, suggestions = [] }) {
+  const [input, setInput] = useState(""), [loading, setLoading] = useState(false), [err, setErr] = useState(""), endRef = useRef(null);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, loading]);
 
   async function execTool(name, args, setNav) {
     const a = actions || {};
-    switch (name) {
-      case "get_stats":      return a.getStats ? a.getStats() : { error: "unavailable" };
-      case "list_cards":     return a.listCards ? a.listCards(args) : { error: "unavailable" };
-      case "add_flashcards": return a.addFlashcards ? a.addFlashcards(args) : { error: "unavailable" };
-      case "edit_card":      return a.editCard ? a.editCard(args) : { error: "unavailable" };
-      case "delete_card":    return a.deleteCard ? a.deleteCard(args) : { error: "unavailable" };
-      case "set_new_per_day":return a.setNewPerDay ? a.setNewPerDay(args) : { error: "unavailable" };
-      case "reset_progress": return a.resetProgress ? a.resetProgress() : { error: "unavailable" };
-      case "switch_subject": setNav(() => a.switchSubject && a.switchSubject(args.subject)); return { ok: true, note: "switching after reply" };
-      case "start_study":    setNav(() => a.startStudy && a.startStudy(args.mode)); return { ok: true, note: "starting session after reply" };
-      case "list_chapters":  return a.getCourse ? { chapters: Object.keys(a.getCourse()) } : { error: "unavailable" };
-      case "create_quiz": {
-        const wantsAll = args.allChapters || (Array.isArray(args.chapters) && args.chapters.length);
-        let qs;
-        if (wantsAll) {
-          const course = a.getCourse ? a.getCourse() : {};
-          const all = Object.keys(course);
-          const chapters = (Array.isArray(args.chapters) && args.chapters.length ? args.chapters : all).filter((c) => course[c]);
-          if (!chapters.length) return { error: "no chapters found for this subject" };
-          const per = Math.min(3, Math.max(1, Math.round(args.perChapter || 2)));
-          qs = await callAICourseQuiz(subjectLabel, course, chapters, per);
-        } else {
-          qs = await callAIQuiz(args.topic || subjectLabel, undefined, args.count || 8);
-        }
-        if (!qs || !qs.length) return { error: "could not generate a quiz" };
-        let savedNote = "";
-        if (args.save && a.saveQuiz) {
-          const nm = String(args.name || (wantsAll ? `${subjectLabel} — all chapters` : args.topic || `${subjectLabel} quiz`)).slice(0, 60);
-          a.saveQuiz(nm, qs);
-          savedNote = ` Saved to Saved Quizzes as “${nm}”.`;
-        }
-        setNav(() => a.playQuiz && a.playQuiz(qs));
-        return { ok: true, generated: qs.length, covered: wantsAll ? "all chapters" : (args.topic || "topic"), saved: !!args.save, note: "Opening the quiz after this reply." + savedNote };
-      }
-      default: return { error: "unknown tool" };
+    if (name === "get_stats") return a.getStats ? a.getStats() : { error: "unavailable" };
+    if (name === "list_cards") return a.listCards ? a.listCards(args) : { error: "unavailable" };
+    if (name === "add_flashcards") return a.addFlashcards ? a.addFlashcards(args) : { error: "unavailable" };
+    if (name === "switch_subject") { setNav(() => a.switchSubject && a.switchSubject(args.subject)); return { ok: true }; }
+    if (name === "start_study") { setNav(() => a.startStudy && a.startStudy(args.mode)); return { ok: true }; }
+    if (name === "list_chapters") return a.getCourse ? { chapters: Object.keys(a.getCourse()) } : { error: "unavailable" };
+    if (name === "create_quiz") {
+      const wantsAll = args.allChapters || (Array.isArray(args.chapters) && args.chapters.length);
+      const course = a.getCourse ? a.getCourse() : {};
+      const qs = wantsAll
+        ? await callAICourseQuiz(subjectLabel, course, (args.chapters?.length ? args.chapters : Object.keys(course)).filter((c) => course[c]), Math.min(3, Math.max(1, Math.round(args.perChapter || 2))))
+        : await callAIQuiz(args.topic || subjectLabel, undefined, args.count || 8);
+      if (!qs?.length) return { error: "could not generate quiz" };
+      if (args.save && a.saveQuiz) a.saveQuiz(args.name || `${subjectLabel} quiz`, qs);
+      setNav(() => a.playQuiz && a.playQuiz(qs));
+      return { ok: true, generated: qs.length };
     }
+    return { error: "unknown tool" };
   }
 
   async function send(text) {
@@ -2423,22 +1735,16 @@ function AgentChat({ subjectLabel = "this subject", actions, messages, setMessag
     setMessages(visible); setInput(""); setErr(""); setLoading(true);
     let pendingNav = null;
     try {
-      const sys = { role: "system", content:
-        `You are a friendly, concise ${subjectLabel} tutor inside a study app.` +
-        (actions ? " You can also take actions with the provided tools — when asked to add/edit/delete cards, start studying or cramming, make a quiz, switch subject, or change settings, DO IT with the right tool. Use list_cards for ids before editing/deleting. For a quiz covering the whole syllabus, call list_chapters, then create_quiz with allChapters:true and perChapter 1-2; set save:true with a descriptive name when the user wants to keep or 'save it to a module'." : "") +
-        (context ? `\nThis chat is about: ${context}\nKeep your help focused on that.` : "") +
-        " Answer clearly and use markdown when helpful. For any math, ALWAYS use LaTeX — $...$ inline and $$...$$ for displayed equations; for multi-step math, show each step in detail (don't give one-line answers). Always reply in English." };
+      const sys = { role: "system", content: `You are a friendly, concise ${subjectLabel} tutor inside AlgoLingo.${subjectLabel.includes("DSA") ? " Prefer idiomatic C++17 & STL examples (vector, unordered_map, priority_queue, ListNode*)." : ""}${context ? `\nContext: ${context}` : ""} Use markdown and $...$/$$...$$ LaTeX for math. Always reply in English.` };
       const work = [sys, ...visible];
-      for (let step = 0; step < 6; step++) {
+      for (let step = 0; step < 5; step++) {
         const msg = await groqChatRaw(work, { tools: actions ? AGENT_TOOLS : undefined, temperature: 0.4, max_tokens: 1200 });
         work.push(msg);
-        if (actions && msg.tool_calls && msg.tool_calls.length) {
+        if (actions && msg.tool_calls?.length) {
           for (const call of msg.tool_calls) {
-            let parsed = {};
+            let parsed = {}, result;
             try { parsed = JSON.parse(call.function.arguments || "{}"); } catch {}
-            let result;
-            try { result = await execTool(call.function.name, parsed, (fn) => { pendingNav = fn; }); }
-            catch (e) { result = { error: e?.message || "tool failed" }; }
+            try { result = await execTool(call.function.name, parsed, (fn) => { pendingNav = fn; }); } catch (e) { result = { error: e?.message || "failed" }; }
             work.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(result) });
           }
           continue;
@@ -2453,902 +1759,167 @@ function AgentChat({ subjectLabel = "this subject", actions, messages, setMessag
 
   return (
     <div className="flex-1 flex flex-col min-h-0">
-      <div className="flex-1 overflow-auto p-3 space-y-3">
+      <div className="flex-1 overflow-auto p-4 space-y-3">
         {messages.length === 0 && !loading && (
           <div className="h-full flex flex-col items-center justify-center text-center px-4">
-            <MessageCircle size={26} className="text-stone-300 mb-2" />
-            <p className="text-sm text-stone-400 mb-3">{context ? "Ask anything about this." : "Ask your " + subjectLabel + " tutor anything."}</p>
-            <div className="space-y-1.5 w-full">
-              {suggestions.map((s) => (
-                <button key={s} onClick={() => send(s)}
-                  className="w-full text-left text-xs rounded-lg border border-stone-200 px-3 py-2 text-stone-600 hover:border-teal-300 hover:bg-stone-50">
-                  {s}
-                </button>
-              ))}
+            <AlgoMascot mood="think" size={52} className="mb-3" />
+            <p className="text-sm font-medium text-[var(--text-secondary)] mb-4">{context ? "Ask about this item" : `Ask your ${subjectLabel} tutor`}</p>
+            <div className="space-y-2 w-full max-w-md">
+              {suggestions.map((s) => <button type="button" key={s} onClick={() => send(s)} className="w-full text-left text-xs font-medium rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3 py-2.5 text-[var(--text-main)] hover:border-[var(--border-strong)] transition-colors">{s}</button>)}
             </div>
           </div>
         )}
         {messages.map((m, i) => (
           <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
-            <div className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
-              m.role === "user" ? "bg-teal-600 text-white whitespace-pre-wrap" : "bg-stone-100 text-stone-800 border border-stone-200"}`}>
+            <div className={`max-w-[85%] rounded-xl px-4 py-2.5 text-sm leading-relaxed ${m.role === "user" ? "bg-[var(--cta-bg)] text-[var(--cta-text)] whitespace-pre-wrap" : "bg-[var(--bg-subtle)] text-[var(--text-main)] border border-[var(--border-soft)]"}`}>
               {m.role === "user" ? m.content : <Markdown text={m.content} />}
             </div>
           </div>
         ))}
-        {loading && (
-          <div className="flex justify-start">
-            <div className="rounded-2xl bg-stone-100 border border-stone-200 px-3.5 py-2 text-sm text-stone-400 inline-flex items-center gap-2">
-              <Loader2 size={14} className="animate-spin" /> thinking…
-            </div>
-          </div>
-        )}
-        {err && <div className="flex items-center gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2"><AlertCircle size={13} />{err}</div>}
+        {loading && <div className="text-xs text-[var(--text-muted)] inline-flex items-center gap-2"><Loader2 size={14} strokeWidth={1.5} className="animate-spin" /> Thinking</div>}
+        {err && <div className="text-xs text-[var(--sem-warn)] bg-[var(--sem-warn-soft)] border border-[var(--sem-warn-border)] rounded-lg px-3 py-2">{err}</div>}
         <div ref={endRef} />
       </div>
-      <div className="border-t border-stone-200 p-2.5 flex items-end gap-2">
-        <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={1}
-          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
-          placeholder="Type a question…"
-          className="flex-1 resize-none rounded-xl border border-stone-200 px-3 py-2 text-sm focus:outline-none focus:border-teal-400 max-h-28" />
-        <button onClick={() => send()} disabled={!input.trim() || loading}
-          className="shrink-0 w-9 h-9 rounded-xl bg-teal-600 text-white flex items-center justify-center hover:bg-teal-700 disabled:opacity-40 transition-colors">
-          <Send size={16} />
-        </button>
+      <div className="border-t border-[var(--border-soft)] p-3 flex items-end gap-2">
+        <label htmlFor="tutor-chat-input" className="sr-only">Ask tutor</label>
+        <textarea id="tutor-chat-input" value={input} onChange={(e) => setInput(e.target.value)} rows={1} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} placeholder="Ask a question" className="flex-1 resize-none rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] px-3 py-2.5 text-sm max-h-28" />
+        <button type="button" aria-label="Send message" onClick={() => send()} disabled={!input.trim() || loading} className="shrink-0 w-10 h-10 rounded-lg bg-[var(--cta-bg)] text-[var(--cta-text)] flex items-center justify-center disabled:opacity-40 transition-colors"><Send size={16} strokeWidth={1.5} /></button>
       </div>
     </div>
   );
 }
 
-// Modal overlay (Escape closes; stops other window Escape handlers from firing).
-function Modal({ onClose, title, children }) {
-  useEffect(() => {
-    function onKey(e) { if (e.key === "Escape") { e.stopImmediatePropagation(); onClose(); } }
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [onClose]);
-  return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/40" onClick={onClose}>
-      <div className="w-full max-w-lg rounded-t-2xl sm:rounded-2xl border border-stone-200 bg-white shadow-xl flex flex-col" style={{ height: "78vh" }} onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between border-b border-stone-200 px-4 py-2.5 shrink-0">
-          <div className="text-sm font-semibold text-stone-700 truncate pr-2">{title}</div>
-          <button onClick={onClose} className="text-stone-400 hover:text-stone-700"><X size={18} /></button>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-}
-
-// Popup chat seeded with a context (e.g. a quiz question or card). Saved into the
-// subject's chat threads so it shows up in the Tutor tab.
-function ChatPopup({ subjectLabel = "this subject", context, onClose }) {
+function ChatPopup({ subjectLabel, context, onClose }) {
   const [thread, setThread] = useState(() => newThread("About: " + (context || "this").slice(0, 36), context, []));
-  // Persist into the subject's thread list once the chat has content.
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === "Escape") { e.stopImmediatePropagation(); onClose(); } };
+    window.addEventListener("keydown", onKey, true); return () => window.removeEventListener("keydown", onKey, true);
+  }, [onClose]);
   useEffect(() => {
     if (!thread.messages.length) return;
-    const all = loadThreads(subjectLabel);
-    const idx = all.findIndex((t) => t.id === thread.id);
+    const all = loadThreads(subjectLabel), idx = all.findIndex((t) => t.id === thread.id);
     const titled = { ...thread, title: deriveTitle(thread.messages, thread.context) };
     saveThreads(subjectLabel, idx >= 0 ? all.map((t) => t.id === thread.id ? titled : t) : [titled, ...all]);
   }, [thread, subjectLabel]);
   const setMessages = (upd) => setThread((t) => ({ ...t, messages: typeof upd === "function" ? upd(t.messages) : upd }));
   return (
-    <Modal title={"Chat · " + subjectLabel} onClose={onClose}>
-      {context && <div className="px-4 py-2 text-xs text-stone-500 border-b border-stone-200 shrink-0"><span className="text-stone-400">About:</span> {context}</div>}
-      <AgentChat subjectLabel={subjectLabel} context={context} messages={thread.messages} setMessages={setMessages} />
-      <div className="px-4 py-1.5 text-[11px] text-stone-400 border-t border-stone-200 shrink-0">Saved to your {subjectLabel} chats →</div>
-    </Modal>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/45" onClick={onClose}>
+      <div className="w-full max-w-lg rounded-t-2xl sm:rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-[0_8px_24px_rgba(25,24,22,0.1)] dark:shadow-none flex flex-col" style={{ height: "78vh" }} onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between border-b border-[var(--border-soft)] px-4 py-3 shrink-0">
+          <div className="text-sm font-medium text-[var(--text-main)] truncate pr-2">Chat · {subjectLabel}</div>
+          <button type="button" onClick={onClose} className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)]"><X size={16} strokeWidth={1.5} /></button>
+        </div>
+        {context && <div className="px-4 py-2 text-xs text-[var(--text-secondary)] border-b border-[var(--border-soft)] shrink-0 truncate"><span className="font-medium text-[var(--text-main)]">Context:</span> {context}</div>}
+        <AgentChat subjectLabel={subjectLabel} context={context} messages={thread.messages} setMessages={setMessages} />
+      </div>
+    </div>
   );
 }
 
-function Tutor({ subjectLabel = "this subject", actions }) {
+function Tutor({ subjectLabel, actions }) {
   const [threads, setThreads] = useState(() => { const t = loadThreads(subjectLabel); return t.length ? t : [newThread("New chat", "", [])]; });
   const [activeId, setActiveId] = useState(() => threads[0].id);
-  const [editingCtx, setEditingCtx] = useState(false);
-  const [draftCtx, setDraftCtx] = useState("");
-
   useEffect(() => { saveThreads(subjectLabel, threads); }, [threads, subjectLabel]);
-
   const active = threads.find((t) => t.id === activeId) || threads[0];
-
-  function setMessages(upd) {
-    setThreads((ts) => ts.map((t) => {
-      if (t.id !== active.id) return t;
-      const msgs = typeof upd === "function" ? upd(t.messages) : upd;
-      return { ...t, messages: msgs, title: deriveTitle(msgs, t.context) };
-    }));
-  }
-  function newChat() { const t = newThread("New chat", "", []); setThreads((ts) => [t, ...ts]); setActiveId(t.id); }
-  function deleteActive() {
-    setThreads((ts) => { const rest = ts.filter((t) => t.id !== active.id); const next = rest.length ? rest : [newThread("New chat", "", [])]; setActiveId(next[0].id); return next; });
-  }
-  function saveCtx() { setThreads((ts) => ts.map((t) => t.id === active.id ? { ...t, context: draftCtx.trim() } : t)); setEditingCtx(false); }
-
-  const suggestions = subjectLabel === "React"
-    ? ["Add 5 flashcards about useEffect", "Make me a quiz on React hooks", "Start a cram session before my test"]
-    : ["Add 5 flashcards for ordering food", "Quiz me on German articles", "Start studying my due cards"];
-
+  const setMessages = (upd) => setThreads((ts) => ts.map((t) => t.id === active.id ? { ...t, messages: typeof upd === "function" ? upd(t.messages) : upd, title: deriveTitle(typeof upd === "function" ? upd(t.messages) : upd, t.context) } : t));
+  const suggestions = subjectLabel.includes("DSA")
+    ? ["Explain Big-O like I am stuck in a coffee line", "Why do people fear C++ pointers? Give me a real-life story", "Quiz me gently on today's lessons"]
+    : subjectLabel.includes("AI Tools")
+    ? ["Why do vague AI prompts go sideways? Show a real example", "Walk me through a safety check before AI sends an email", "Quiz me on spotting AI hallucinations"]
+    : subjectLabel.includes("SEPM")
+    ? ["Explain Critical Path like cooking a big dinner", "Compare Agile vs Waterfall with a house-building story", "Quiz me on project planning basics"]
+    : subjectLabel.includes("Machine Learning")
+    ? ["Explain overfitting like memorizing last year's exam sheet", "Why do we scale numbers before comparing heights and salaries?", "Quiz me on ML fundamentals"]
+    : subjectLabel === "React"
+    ? ["Explain useEffect with a real-life analogy", "Make me a gentle quiz on React hooks"]
+    : ["Quiz me on today's material", "Explain a tricky concept with a funny real-life example"];
   return (
-    <div className="rounded-2xl border border-stone-200 bg-white flex flex-col" style={{ height: "64vh" }}>
-      {/* thread switcher */}
-      <div className="flex items-center gap-2 border-b border-stone-200 px-2.5 py-2 shrink-0">
-        <div className="relative flex-1 min-w-0">
-          <select value={active.id} onChange={(e) => setActiveId(e.target.value)}
-            className="w-full appearance-none rounded-lg border border-stone-200 bg-white pl-2.5 pr-7 py-1.5 text-xs text-stone-700 focus:outline-none focus:border-teal-400 truncate">
-            {threads.map((t) => <option key={t.id} value={t.id}>{t.title || "New chat"}{t.messages.length ? ` (${t.messages.length})` : ""}</option>)}
-          </select>
-          <ChevronDown size={13} className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-stone-400" />
-        </div>
-        <button onClick={newChat} title="New chat" className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs text-teal-700 hover:bg-stone-50"><Plus size={13} /> New</button>
-        <button onClick={deleteActive} title="Delete this chat" className="shrink-0 rounded-lg border border-stone-200 px-2 py-1.5 text-stone-400 hover:text-rose-500"><Trash2 size={13} /></button>
+    <div className="studio-card flex flex-col" style={{ height: "64vh" }}>
+      <div className="flex items-center gap-2 border-b border-[var(--border-soft)] px-3 py-2.5 shrink-0">
+        <select value={active.id} onChange={(e) => setActiveId(e.target.value)} className="flex-1 h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] text-[var(--text-main)] px-3 text-xs font-medium truncate">
+          {threads.map((t) => <option key={t.id} value={t.id}>{t.title || "New chat"}</option>)}
+        </select>
+        <button type="button" onClick={() => { const t = newThread("New chat", "", []); setThreads((ts) => [t, ...ts]); setActiveId(t.id); }} className="inline-flex items-center gap-1.5 h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)] px-3 text-xs font-medium text-[var(--accent-primary-ink)] transition-colors"><Plus size={14} strokeWidth={1.5} /> New</button>
+        <button type="button" aria-label="Delete chat thread" onClick={() => setThreads((ts) => { const r = ts.filter((t) => t.id !== active.id); const n = r.length ? r : [newThread("New chat", "", [])]; setActiveId(n[0].id); return n; })} className="w-9 h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--sem-negative)] transition-colors"><Trash2 size={15} strokeWidth={1.5} /></button>
       </div>
-
-      {/* context row (change the context) */}
-      <div className="flex items-center gap-2 border-b border-stone-200 px-3 py-1.5 shrink-0">
-        <span className="text-[11px] uppercase tracking-wide text-stone-400 shrink-0">Focus</span>
-        {editingCtx ? (
-          <>
-            <input value={draftCtx} onChange={(e) => setDraftCtx(e.target.value)} autoFocus placeholder="What should this chat focus on?"
-              onKeyDown={(e) => { if (e.key === "Enter") saveCtx(); }}
-              className="flex-1 rounded-lg border border-stone-200 px-2 py-1 text-xs focus:outline-none focus:border-teal-400" />
-            <button onClick={saveCtx} className="text-teal-600 hover:text-teal-800"><Check size={14} /></button>
-          </>
-        ) : (
-          <>
-            <span className="flex-1 min-w-0 truncate text-xs text-stone-500">{active.context || "general"}</span>
-            <button onClick={() => { setDraftCtx(active.context || ""); setEditingCtx(true); }} className="text-stone-300 hover:text-teal-600"><Pencil size={12} /></button>
-          </>
-        )}
-      </div>
-
-      <AgentChat key={active.id} subjectLabel={subjectLabel} actions={actions} context={active.context}
-        messages={active.messages} setMessages={setMessages} suggestions={suggestions} />
+      <AgentChat key={active.id} subjectLabel={subjectLabel} actions={actions} context={active.context} messages={active.messages} setMessages={setMessages} suggestions={suggestions} />
     </div>
   );
 }
 
-/* ═══════════════════════════ GLOSSARY ═══════════════════════════ */
-
-// Wrap known glossary terms in card/answer text with a subtle underline + tooltip.
-function GlossaryText({ text }) {
-  const [active, setActive] = useState(null); // clicked term { term, def }
-  if (!text) return null;
-  // longest-first so multi-word terms match before sub-words
-  const terms = GLOSSARY.map((g) => g[0]).sort((a, b) => b.length - a.length);
-  const defOf = (t) => (GLOSSARY.find((g) => g[0].toLowerCase() === t.toLowerCase()) || [])[1];
-  const re = new RegExp("\\b(" + terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")\\b", "gi");
-  const parts = [];
-  let last = 0, m, seen = new Set();
-  while ((m = re.exec(text))) {
-    const term = m[0];
-    if (seen.has(term.toLowerCase())) continue; // link each term once
-    seen.add(term.toLowerCase());
-    if (m.index > last) parts.push(text.slice(last, m.index));
-    parts.push(
-      <span key={m.index} role="button" tabIndex={0}
-        onClick={(e) => { e.stopPropagation(); setActive({ term, def: defOf(term) }); }}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); setActive({ term, def: defOf(term) }); } }}
-        className="cursor-pointer underline decoration-dotted decoration-teal-500 text-teal-700 font-medium hover:text-teal-900">{term}</span>
-    );
-    last = m.index + term.length;
-  }
-  if (last < text.length) parts.push(text.slice(last));
-  return (
-    <>
-      {parts}
-      {active && createPortal(
-        <div className="fixed inset-0 z-[62] flex items-center justify-center p-4 bg-black/40" onClick={(e) => { e.stopPropagation(); setActive(null); }}>
-          <div className="w-full max-w-xs rounded-2xl border border-stone-200 bg-white p-4 shadow-xl" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center gap-1.5 text-sm font-bold text-teal-700 mb-1"><BookText size={15} /> {active.term}</div>
-            <p className="text-sm text-stone-600 leading-relaxed">{active.def}</p>
-            <button onClick={() => setActive(null)} className="mt-3 w-full rounded-xl bg-teal-600 text-white py-2 text-sm font-semibold hover:bg-teal-700">Got it</button>
-          </div>
-        </div>,
-        document.body
-      )}
-    </>
-  );
-}
-
-function Glossary() {
-  const [q, setQ] = useState("");
-  const shown = GLOSSARY.filter(([t, d]) => !q || (t + " " + d).toLowerCase().includes(q.toLowerCase()));
-  return (
-    <div className="space-y-3">
-      <div className="relative">
-        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-300" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${GLOSSARY.length} terms…`}
-          className="w-full rounded-xl border border-stone-200 px-9 py-2 text-sm focus:outline-none focus:border-teal-400" />
-      </div>
-      <div className="space-y-1.5">
-        {shown.map(([t, d]) => (
-          <div key={t} className="rounded-xl border border-stone-200 bg-white px-3 py-2">
-            <div className="text-sm font-semibold text-stone-800">{t}</div>
-            <div className="text-xs text-stone-500 leading-relaxed mt-0.5">{d}</div>
-          </div>
-        ))}
-        {shown.length === 0 && <div className="text-center text-sm text-stone-400 py-4">No terms match.</div>}
-      </div>
-    </div>
-  );
-}
-
-// Global search across every card (all subjects), modules, and glossary terms.
-// Token-rank scoring: exact substring boosts, per-word matches add up.
-function searchEverything(allCards, query) {
-  const q = query.toLowerCase().trim();
-  if (!q) return { cards: [], glossary: [] };
-  const words = q.split(/\s+/).filter(Boolean);
-  const score = (text) => {
-    const t = (text || "").toLowerCase(); let s = 0;
-    if (t.includes(q)) s += 10;
-    words.forEach((w) => { if (t.includes(w)) s += 2; });
-    return s;
-  };
-  const cards = allCards
-    .map((c) => ({ c, s: score(c.front + " " + c.back + " " + c.deck + " " + ((SUBJECTS[c.subject] || {}).label || "")) }))
-    .filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 40);
-  const glossary = GLOSSARY
-    .map(([t, d]) => ({ t, d, s: score(t + " " + d) }))
-    .filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 12);
-  return { cards, glossary };
-}
-
-/* ═══════════════════════════ DSA VISUALIZERS ═══════════════════════════ */
-
-const VIZ_COL = {
-  base: "bg-stone-300 dark:bg-stone-600", compare: "bg-amber-400", swap: "bg-rose-400",
-  sorted: "bg-emerald-400", key: "bg-teal-500", place: "bg-teal-500",
-};
-
-function VizControls({ playing, onPlay, onStep, onReset, atEnd, info }) {
-  return (
-    <div className="flex items-center gap-2">
-      <button onClick={onPlay} disabled={atEnd}
-        className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 text-white px-3 py-2 text-sm font-semibold hover:bg-teal-700 disabled:opacity-40">
-        {playing ? <Pause size={15} /> : <Play size={15} />} {playing ? "Pause" : "Play"}
-      </button>
-      <button onClick={onStep} disabled={atEnd} className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 px-3 py-2 text-sm text-stone-600 hover:bg-stone-50 disabled:opacity-40"><SkipForward size={15} /> Step</button>
-      <button onClick={onReset} className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 px-3 py-2 text-sm text-stone-600 hover:bg-stone-50"><RotateCcw size={15} /> Reset</button>
-      {info != null && <span className="ml-auto text-xs text-stone-400">{info}</span>}
-    </div>
-  );
-}
-
-// Frame-based autoplay used by sorting & search labs.
-function useFrames(buildFrames, deps) {
-  const [frames, setFrames] = useState(buildFrames);
-  const [i, setI] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  useEffect(() => { setFrames(buildFrames()); setI(0); setPlaying(false); }, deps);
-  useEffect(() => {
-    if (!playing) return;
-    if (i >= frames.length - 1) { setPlaying(false); return; }
-    const t = setTimeout(() => setI((x) => Math.min(frames.length - 1, x + 1)), 650);
-    return () => clearTimeout(t);
-  }, [playing, i, frames]);
-  const atEnd = i >= frames.length - 1;
-  return { frames, i, setI, playing, setPlaying, atEnd, reset: () => { setFrames(buildFrames()); setI(0); setPlaying(false); } };
-}
-
-function randArr(n = 8, max = 60) { return Array.from({ length: n }, () => 6 + Math.floor(Math.random() * max)); }
-
-// Token-based frames: each value keeps a stable id so bars can be tracked and
-// physically slid to their new positions across frames (like the canvas example).
-function genSortFrames(algo, src) {
-  let toks = src.map((v, i) => ({ v, id: "t" + i }));
-  const f = [], n = toks.length, sorted = new Set();
-  const snap = (marks) => f.push({ tokens: toks.map((t) => ({ ...t })), sorted: [...sorted], ...marks });
-  snap({ msg: "Start" });
-  if (algo === "bubble") {
-    for (let i = 0; i < n; i++) { for (let j = 0; j < n - 1 - i; j++) { snap({ compare: [j, j + 1], msg: `Compare ${toks[j].v} & ${toks[j + 1].v}` });
-      if (toks[j].v > toks[j + 1].v) { [toks[j], toks[j + 1]] = [toks[j + 1], toks[j]]; snap({ swap: [j, j + 1], msg: "Swap — slide them past each other" }); } } sorted.add(n - 1 - i); } sorted.add(0);
-  } else if (algo === "selection") {
-    for (let i = 0; i < n; i++) { let mi = i; for (let j = i + 1; j < n; j++) { snap({ compare: [mi, j], msg: "Scan for the minimum" }); if (toks[j].v < toks[mi].v) mi = j; }
-      if (mi !== i) { [toks[i], toks[mi]] = [toks[mi], toks[i]]; snap({ swap: [i, mi], msg: "Swap min into place" }); } sorted.add(i); }
-  } else if (algo === "insertion") {
-    sorted.add(0); for (let i = 1; i < n; i++) { let j = i; snap({ key: i, msg: `Insert ${toks[i].v}` });
-      while (j > 0 && toks[j - 1].v > toks[j].v) { snap({ compare: [j - 1, j] }); [toks[j - 1], toks[j]] = [toks[j], toks[j - 1]]; snap({ swap: [j - 1, j], msg: "Shift right" }); j--; }
-      for (let k = 0; k <= i; k++) sorted.add(k); }
-  } else if (algo === "merge") {
-    (function ms(lo, hi) { if (lo >= hi) return; const mid = (lo + hi) >> 1; ms(lo, mid); ms(mid + 1, hi);
-      const left = toks.slice(lo, mid + 1), right = toks.slice(mid + 1, hi + 1), merged = []; let i = 0, j = 0;
-      snap({ range: [lo, hi], msg: "Merge two sorted halves" });
-      while (i < left.length && j < right.length) { merged.push(left[i].v <= right[j].v ? left[i++] : right[j++]); }
-      while (i < left.length) merged.push(left[i++]);
-      while (j < right.length) merged.push(right[j++]);
-      for (let k = 0; k < merged.length; k++) toks[lo + k] = merged[k];
-      snap({ range: [lo, hi], place: merged.map((_, k) => lo + k), msg: "Slide into merged order" }); })(0, n - 1);
-    for (let k = 0; k < n; k++) sorted.add(k);
-  }
-  snap({ sorted: [...Array(n).keys()], msg: "Sorted!" });
-  return f;
-}
-
-const SORT_ALGOS = [["bubble", "Bubble"], ["selection", "Selection"], ["insertion", "Insertion"], ["merge", "Merge"]];
-
-// Collapsible "how it works" panel shared by every visualizer.
-function VizNote({ title = "How it works", children, defaultOpen = true }) {
-  const [open, setOpen] = useState(defaultOpen);
-  return (
-    <div className="rounded-2xl border border-teal-100 bg-teal-50/40 overflow-hidden">
-      <button type="button" onClick={() => setOpen((o) => !o)}
-        className="w-full flex items-center justify-between px-3.5 py-2.5 text-left">
-        <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-teal-800"><Lightbulb size={15} /> {title}</span>
-        <ChevronDown size={16} className={`text-teal-500 transition-transform ${open ? "rotate-180" : ""}`} />
-      </button>
-      {open && <div className="px-3.5 pb-3.5 text-sm text-stone-600 space-y-2 leading-relaxed">{children}</div>}
-    </div>
-  );
-}
-// Small complexity/property chips used inside the explainers.
-function VizFacts({ items }) {
-  return (
-    <div className="flex flex-wrap gap-1.5 pt-0.5">
-      {items.map(([label, val], k) => (
-        <span key={k} className="inline-flex items-center gap-1 rounded-full bg-white border border-stone-200 px-2 py-0.5 text-[11px] text-stone-600">
-          <span className="text-stone-400">{label}</span> <span className="font-mono font-semibold text-stone-700">{val}</span>
-        </span>
-      ))}
-    </div>
-  );
-}
-
-const SORT_EXPLAIN = {
-  bubble: {
-    how: "Walk the list comparing each adjacent pair and swapping them if they're out of order. After each full pass the largest remaining value has “bubbled” to the end, so the sorted zone grows from the right.",
-    facts: [["best", "O(n)"], ["avg/worst", "O(n²)"], ["space", "O(1)"], ["stable", "yes"]],
-    when: "Almost never in practice — it's a teaching algorithm. Only okay for tiny or already-sorted lists.",
-  },
-  selection: {
-    how: "Scan the unsorted part to find the smallest element, then swap it into the next sorted slot. Repeat, growing the sorted zone from the left one element per pass.",
-    facts: [["best/worst", "O(n²)"], ["space", "O(1)"], ["swaps", "O(n)"], ["stable", "no"]],
-    when: "When writes are expensive — it makes at most n swaps, the fewest of the simple sorts.",
-  },
-  insertion: {
-    how: "Take each new element and slide it left past everything larger until it lands in its correct spot — like sorting a hand of playing cards. The left side stays sorted the whole time.",
-    facts: [["best", "O(n)"], ["worst", "O(n²)"], ["space", "O(1)"], ["stable", "yes"]],
-    when: "Great for small or nearly-sorted data; it's the fallback real libraries switch to for tiny sub-arrays.",
-  },
-  merge: {
-    how: "Divide and conquer: split the array in half, sort each half recursively, then merge the two sorted halves by repeatedly taking the smaller front element. Splitting bottoms out at single elements (already sorted).",
-    facts: [["best/worst", "O(n log n)"], ["space", "O(n)"], ["stable", "yes"]],
-    when: "When you need guaranteed O(n log n) and stability — e.g. sorting linked lists or external/huge data.",
-  },
-};
-const SORT_STEP = 42, SORT_BARW = 32, SORT_H = 200;
-
-function SortingViz() {
-  const [algo, setAlgo] = useState("bubble");
-  const [src, setSrc] = useState(() => randArr(8));
-  const { frames, i, setI, playing, setPlaying, atEnd } = useFrames(() => genSortFrames(algo, src), [algo, src]);
-  const f = frames[i] || { tokens: src.map((v, k) => ({ v, id: "t" + k })), sorted: [] };
-  const toks = f.tokens;
-  const n = toks.length;
-  const ids = (frames[0] ? frames[0].tokens : toks).map((t) => t.id);
-  const max = Math.max(...toks.map((t) => t.v), 1);
-  const idxOf = (id) => toks.findIndex((t) => t.id === id);
-  const colorOf = (idx) => {
-    if (f.sorted && f.sorted.includes(idx)) return "bg-emerald-400";
-    if (f.swap && f.swap.includes(idx)) return "bg-rose-400";
-    if (f.compare && f.compare.includes(idx)) return "bg-amber-400";
-    if (f.place && f.place.includes(idx)) return "bg-teal-500";
-    if (f.key === idx) return "bg-teal-500";
-    return "bg-stone-300";
-  };
-  return (
-    <div className="space-y-3">
-      <div className="inline-flex rounded-xl bg-stone-200 p-1 text-sm">
-        {SORT_ALGOS.map(([k, l]) => (
-          <button key={k} onClick={() => setAlgo(k)} className={`px-3 py-1.5 rounded-lg font-medium transition-colors ${algo === k ? "bg-white text-stone-800 shadow-sm" : "text-stone-500"}`}>{l}</button>
-        ))}
-      </div>
-      <div className="rounded-2xl border border-stone-200 bg-white p-4 overflow-x-auto">
-        <div className="relative mx-auto" style={{ width: n * SORT_STEP, height: SORT_H }}>
-          {ids.map((id) => {
-            const idx = idxOf(id);
-            const tok = toks[idx];
-            const dim = f.range && (idx < f.range[0] || idx > f.range[1]);
-            return (
-              <div key={id} className="absolute bottom-0 h-full flex flex-col justify-end items-center"
-                style={{ width: SORT_BARW, transform: `translateX(${idx * SORT_STEP}px)`, transition: "transform .35s cubic-bezier(.4,0,.2,1)" }}>
-                <div className={`w-full rounded-t-md transition-[height,background-color] duration-300 ${colorOf(idx)} ${dim ? "opacity-40" : ""}`}
-                  style={{ height: 18 + (tok.v / max) * (SORT_H - 46) }} />
-                <div className="mt-1 text-[10px] font-mono text-stone-500">{tok.v}</div>
-              </div>
-            );
-          })}
-        </div>
-        <div className="mt-2 text-center text-xs text-stone-500 h-4">{f.msg || ""}</div>
-      </div>
-      <VizControls playing={playing} atEnd={atEnd}
-        onPlay={() => setPlaying((p) => !p)} onStep={() => setI((x) => Math.min(frames.length - 1, x + 1))}
-        onReset={() => setSrc(randArr(8))} info={`Step ${i + 1}/${frames.length}`} />
-      <div className="rounded-xl bg-stone-50 border border-stone-200 p-3 text-xs text-stone-500 flex flex-wrap gap-x-4 gap-y-1">
-        <span className="inline-flex items-center gap-1"><span className="w-3 h-3 rounded bg-amber-400" /> comparing</span>
-        <span className="inline-flex items-center gap-1"><span className="w-3 h-3 rounded bg-rose-400" /> swapping</span>
-        <span className="inline-flex items-center gap-1"><span className="w-3 h-3 rounded bg-emerald-400" /> sorted</span>
-      </div>
-      {SORT_EXPLAIN[algo] && (
-        <VizNote title={`${SORT_ALGOS.find(([k]) => k === algo)?.[1]} Sort — how it works`}>
-          <p>{SORT_EXPLAIN[algo].how}</p>
-          <VizFacts items={SORT_EXPLAIN[algo].facts} />
-          <p className="text-stone-500"><span className="font-semibold text-stone-600">When to use:</span> {SORT_EXPLAIN[algo].when}</p>
-        </VizNote>
-      )}
-    </div>
-  );
-}
-
-function genSearchFrames(arr, target) {
-  const f = []; let lo = 0, hi = arr.length - 1;
-  f.push({ lo, hi, msg: `Search for ${target} in a sorted array` });
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    f.push({ lo, hi, mid, msg: `Check middle (index ${mid}) = ${arr[mid]}` });
-    if (arr[mid] === target) { f.push({ lo, hi, mid, found: mid, msg: `Found ${target}!` }); return f; }
-    if (arr[mid] < target) { lo = mid + 1; f.push({ lo, hi, mid, discardL: true, msg: `${arr[mid]} < ${target} → search right half` }); }
-    else { hi = mid - 1; f.push({ lo, hi, mid, discardR: true, msg: `${arr[mid]} > ${target} → search left half` }); }
-  }
-  f.push({ lo, hi, msg: `${target} not found` });
-  return f;
-}
-
-function SearchViz() {
-  const [data, setData] = useState(() => { const a = randArr(10, 40).sort((x, y) => x - y); return { arr: a, target: a[Math.floor(Math.random() * a.length)] }; });
-  const { frames, i, setI, playing, setPlaying, atEnd } = useFrames(() => genSearchFrames(data.arr, data.target), [data]);
-  const f = frames[i] || {};
-  return (
-    <div className="space-y-3">
-      <div className="text-sm text-stone-600">Target: <span className="font-mono font-bold text-teal-700">{data.target}</span></div>
-      <div className="rounded-2xl border border-stone-200 bg-white p-4">
-        <div className="flex items-end justify-center gap-1.5 flex-wrap">
-          {data.arr.map((v, idx) => {
-            const inRange = f.lo != null && idx >= f.lo && idx <= f.hi;
-            const isMid = f.mid === idx;
-            const isFound = f.found === idx;
-            let cls = "bg-stone-100 text-stone-400 border-stone-200";
-            if (inRange) cls = "bg-white text-stone-700 border-stone-300";
-            if (isMid) cls = "bg-amber-100 text-amber-800 border-amber-400";
-            if (isFound) cls = "bg-emerald-100 text-emerald-800 border-emerald-400";
-            return (
-              <div key={idx} className="flex flex-col items-center gap-1">
-                <div className={`w-9 h-9 rounded-lg border flex items-center justify-center text-sm font-mono font-semibold transition-colors ${cls}`}>{v}</div>
-                <div className="text-[9px] text-stone-300 font-mono">{idx}</div>
-              </div>
-            );
-          })}
-        </div>
-        <div className="mt-2 text-center text-xs text-stone-500 h-4">{f.msg || ""}</div>
-      </div>
-      <VizControls playing={playing} atEnd={atEnd}
-        onPlay={() => setPlaying((p) => !p)} onStep={() => setI((x) => Math.min(frames.length - 1, x + 1))}
-        onReset={() => { const a = randArr(10, 40).sort((x, y) => x - y); setData({ arr: a, target: a[Math.floor(Math.random() * a.length)] }); }}
-        info={`Step ${i + 1}/${frames.length}`} />
-      <VizNote title="Binary search — how it works">
-        <p>The array <span className="font-semibold">must be sorted</span>. Look at the middle element: if it equals the target you're done; if the target is larger, the answer can only be in the right half, so discard the left half (and vice-versa). Each step throws away half of what's left.</p>
-        <p>That halving is why it's so fast: 1,000,000 items take only ~20 comparisons. A linear scan would take up to a million.</p>
-        <VizFacts items={[["best", "O(1)"], ["avg/worst", "O(log n)"], ["space", "O(1)"], ["requires", "sorted"]]} />
-      </VizNote>
-    </div>
-  );
-}
-
-// ── BST explorer ──
-function bstInsert(root, key) {
-  if (!root) return { key, left: null, right: null };
-  if (key < root.key) root.left = bstInsert(root.left, key);
-  else if (key > root.key) root.right = bstInsert(root.right, key);
-  return root;
-}
-function bstTraverse(root, order) {
-  const out = [];
-  (function go(n) { if (!n) return;
-    if (order === "pre") out.push(n.key);
-    go(n.left);
-    if (order === "in") out.push(n.key);
-    go(n.right);
-    if (order === "post") out.push(n.key);
-  })(root);
-  return out;
-}
-function layoutBST(root) {
-  const nodes = []; const edges = []; let x = 0;
-  (function go(n, depth) { if (!n) return; go(n.left, depth + 1); const px = x++; n._x = px; n._y = depth;
-    nodes.push({ key: n.key, x: px, y: depth }); if (n.left) edges.push([px, n._depthLeft]); go(n.right, depth + 1); })(root, 0);
-  // recompute edges by linking parent/child via positions
-  edges.length = 0;
-  (function link(n) { if (!n) return; if (n.left) edges.push([n._x, n._y, n.left._x, n.left._y]); if (n.right) edges.push([n._x, n._y, n.right._x, n.right._y]); link(n.left); link(n.right); })(root);
-  return { nodes, edges, width: x };
-}
-
-function BSTViz() {
-  const [root, setRoot] = useState(() => { let r = null; [50, 30, 70, 20, 40, 60, 80].forEach((k) => { r = bstInsert(r, k); }); return r; });
-  const [input, setInput] = useState("");
-  const [highlight, setHighlight] = useState([]);
-  const [output, setOutput] = useState([]);
-  const insertKey = () => { const k = parseInt(input, 10); if (isNaN(k)) return; setRoot((r) => bstInsert(r ? { ...r } : null, k)); setInput(""); setHighlight([]); setOutput([]); };
-  const traverse = (order) => {
-    const seq = bstTraverse(root, order);
-    setOutput([]); setHighlight([]);
-    seq.forEach((key, idx) => setTimeout(() => { setHighlight([key]); setOutput((o) => [...o, key]); }, idx * 600));
-  };
-  const { nodes, edges, width } = layoutBST(root);
-  const W = Math.max(width, 1) * 46 + 20, levels = Math.max(...nodes.map((n) => n.y), 0) + 1, H = levels * 60 + 20;
-  const px = (x) => 20 + x * 46, py = (y) => 30 + y * 60;
-  return (
-    <div className="space-y-3">
-      <div className="flex gap-2">
-        <input value={input} onChange={(e) => setInput(e.target.value)} type="number" placeholder="value"
-          onKeyDown={(e) => { if (e.key === "Enter") insertKey(); }}
-          className="w-24 rounded-xl border border-stone-200 px-3 py-2 text-sm focus:outline-none focus:border-teal-400" />
-        <Btn kind="primary" onClick={insertKey}><Plus size={15} /> Insert</Btn>
-        <Btn onClick={() => { setRoot(null); setOutput([]); setHighlight([]); }}>Clear</Btn>
-      </div>
-      <div className="rounded-2xl border border-stone-200 bg-white p-2 overflow-auto">
-        {root ? (
-          <svg width="100%" viewBox={`0 0 ${W} ${H}`} style={{ minWidth: W, maxHeight: 300 }}>
-            {edges.map(([x1, y1, x2, y2], k) => <line key={k} x1={px(x1)} y1={py(y1)} x2={px(x2)} y2={py(y2)} stroke="#d6d3d1" strokeWidth="2" />)}
-            {nodes.map((n) => {
-              const on = highlight.includes(n.key);
-              return (
-                <g key={n.key}>
-                  <circle cx={px(n.x)} cy={py(n.y)} r="16" fill={on ? "#0d9488" : "#f0fdfa"} stroke={on ? "#0d9488" : "#5eead4"} strokeWidth="2" />
-                  <text x={px(n.x)} y={py(n.y) + 4} textAnchor="middle" fontSize="12" fontFamily="monospace" fontWeight="700" fill={on ? "#fff" : "#0f766e"}>{n.key}</text>
-                </g>
-              );
-            })}
-          </svg>
-        ) : <div className="text-center text-sm text-stone-400 py-8">Empty tree — insert a value.</div>}
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {[["in", "In-order"], ["pre", "Pre-order"], ["post", "Post-order"]].map(([o, l]) => (
-          <Btn key={o} onClick={() => traverse(o)} disabled={!root}>{l}</Btn>
-        ))}
-      </div>
-      {output.length > 0 && (
-        <div className="rounded-xl bg-stone-50 border border-stone-200 p-3 text-sm font-mono text-teal-700">{output.join(" → ")}</div>
-      )}
-      <VizNote title="Binary Search Trees — how they work">
-        <p>Every node obeys one rule: <span className="font-semibold">everything in its left subtree is smaller, everything in its right subtree is larger</span>. To insert or find a value you start at the root and go left or right by comparing — so searches cost O(height).</p>
-        <p><span className="font-semibold">Traversals</span> visit every node in a fixed order:</p>
-        <ul className="list-disc pl-5 space-y-0.5 text-stone-500">
-          <li><span className="font-semibold text-stone-600">In-order</span> (left → node → right) → keys come out <span className="font-semibold">sorted ascending</span>.</li>
-          <li><span className="font-semibold text-stone-600">Pre-order</span> (node → left → right) → used to copy/serialize a tree.</li>
-          <li><span className="font-semibold text-stone-600">Post-order</span> (left → right → node) → used to delete/free a tree safely.</li>
-        </ul>
-        <VizFacts items={[["search (balanced)", "O(log n)"], ["search (skewed)", "O(n)"], ["space", "O(n)"]]} />
-        <p className="text-stone-500">Insert sorted values and the tree degrades into a list (O(n)) — that's why self-balancing trees (AVL, Red-Black) exist.</p>
-      </VizNote>
-    </div>
-  );
-}
-
-// ── Stack & Queue ──
-function StackQueueViz() {
-  const [mode, setMode] = useState("stack");
-  const [items, setItems] = useState([7, 3, 9]);
-  const [n, setN] = useState(10);
-  const push = () => { setItems((s) => [...s, n]); setN(Math.floor(Math.random() * 90) + 10); };
-  const pop = () => setItems((s) => s.slice(0, -1));        // stack: remove top (end)
-  const dequeue = () => setItems((s) => s.slice(1));         // queue: remove front (start)
-  return (
-    <div className="space-y-3">
-      <div className="inline-flex rounded-xl bg-stone-200 p-1 text-sm">
-        {[["stack", "Stack (LIFO)"], ["queue", "Queue (FIFO)"]].map(([k, l]) => (
-          <button key={k} onClick={() => { setMode(k); setItems([7, 3, 9]); }} className={`px-3 py-1.5 rounded-lg font-medium transition-colors ${mode === k ? "bg-white text-stone-800 shadow-sm" : "text-stone-500"}`}>{l}</button>
-        ))}
-      </div>
-      <div className="rounded-2xl border border-stone-200 bg-white p-4 min-h-[180px] flex items-center justify-center">
-        {mode === "stack" ? (
-          <div className="flex flex-col-reverse items-center gap-1.5">
-            {items.length === 0 && <div className="text-sm text-stone-400">empty stack</div>}
-            {items.map((v, idx) => (
-              <div key={idx} className={`w-24 py-2 rounded-lg border text-center font-mono text-sm transition-all ${idx === items.length - 1 ? "bg-teal-50 border-teal-400 text-teal-800" : "bg-white border-stone-200 text-stone-600"}`}>
-                {v}{idx === items.length - 1 && <span className="ml-1 text-[10px] text-teal-500">← top</span>}
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="flex items-center gap-1.5 flex-wrap justify-center">
-            {items.length === 0 && <div className="text-sm text-stone-400">empty queue</div>}
-            {items.map((v, idx) => (
-              <div key={idx} className={`px-3 py-3 rounded-lg border text-center font-mono text-sm ${idx === 0 ? "bg-amber-50 border-amber-400 text-amber-800" : idx === items.length - 1 ? "bg-teal-50 border-teal-400 text-teal-800" : "bg-white border-stone-200 text-stone-600"}`}>
-                {v}
-                {idx === 0 && <div className="text-[9px] text-amber-500">front</div>}
-                {idx === items.length - 1 && idx !== 0 && <div className="text-[9px] text-teal-500">rear</div>}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-      <div className="flex gap-2">
-        <Btn kind="primary" onClick={push}><Plus size={15} /> {mode === "stack" ? "Push" : "Enqueue"} {n}</Btn>
-        <Btn onClick={mode === "stack" ? pop : dequeue} disabled={!items.length}>{mode === "stack" ? "Pop (top)" : "Dequeue (front)"}</Btn>
-      </div>
-      {mode === "stack" ? (
-        <VizNote title="Stack — how it works">
-          <p>A stack is <span className="font-semibold">LIFO — Last In, First Out</span>. You only ever touch the top: <span className="font-mono">push</span> adds on top, <span className="font-mono">pop</span> removes the top. Like a stack of plates — the last one you put down is the first you pick up.</p>
-          <p className="text-stone-500"><span className="font-semibold text-stone-600">Used for:</span> undo/redo, the call stack that runs your functions, browser back button, expression evaluation, and depth-first search.</p>
-          <VizFacts items={[["push", "O(1)"], ["pop", "O(1)"], ["peek", "O(1)"]]} />
-        </VizNote>
-      ) : (
-        <VizNote title="Queue — how it works">
-          <p>A queue is <span className="font-semibold">FIFO — First In, First Out</span>. You add at the <span className="font-semibold">rear</span> (<span className="font-mono">enqueue</span>) and remove from the <span className="font-semibold">front</span> (<span className="font-mono">dequeue</span>). Like a line at a counter — first to arrive is first served.</p>
-          <p className="text-stone-500"><span className="font-semibold text-stone-600">Used for:</span> task/print scheduling, message buffers, and breadth-first search.</p>
-          <VizFacts items={[["enqueue", "O(1)"], ["dequeue", "O(1)"], ["peek", "O(1)"]]} />
-        </VizNote>
-      )}
-    </div>
-  );
-}
-
-// ── Linked list ──
-function LinkedListViz() {
-  const [nodes, setNodes] = useState([{ id: 1, v: 10 }, { id: 2, v: 25 }, { id: 3, v: 40 }]);
-  const nextId = useRef(4);
-  const rand = () => Math.floor(Math.random() * 90) + 10;
-  const mk = () => ({ id: nextId.current++, v: rand() });
-  return (
-    <div className="space-y-3">
-      <div className="rounded-2xl border border-stone-200 bg-white p-4 overflow-x-auto min-h-[120px] flex items-center">
-        <div className="flex items-center gap-1">
-          {nodes.length === 0 && <span className="text-sm text-stone-400">empty list (head → null)</span>}
-          {nodes.map((nd, idx) => (
-            <div key={nd.id} className="flex items-center gap-1">
-              <div className="relative flex flex-col items-center">
-                {idx === 0 && <span className="absolute -top-5 text-[10px] font-semibold text-teal-600">head</span>}
-                <div className="flex items-stretch rounded-lg border border-teal-300 overflow-hidden transition-all">
-                  <div className="px-3 py-2 font-mono text-sm text-stone-800 bg-teal-50">{nd.v}</div>
-                  <div className="px-2 py-2 flex items-center bg-white border-l border-teal-200 text-teal-500"><ArrowRightShort /></div>
-                </div>
-              </div>
-              {idx < nodes.length - 1 && <div className="w-4 h-px bg-stone-300" />}
-            </div>
-          ))}
-          {nodes.length > 0 && <span className="ml-2 text-xs font-mono text-stone-400">→ null</span>}
-        </div>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Btn kind="primary" onClick={() => setNodes((ns) => [mk(), ...ns])}><Plus size={14} /> Insert head</Btn>
-        <Btn onClick={() => setNodes((ns) => [...ns, mk()])}><Plus size={14} /> Insert tail</Btn>
-        <Btn onClick={() => setNodes((ns) => ns.slice(1))} disabled={!nodes.length}>Delete head</Btn>
-        <Btn onClick={() => setNodes((ns) => ns.slice(0, -1))} disabled={!nodes.length}>Delete tail</Btn>
-      </div>
-      <VizNote title="Linked lists — how they work">
-        <p>A linked list is a chain of <span className="font-semibold">nodes</span>; each node holds a value plus a <span className="font-semibold">pointer to the next</span> node. The list knows only its <span className="font-semibold">head</span>; the last node points to <span className="font-mono">null</span>.</p>
-        <p>Inserting or deleting just <span className="font-semibold">relinks pointers</span> — no shifting of elements like an array needs. The trade-off: there's no indexing, so reaching the k-th node means walking from the head.</p>
-        <VizFacts items={[["insert/delete head", "O(1)"], ["access by index", "O(n)"], ["search", "O(n)"]]} />
-        <p className="text-stone-500"><span className="font-semibold text-stone-600">Array vs list:</span> arrays win at random access (O(1)); lists win at frequent insertion/deletion without resizing or shifting.</p>
-      </VizNote>
-    </div>
-  );
-}
-function ArrowRightShort() { return <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>; }
-
-// ── Big-O growth chart (interactive) ──
-const BIGO_CLASSES = [
-  { k: "O(1)", f: () => 1, col: "#10b981" },
-  { k: "O(log n)", f: (n) => Math.log2(n), col: "#0ea5e9" },
-  { k: "O(n)", f: (n) => n, col: "#14b8a6" },
-  { k: "O(n log n)", f: (n) => n * Math.log2(n), col: "#f59e0b" },
-  { k: "O(n²)", f: (n) => n * n, col: "#f43f5e" },
-];
-function ComplexityViz() {
-  const [n, setN] = useState(16);
-  const MAXX = 32, W = 320, H = 200, pad = 8;
-  const maxY = Math.log2(MAXX * MAXX + 1); // log-scale by the largest curve (n²)
-  const sx = (x) => pad + (x / MAXX) * (W - 2 * pad);
-  const sy = (val) => H - pad - (Math.log2(val + 1) / maxY) * (H - 2 * pad);
-  const path = (f) => { let d = ""; for (let x = 1; x <= MAXX; x++) d += (x === 1 ? "M" : "L") + sx(x).toFixed(1) + " " + sy(f(x)).toFixed(1) + " "; return d; };
-  return (
-    <div className="space-y-3">
-      <div className="rounded-2xl border border-stone-200 bg-white p-3">
-        <svg width="100%" viewBox={`0 0 ${W} ${H}`} style={{ maxHeight: 220 }}>
-          <line x1={sx(n)} y1={pad} x2={sx(n)} y2={H - pad} stroke="#e7e5e4" strokeWidth="1.5" strokeDasharray="4 3" />
-          {BIGO_CLASSES.map((c) => <path key={c.k} d={path(c.f)} fill="none" stroke={c.col} strokeWidth="2.5" />)}
-          {BIGO_CLASSES.map((c) => <circle key={c.k} cx={sx(n)} cy={sy(c.f(n))} r="3.5" fill={c.col} />)}
-        </svg>
-      </div>
-      <div>
-        <div className="flex items-center justify-between text-sm text-stone-600 mb-1">
-          <span>Input size n</span><span className="font-mono font-bold text-teal-700">{n}</span>
-        </div>
-        <input type="range" min="2" max={MAXX} value={n} onChange={(e) => setN(+e.target.value)} className="w-full accent-teal-600" />
-      </div>
-      <div className="rounded-xl bg-stone-50 border border-stone-200 p-3 space-y-1">
-        {BIGO_CLASSES.map((c) => (
-          <div key={c.k} className="flex items-center justify-between text-xs">
-            <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded" style={{ background: c.col }} /> {c.k}</span>
-            <span className="font-mono text-stone-600">≈ {Math.max(1, Math.round(c.f(n)))} ops</span>
-          </div>
-        ))}
-      </div>
-      <VizNote title="Big-O notation — how to read it">
-        <p>Big-O describes <span className="font-semibold">how an algorithm's work grows as the input n grows</span> — not its exact speed. Constants are dropped, so we care about the shape of the curve, not the number of operations.</p>
-        <p>Drag <span className="font-mono">n</span> above and watch the dots climb. As n gets large the curves separate dramatically:</p>
-        <ul className="list-disc pl-5 space-y-0.5 text-stone-500">
-          <li><span className="font-mono text-stone-600">O(1)</span> / <span className="font-mono text-stone-600">O(log n)</span> — flat or barely rising. Excellent (hash lookup, binary search).</li>
-          <li><span className="font-mono text-stone-600">O(n)</span> / <span className="font-mono text-stone-600">O(n log n)</span> — gentle. Good (a scan, a good sort).</li>
-          <li><span className="font-mono text-stone-600">O(n²)</span> — explodes. Avoid for large n (nested loops, bubble sort).</li>
-        </ul>
-        <p className="text-stone-500">Rule of thumb: doubling n roughly doubles O(n) work but <span className="font-semibold">quadruples</span> O(n²) work.</p>
-      </VizNote>
-    </div>
-  );
-}
-
-/* ═══════════════════════════ APTITUDE: SOLVE / FORMULAS / VISUALS ═══════════════════════════ */
+/* ═══════════════════════════ APTITUDE SOLVE / FORMULAS / VISUALS ═══════════════════════════ */
 
 function parseNum(s) {
   if (/^[-+]?\d*\.?\d+\/[-+]?\d*\.?\d+$/.test(s)) { const [a, b] = s.split("/").map(Number); return b ? a / b : null; }
   return /^[-+]?\d*\.?\d+$/.test(s) ? parseFloat(s) : null;
 }
-function normAns(s) {
-  return String(s).toLowerCase().replace(/rs\.?/g, "").replace(/[₹,\s%°]/g, "").replace(/loss|gain/g, "").replace(/\^/g, "").replace(/³/g, "3").replace(/²/g, "2").trim();
-}
+function normAns(s) { return String(s).toLowerCase().replace(/rs\.?/g, "").replace(/[₹,\s%°]/g, "").replace(/loss|gain/g, "").replace(/\^/g, "").replace(/³/g, "3").replace(/²/g, "2").trim(); }
 function checkAns(input, p) {
-  const ui = normAns(input);
-  const acc = [p.answer, ...(p.accept || [])].map(normAns);
+  const ui = normAns(input), acc = [p.answer, ...(p.accept || [])].map(normAns);
   if (acc.includes(ui)) return true;
   const uv = parseNum(ui);
   if (uv != null) for (const a of acc) { const av = parseNum(a); if (av != null && Math.abs(uv - av) < 0.001 + 1e-6 * Math.abs(av)) return true; }
   return false;
 }
-
-// Plain-text preview of a LaTeX question, for the browse list.
-function qPreview(q) {
-  return String(q || "")
-    .replace(/\\text\s*\{/g, "").replace(/\\[a-zA-Z]+/g, "").replace(/[{}\\$]/g, "")
-    .replace(/\s+/g, " ").trim();
-}
-// Stable key for a problem (hash of its question) so solved-progress survives
-// reordering/adding problems. Persisted in data.aptSolved.
-function aptKey(q) {
-  let h = 0; const s = String(q);
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
-  return "p" + (h >>> 0).toString(36);
-}
+function qPreview(q) { return String(q || "").replace(/\\text\s*\{/g, "").replace(/\\[a-zA-Z]+/g, "").replace(/[{}\\$]/g, "").replace(/\s+/g, " ").trim(); }
+function aptKey(q) { let h = 0; const s = String(q); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return "p" + (h >>> 0).toString(36); }
 
 function SolveSet({ problems, onGame, solved = {}, onSolved }) {
-  const N = problems.length;
-  const [pos, setPos] = useState(0);
-  const [input, setInput] = useState("");
-  const [attempts, setAttempts] = useState(0);
-  const [status, setStatus] = useState(null); // wrong | correct
-  const [revealed, setRevealed] = useState(false);
-  const [showList, setShowList] = useState(false);
-  const p = problems[pos];
-  const kOf = (i) => aptKey(problems[i].q);
-  const isSolved = (i) => !!solved[kOf(i)];
-  const solvedCount = problems.reduce((n, _, i) => n + (isSolved(i) ? 1 : 0), 0);
-
-  function reset() { setInput(""); setAttempts(0); setStatus(null); setRevealed(false); }
-  function goTo(np) { setPos((np + N) % N); reset(); setShowList(false); }
-  function submit() {
+  const N = problems.length, [pos, setPos] = useState(0), [input, setInput] = useState(""), [attempts, setAttempts] = useState(0), [status, setStatus] = useState(null), [revealed, setRevealed] = useState(false), [showList, setShowList] = useState(false);
+  const p = problems[pos], kOf = (i) => aptKey(problems[i].q), isSolved = (i) => !!solved[kOf(i)], solvedCount = problems.reduce((n, _, i) => n + (isSolved(i) ? 1 : 0), 0);
+  const reset = () => { setInput(""); setAttempts(0); setStatus(null); setRevealed(false); };
+  const goTo = (np) => { setPos((np + N) % N); reset(); setShowList(false); };
+  const submit = () => {
     if (!input.trim() || revealed || status === "correct" || p.revealOnly) return;
     if (checkAns(input, p)) { setStatus("correct"); onSolved && onSolved(aptKey(p.q)); onGame && onGame("quizAnswer", { ok: true, mult: 1.3 }); }
     else { setAttempts((a) => a + 1); setStatus("wrong"); }
-  }
+  };
   const done = revealed || status === "correct";
-
-  // ── Browse all questions, grouped by topic ──
   if (showList) {
-    const groups = [];
-    problems.forEach((pr, i) => {
-      let g = groups.find((x) => x.topic === pr.topic);
-      if (!g) { g = { topic: pr.topic, items: [] }; groups.push(g); }
-      g.items.push(i);
-    });
+    const groups = []; problems.forEach((pr, i) => { let g = groups.find((x) => x.topic === pr.topic); if (!g) { g = { topic: pr.topic, items: [] }; groups.push(g); } g.items.push(i); });
     return (
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <button onClick={() => setShowList(false)} className="inline-flex items-center gap-1.5 text-sm text-stone-500 hover:text-stone-800"><ArrowLeft size={15} /> Back to solving</button>
-          <span className="text-xs text-stone-400">{solvedCount}/{N} solved</span>
-        </div>
+        <div className="flex justify-between items-center"><button type="button" onClick={() => setShowList(false)} className="inline-flex items-center gap-2 text-sm font-medium text-[var(--text-muted)] hover:text-[var(--text-main)]"><ArrowLeft size={16} strokeWidth={1.5} /> Back</button><span className="text-xs font-mono text-[var(--text-muted)] tabular-nums">{solvedCount}/{N} solved</span></div>
         {groups.map((g) => (
-          <div key={g.topic}>
-            <div className="flex items-center gap-2 mb-2">
-              <span className="text-xs font-semibold uppercase tracking-wide text-teal-600">{g.topic}</span>
-              <div className="h-px flex-1 bg-stone-200" />
-              <span className="text-[10px] text-stone-300">{g.items.filter((i) => isSolved(i)).length}/{g.items.length}</span>
-            </div>
-            <div className="rounded-2xl border border-stone-200 bg-white divide-y divide-stone-100 overflow-hidden">
-              {g.items.map((i) => {
-                const done2 = isSolved(i);
-                const isCurrent = i === pos;
-                return (
-                  <button key={i} onClick={() => goTo(i)}
-                    className={`w-full flex items-center gap-3 px-3.5 py-2.5 text-left hover:bg-stone-50 ${isCurrent ? "bg-teal-50/70" : ""}`}>
-                    <span className={`shrink-0 w-5 h-5 rounded-full flex items-center justify-center ${done2 ? "bg-emerald-500 text-white" : problems[i].revealOnly ? "border border-sky-300 text-sky-400" : "border border-stone-300 text-stone-300"}`}>
-                      {done2 ? <Check size={12} /> : problems[i].revealOnly ? <Lightbulb size={10} /> : null}
-                    </span>
-                    <span className="flex-1 min-w-0 text-sm text-stone-700 truncate">{qPreview(problems[i].q)}</span>
-                    {isCurrent && <span className="shrink-0 text-[10px] font-medium text-teal-600">current</span>}
-                  </button>
-                );
-              })}
+          <div key={g.topic} className="space-y-2">
+            <div className="text-xs font-mono text-[var(--accent-primary-ink)]">{g.topic}</div>
+            <div className="rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-surface)] divide-y divide-[var(--border-soft)] overflow-hidden">
+              {g.items.map((i) => <button type="button" key={i} onClick={() => goTo(i)} className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-[var(--bg-subtle)] transition-colors"><span className={`w-5 h-5 rounded-md flex items-center justify-center ${isSolved(i) ? "bg-[var(--sem-positive)] text-white" : "border border-[var(--border-strong)]"}`}>{isSolved(i) && <Check size={12} strokeWidth={2} />}</span><span className="flex-1 text-sm text-[var(--text-main)] truncate">{qPreview(problems[i].q)}</span></button>)}
             </div>
           </div>
         ))}
       </div>
     );
   }
-
-  // ── Solve a single problem ──
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between text-xs">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="rounded-full bg-stone-100 px-2 py-0.5 text-stone-500 shrink-0">{p.topic}</span>
-          {isSolved(pos) && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 text-emerald-600 px-2 py-0.5 font-medium shrink-0"><Check size={11} /> Solved</span>}
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="text-stone-400">{pos + 1} / {N}</span>
-          <button onClick={() => setShowList(true)} className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2 py-1 text-stone-500 hover:bg-stone-50"><ListChecks size={13} /> All · {solvedCount}/{N}</button>
-        </div>
+    <div className="space-y-4">
+      <div className="flex justify-between items-center text-xs">
+        <span className="rounded-md bg-[var(--bg-subtle)] border border-[var(--border-soft)] px-2.5 py-1 font-mono text-[var(--text-secondary)]">{p.topic}</span>
+        <div className="flex items-center gap-2"><span className="font-mono text-[var(--text-muted)] tabular-nums">{pos + 1}/{N}</span><button type="button" onClick={() => setShowList(true)} className="rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] h-8 px-3 font-mono font-medium tabular-nums">All · {solvedCount}/{N}</button></div>
       </div>
-      <div className="rounded-2xl border border-stone-200 bg-white p-4">
-        <div className="text-base text-stone-800"><Latex tex={p.q} block /></div>
-      </div>
-      {!p.revealOnly && (
-        <div className="flex gap-2">
-          <input value={input} onChange={(e) => setInput(e.target.value)} disabled={done}
-            onKeyDown={(e) => { if (e.key === "Enter") submit(); }} placeholder="Your answer…"
-            className="flex-1 rounded-xl border border-stone-200 px-3 py-2.5 text-sm font-mono focus:outline-none focus:border-teal-400 disabled:bg-stone-50" />
-          <Btn kind="primary" disabled={!input.trim() || done} onClick={submit}><Check size={15} /> Check</Btn>
-        </div>
-      )}
-      {status === "wrong" && !revealed && (
-        <div className="text-sm text-rose-600">Not quite — try again. <span className="text-stone-400">({attempts} {attempts === 1 ? "try" : "tries"})</span></div>
-      )}
-      {status === "correct" && <div className="text-sm font-semibold text-emerald-600">Correct! 🎉 +XP</div>}
-      {!done && (
-        <button onClick={() => setRevealed(true)} className="text-xs font-medium text-stone-400 hover:text-teal-600">
-          {p.revealOnly ? "Show worked solution" : "I give up — reveal the answer"}
-        </button>
-      )}
-      {done && (
-        <div className="rounded-xl bg-sky-50 border border-sky-200 px-3 py-2.5 text-sm text-sky-900">
-          <div className="flex items-center gap-1.5 font-semibold text-sky-700 mb-1"><Lightbulb size={13} /> Solution</div>
-          <MathText text={p.solution} />
-        </div>
-      )}
-      {done && (
-        <AIExplain key={"ai" + pos} label="Explain step-by-step with AI" subjectLabel="Aptitude"
-          chatContext={`Aptitude problem (${p.topic}): ${qPreview(p.q)} — answer ${p.answer}`}
-          run={() => groqChat([{ role: "user", content:
-            "You are a patient aptitude tutor. Explain how to solve this problem step by step, in detail, so a beginner understands the WHY of each step. " +
-            "Render ALL math in LaTeX — use $...$ inline and $$...$$ for displayed steps.\n\n" +
-            "Problem (LaTeX): " + p.q + "\nCorrect answer: " + p.answer
-          }], { temperature: 0.3, max_tokens: 700 })} />
-      )}
-      <div className="flex gap-2">
-        <Btn className="flex-1" onClick={() => goTo(pos - 1)}><ChevronLeft size={15} /> Previous</Btn>
-        <Btn kind="primary" className="flex-1" onClick={() => goTo(pos + 1)}>Next problem <ChevronRight size={15} /></Btn>
-      </div>
+      <div className="studio-card p-5"><Latex tex={p.q} block /></div>
+      {!p.revealOnly && <div className="flex gap-2"><input value={input} onChange={(e) => setInput(e.target.value)} disabled={done} onKeyDown={(e) => { if (e.key === "Enter") submit(); }} placeholder="Answer" className="flex-1 h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3 text-sm font-mono text-[var(--text-main)]" /><Btn kind="primary" disabled={!input.trim() || done} onClick={submit}>Check</Btn></div>}
+      {status === "wrong" && !revealed && <div className="text-sm text-[var(--sem-negative)] font-medium">Not quite ({attempts} tries)</div>}
+      {status === "correct" && <div className="text-sm font-medium text-[var(--sem-positive)]">Correct · +XP</div>}
+      {!done && <button type="button" onClick={() => setRevealed(true)} className="text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)]">{p.revealOnly ? "Show worked solution" : "Reveal answer"}</button>}
+      {done && <div className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-soft)] px-4 py-3 text-sm text-[var(--text-main)]"><MathText text={p.solution} /></div>}
+      <div className="flex gap-2"><Btn className="flex-1" onClick={() => goTo(pos - 1)}><ChevronLeft size={16} strokeWidth={1.5} /> Previous</Btn><Btn kind="primary" className="flex-1" onClick={() => goTo(pos + 1)}>Next <ChevronRight size={16} strokeWidth={1.5} /></Btn></div>
     </div>
   );
 }
 
 function FormulaSheet() {
   return (
-    <div className="space-y-5">
-      <p className="text-xs text-stone-400">Each entry: <span className="text-stone-500 font-medium">what it's for</span> → the formula → when to use it.</p>
+    <div className="space-y-6">
       {APTITUDE_FORMULAS.map((g) => (
-        <div key={g.topic}>
-          <div className="flex items-center gap-2 mb-2">
-            <span className="text-xs font-semibold uppercase tracking-wide text-teal-600">{g.topic}</span>
-            <div className="h-px flex-1 bg-stone-200" />
-            <span className="text-[10px] text-stone-300">{g.items.length}</span>
-          </div>
-          <div className="rounded-2xl border border-stone-200 bg-white divide-y divide-stone-100 overflow-hidden">
+        <div key={g.topic} className="space-y-2">
+          <div className="text-xs font-mono text-[var(--accent-primary-ink)]">{g.topic}</div>
+          <div className="rounded-2xl border border-[var(--border-soft)] bg-[var(--bg-surface)] divide-y divide-[var(--border-soft)] overflow-hidden">
             {g.items.map((it, i) => (
               <div key={i} className="px-4 py-3">
-                <div className="text-sm font-semibold text-stone-700">{it.name}</div>
-                <div className="mt-1.5 overflow-x-auto text-stone-800 text-[1.05em]"><Latex tex={it.tex} block /></div>
-                {it.note && <div className="mt-1.5 text-xs text-stone-500 leading-snug">{it.note}</div>}
+                <div className="text-sm font-medium text-[var(--text-main)]">{it.name}</div>
+                <div className="mt-1 overflow-x-auto"><Latex tex={it.tex} block /></div>
+                {it.note && <div className="mt-1 text-xs text-[var(--text-secondary)]">{it.note}</div>}
               </div>
             ))}
           </div>
@@ -3358,355 +1929,226 @@ function FormulaSheet() {
   );
 }
 
-// ── Aptitude visualizers (math is best when you can see it) ──
 function PercentBar() {
-  const [base, setBase] = useState(100);
-  const [pct, setPct] = useState(20);
-  const up = base * (1 + pct / 100);
-  const net = up * (1 - pct / 100);
-  const max = Math.max(base, up, net, 1);
-  const bar = (v, cls) => <div className="flex-1 flex flex-col items-center justify-end">
-    <div className="text-[11px] font-mono text-stone-500 mb-1">{Math.round(v * 100) / 100}</div>
-    <div className={`w-full rounded-t-md transition-all duration-500 ${cls}`} style={{ height: `${(v / max) * 150}px` }} />
-  </div>;
+  const [pct, setPct] = useState(20), base = 100, up = base * (1 + pct / 100), net = up * (1 - pct / 100), max = Math.max(base, up, net, 1);
   return (
-    <div className="space-y-3">
-      <p className="text-xs text-stone-400">Increase by x%, then decrease by x% — you never get back to the start. The loss is x²/100 %.</p>
-      <div className="rounded-2xl border border-stone-200 bg-white p-4">
-        <div className="flex items-end gap-3" style={{ height: 180 }}>
-          {bar(base, "bg-stone-300")}{bar(up, "bg-emerald-400")}{bar(net, "bg-rose-400")}
+    <div className="space-y-4">
+      <div className="studio-card p-5">
+        <div className="flex items-end gap-4" style={{ height: 176 }}>
+          {[[base, "bg-[var(--bg-hover)]", "Start"], [up, "bg-[var(--sem-positive)]", `+${pct}%`], [net, "bg-[var(--accent-primary)]", `-${pct}%`]].map(([v, c, l]) => (
+            <div key={l} className="flex-1 flex flex-col items-center justify-end">
+              <div className="text-xs font-mono font-medium mb-1 tabular-nums">{Math.round(v * 100) / 100}</div>
+              <div className={`w-full rounded-t-lg ${c}`} style={{ height: `${(v / max) * 130}px` }} />
+              <div className="text-xs font-mono text-[var(--text-muted)] mt-2">{l}</div>
+            </div>
+          ))}
         </div>
-        <div className="flex gap-3 mt-1 text-[10px] text-stone-400 text-center"><div className="flex-1">start</div><div className="flex-1">+{pct}%</div><div className="flex-1">−{pct}%</div></div>
-        <div className="mt-2 text-center text-sm text-stone-600">Net change: <span className="font-semibold text-rose-600">−{Math.round((1 - net / base) * 10000) / 100}%</span></div>
+        <div className="mt-3 text-center text-sm font-medium tabular-nums">Net change: <span className="font-mono text-[var(--sem-negative)]">−{Math.round((1 - net / base) * 10000) / 100}%</span></div>
       </div>
-      <div><div className="flex justify-between text-sm text-stone-600 mb-1"><span>x = {pct}%</span></div>
-        <input type="range" min="5" max="50" value={pct} onChange={(e) => setPct(+e.target.value)} className="w-full accent-teal-600" /></div>
+      <input type="range" min="5" max="50" value={pct} onChange={(e) => setPct(+e.target.value)} className="w-full accent-[var(--accent-primary)]" />
     </div>
   );
 }
 
 function RatioBars() {
-  const [ratio, setRatio] = useState("2:3:5");
-  const [total, setTotal] = useState(1000);
-  const parts = ratio.split(":").map((x) => parseInt(x, 10)).filter((x) => x > 0);
-  const sum = parts.reduce((a, b) => a + b, 0) || 1;
-  const cols = ["bg-teal-500", "bg-sky-500", "bg-amber-500", "bg-rose-500", "bg-violet-500"];
+  const [ratio, setRatio] = useState("2:3:5"), [total, setTotal] = useState(1000);
+  const parts = ratio.split(":").map((x) => parseInt(x, 10)).filter((x) => x > 0), sum = parts.reduce((a, b) => a + b, 0) || 1;
+  const cols = ["bg-[#C84317]", "bg-[#1D56D8]", "bg-[#15803D]", "bg-[#B45309]", "bg-[#57534D]"];
   return (
-    <div className="space-y-3">
-      <p className="text-xs text-stone-400">A ratio splits a total into shares proportional to its parts: share = part/sum × total.</p>
-      <div className="rounded-2xl border border-stone-200 bg-white p-4">
-        <div className="flex h-12 w-full rounded-lg overflow-hidden">
-          {parts.map((p, i) => <div key={i} className={`${cols[i % cols.length]} flex items-center justify-center text-white text-xs font-semibold transition-all duration-500`} style={{ width: `${(p / sum) * 100}%` }}>{Math.round((p / sum) * total)}</div>)}
-        </div>
-        <div className="mt-2 text-xs text-stone-500 text-center">{ratio} of {total}</div>
+    <div className="space-y-4">
+      <div className="studio-card p-5">
+        <div className="flex h-12 w-full rounded-xl overflow-hidden">{parts.map((p, i) => <div key={i} className={`${cols[i % cols.length]} flex items-center justify-center text-white text-xs font-mono font-medium tabular-nums`} style={{ width: `${(p / sum) * 100}%` }}>{Math.round((p / sum) * total)}</div>)}</div>
       </div>
-      <div className="flex gap-2">
-        <input value={ratio} onChange={(e) => setRatio(e.target.value)} placeholder="2:3:5" className="flex-1 rounded-xl border border-stone-200 px-3 py-2 text-sm focus:outline-none focus:border-teal-400" />
-        <input value={total} onChange={(e) => setTotal(Math.max(1, +e.target.value || 0))} type="number" className="w-24 rounded-xl border border-stone-200 px-3 py-2 text-sm focus:outline-none focus:border-teal-400" />
-      </div>
+      <div className="flex gap-2"><input value={ratio} onChange={(e) => setRatio(e.target.value)} className="flex-1 h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3 text-sm font-mono" /><input value={total} onChange={(e) => setTotal(Math.max(1, +e.target.value || 0))} type="number" className="w-28 h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3 text-sm font-mono tabular-nums" /></div>
     </div>
   );
 }
 
 function PieViz() {
   const [items, setItems] = useState([{ label: "English", v: 50 }, { label: "Science", v: 80 }, { label: "Math", v: 90 }, { label: "Hindi", v: 60 }]);
-  const total = items.reduce((a, b) => a + b.v, 0) || 1;
-  const cols = ["#0d9488", "#0ea5e9", "#f59e0b", "#f43f5e", "#a78bfa", "#10b981"];
+  const total = items.reduce((a, b) => a + b.v, 0) || 1, cols = ["#C84317", "#1D56D8", "#15803D", "#B45309"];
   let acc = 0; const R = 70, C = 90;
   const arcs = items.map((it, i) => {
     const a0 = acc / total * 2 * Math.PI, a1 = (acc + it.v) / total * 2 * Math.PI; acc += it.v;
     const x0 = C + R * Math.sin(a0), y0 = C - R * Math.cos(a0), x1 = C + R * Math.sin(a1), y1 = C - R * Math.cos(a1);
-    const large = a1 - a0 > Math.PI ? 1 : 0;
-    return { d: `M${C} ${C} L${x0.toFixed(1)} ${y0.toFixed(1)} A${R} ${R} 0 ${large} 1 ${x1.toFixed(1)} ${y1.toFixed(1)} Z`, col: cols[i % cols.length], angle: Math.round(it.v / total * 360), it };
+    return { d: `M${C} ${C} L${x0.toFixed(1)} ${y0.toFixed(1)} A${R} ${R} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)} Z`, col: cols[i % cols.length], angle: Math.round(it.v / total * 360), it };
   });
   return (
-    <div className="space-y-3">
-      <p className="text-xs text-stone-400">Each slice's central angle = (value / total) × 360°. Adjust the values and watch the pie.</p>
-      <div className="rounded-2xl border border-stone-200 bg-white p-4 flex flex-col items-center">
-        <svg viewBox="0 0 180 180" width="180" height="180">{arcs.map((a, i) => <path key={i} d={a.d} fill={a.col} stroke="#fff" strokeWidth="1.5" />)}</svg>
-        <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 w-full">
-          {arcs.map((a, i) => (
-            <div key={i} className="flex items-center gap-2 text-xs">
-              <span className="w-3 h-3 rounded" style={{ background: a.col }} />
-              <span className="flex-1 text-stone-600 truncate">{a.it.label}</span>
-              <span className="font-mono text-stone-400">{a.angle}°</span>
-              <input type="range" min="10" max="120" value={a.it.v} onChange={(e) => setItems((arr) => arr.map((x, k) => k === i ? { ...x, v: +e.target.value } : x))} className="w-16 accent-teal-600" />
-            </div>
-          ))}
-        </div>
-      </div>
+    <div className="studio-card p-5 flex flex-col items-center">
+      <svg viewBox="0 0 180 180" width="180" height="180">{arcs.map((a, i) => <path key={i} d={a.d} fill={a.col} stroke="var(--bg-surface)" strokeWidth="2" />)}</svg>
+      <div className="mt-4 grid grid-cols-2 gap-3 w-full">{arcs.map((a, i) => <div key={i} className="flex items-center gap-2 text-xs"><span className="w-3 h-3 rounded-sm shrink-0" style={{ background: a.col }} /><span className="flex-1 truncate font-medium text-[var(--text-main)]">{a.it.label}</span><span className="font-mono text-[var(--text-muted)] tabular-nums">{a.angle}°</span><input type="range" min="10" max="120" value={a.it.v} onChange={(e) => setItems((arr) => arr.map((x, k) => k === i ? { ...x, v: +e.target.value } : x))} className="w-16 accent-[var(--accent-primary)]" /></div>)}</div>
     </div>
   );
 }
 
-/* ═══════════════════════════ APP ═══════════════════════════ */
-const DARK_CSS = [
-  "@keyframes gt-confetti { to { transform: translateY(110vh) rotate(720deg); opacity: .15; } }",
-  ".dark { color-scheme: dark; }",
-  ".dark .bg-stone-100 { background-color: #0c0a09; }",
-  ".dark .bg-white     { background-color: #1c1917; }",
-  ".dark .bg-stone-50  { background-color: #292524; }",
-  ".dark .bg-stone-200 { background-color: #44403c; }",
-  ".dark .text-stone-800 { color: #e7e5e4; }",
-  ".dark .text-stone-700 { color: #d6d3d1; }",
-  ".dark .text-stone-600 { color: #a8a29e; }",
-  ".dark .text-stone-500 { color: #a8a29e; }",
-  ".dark .text-stone-400 { color: #78716c; }",
-  ".dark .text-stone-300 { color: #57534e; }",
-  ".dark .border-stone-200 { border-color: #44403c; }",
-  ".dark .border-stone-300 { border-color: #57534e; }",
-  ".dark input, .dark textarea { background-color: #1c1917 !important; color: #e7e5e4 !important; border-color: #44403c !important; }",
-  ".dark input::placeholder, .dark textarea::placeholder { color: #57534e; }",
-  ".dark kbd { background-color: #1c1917; border-color: #57534e; color: #a8a29e; }",
-  ".dark .bg-teal-50   { background-color: #042f2e; }",
-  ".dark .bg-teal-100  { background-color: #134e4a; }",
-  ".dark .text-teal-700 { color: #5eead4; }",
-  ".dark .text-teal-600 { color: #2dd4bf; }",
-  ".dark .text-teal-500 { color: #14b8a6; }",
-  ".dark .border-teal-300 { border-color: #0f766e; }",
-  ".dark .border-teal-600 { border-color: #0d9488; }",
-  ".dark .bg-emerald-50   { background-color: #052e16; }",
-  ".dark .text-emerald-800 { color: #6ee7b7; }",
-  ".dark .text-emerald-700 { color: #4ade80; }",
-  ".dark .text-emerald-600 { color: #4ade80; }",
-  ".dark .border-emerald-300 { border-color: #166534; }",
-  ".dark .border-emerald-200 { border-color: #14532d; }",
-  ".dark .bg-rose-50    { background-color: #2d0a0a; }",
-  ".dark .text-rose-700  { color: #fda4af; }",
-  ".dark .text-rose-600  { color: #fb7185; }",
-  ".dark .text-rose-500  { color: #f43f5e; }",
-  ".dark .border-rose-300 { border-color: #9f1239; }",
-  ".dark .border-rose-200 { border-color: #7f1d1d; }",
-  ".dark .bg-orange-50  { background-color: #2c1810; }",
-  ".dark .text-orange-700 { color: #fdba74; }",
-  ".dark .border-orange-200 { border-color: #7c2d12; }",
-  ".dark .bg-sky-50     { background-color: #082f49; }",
-  ".dark .text-sky-700   { color: #7dd3fc; }",
-  ".dark .text-sky-800   { color: #7dd3fc; }",
-  ".dark .text-sky-900   { color: #bae6fd; }",
-  ".dark .border-sky-200 { border-color: #0c4a6e; }",
-  ".dark .bg-indigo-50  { background-color: #1e1b4b; }",
-  ".dark .text-indigo-900 { color: #c7d2fe; }",
-  ".dark .text-indigo-600 { color: #818cf8; }",
-  ".dark .text-indigo-400 { color: #a5b4fc; }",
-  ".dark .border-indigo-100 { border-color: #312e81; }",
-  ".dark .border-indigo-200 { border-color: #3730a3; }",
-  ".dark .bg-amber-50   { background-color: #2d1f0a; }",
-  ".dark .text-amber-700 { color: #fbbf24; }",
-  ".dark .text-amber-600 { color: #f59e0b; }",
-  ".dark .border-amber-200 { border-color: #78350f; }",
-  ".dark .bg-violet-50   { background-color: #2e1065; }",
-  ".dark .text-violet-600 { color: #a78bfa; }",
-  ".dark ::-webkit-scrollbar { width: 6px; }",
-  ".dark ::-webkit-scrollbar-track { background: #1c1917; }",
-  ".dark ::-webkit-scrollbar-thumb { background: #44403c; border-radius: 3px; }",
-].join("\n");
-
-function DarkToggle({ dark, onToggle }) {
-  return (
-    <button
-      onClick={onToggle}
-      aria-label={dark ? "Light mode" : "Dark mode"}
-      style={{
-        position: "fixed", top: 14, right: 14, zIndex: 9999,
-        width: 36, height: 36, borderRadius: "50%",
-        display: "flex", alignItems: "center", justifyContent: "center",
-        background: dark ? "#292524" : "#ffffff",
-        border: "1px solid " + (dark ? "#57534e" : "#e7e5e4"),
-        color: dark ? "#e2e8f0" : "#57534e",
-        cursor: "pointer", boxShadow: "0 1px 4px rgba(0,0,0,.12)",
-        transition: "background .2s, border-color .2s",
-      }}
-    >
-      {dark ? <Sun size={15} /> : <Moon size={15} />}
-    </button>
-  );
-}
-
-const PRACTICE_TILES = [
-  { id: "truefalse",  label: "True / False", sub: "Richtig/falsch",  icon: CheckSquare },
-  { id: "numbers",    label: "Numbers",       sub: "1–100",           icon: Hash        },
-  { id: "reading",    label: "Reading",       sub: "passage + Qs",    icon: FileText    },
-  { id: "en2de",      label: "EN → DE",       sub: "translate",       icon: Languages   },
-  { id: "countries",  label: "Languages",     sub: "Land → Sprache",  icon: Globe       },
-  { id: "time",       label: "Time",          sub: "die Uhrzeit",     icon: Clock       },
-];
-
-const DECK_TILES = [
-  { id: "deck:selfintro",  label: "Self-Intro",  sub: "Vorstellung", icon: User,         deck: "selfintro"  },
-  { id: "deck:greetings",  label: "Greetings",   sub: "Begrüßung",   icon: Smile,        deck: "greetings"  },
-  { id: "deck:farewells",  label: "Farewells",   sub: "Abschied",    icon: ArrowLeftRight,deck: "farewells"  },
-  { id: "deck:mood",       label: "Wie geht's",  sub: "mood",        icon: MessageSquare,deck: "mood"       },
-  { id: "deck:questions",  label: "Questions",   sub: "Fragen",      icon: MessageSquare,deck: "questions"  },
-  { id: "deck:days",       label: "Days",        sub: "Wochentage",  icon: Calendar,     deck: "days"       },
-  { id: "deck:months",     label: "Months",      sub: "Monate",      icon: Calendar,     deck: "months"     },
-  { id: "deck:family",     label: "Family",      sub: "Familie",     icon: Users,        deck: "family"     },
-  { id: "deck:hobbies",    label: "Hobbies",     sub: "Hobbys",      icon: BookOpen,     deck: "hobbies"    },
-  { id: "deck:time",       label: "Time deck",   sub: "Uhrzeit",     icon: Clock,        deck: "time"       },
-  { id: "deck:phrases",    label: "Phrases",     sub: "Sätze",       icon: MessageSquare,deck: "phrases"    },
-  { id: "deck:verbs",      label: "Verbs",       sub: "Konjugation", icon: GraduationCap,deck: "verbs"      },
-];
+/* ═══════════════════════════ ONBOARDING ═══════════════════════════ */
 
 const ONBOARDED_KEY = "gt_onboarded_v1";
 function isOnboarded() { try { return !!window.localStorage.getItem(ONBOARDED_KEY); } catch { return true; } }
 function markOnboarded() { try { window.localStorage.setItem(ONBOARDED_KEY, "1"); } catch {} }
-
-// First-run welcome: brief intro + optional Groq key & model.
-const ACCENTS = {
-  sky:     "bg-sky-50 text-sky-700",
-  teal:    "bg-teal-50 text-teal-700",
-  orange:  "bg-orange-50 text-orange-700",
-  emerald: "bg-emerald-50 text-emerald-700",
-  rose:    "bg-rose-50 text-rose-700",
-};
-
-const HOW_TO_STEPS = [
-  { icon: ArrowLeftRight, accent: "sky",     title: "Pick a subject", text: "Switch between German and React anytime with the toggle at the top." },
-  { icon: Brain,          accent: "teal",    title: "Study what's due", text: "On Study, flip each card, then rate how well you knew it — Again (now), Hard (10m), Good (1h), Easy (1d). Hard cards come back sooner. Misclick? Hit Undo." },
-  { icon: Target,         accent: "orange",  title: "Practice & quiz", text: "Practice has quizzes, Timed Sprints (great before a test), and every flashcard module. Open a module to flip it, see the Overview, or 'Study this module'." },
-  { icon: Plus,           accent: "emerald", title: "Add your own cards", text: "In Manage, paste/type cards or let AI generate and auto-sort them into modules. Back up your progress there too." },
-  { icon: MessageCircle,  accent: "rose",    title: "Ask the AI tutor", text: "Tap 'Chat about this' on any card or quiz answer, or use the Tutor tab — it can even add cards, make quizzes, and start study for you." },
-];
-
-// Friendly study illustration (inline SVG — no assets needed).
-function StudyHeroArt({ className = "" }) {
-  return (
-    <svg viewBox="0 0 220 130" className={className} role="img" aria-label="Flashcards illustration">
-      <rect x="34" y="34" width="96" height="68" rx="12" fill="#ccfbf1" transform="rotate(-7 82 68)" />
-      <rect x="60" y="30" width="100" height="70" rx="12" fill="#ffffff" stroke="#0d9488" strokeWidth="2.5" />
-      <text x="110" y="60" fontSize="22" textAnchor="middle" fill="#0f766e" fontFamily="Georgia, serif" fontStyle="italic">Hallo</text>
-      <line x1="80" y1="72" x2="140" y2="72" stroke="#e7e5e4" strokeWidth="2" />
-      <text x="110" y="88" fontSize="12" textAnchor="middle" fill="#78716c">hello</text>
-      <g fill="#38bdf8">
-        <path d="M178 30 l3.5 8 8 3.5 -8 3.5 -3.5 8 -3.5 -8 -8 -3.5 8 -3.5z" />
-        <path d="M196 60 l2 4.5 4.5 2 -4.5 2 -2 4.5 -2 -4.5 -4.5 -2 4.5 -2z" />
-      </g>
-      <circle cx="54" cy="98" r="14" fill="#0d9488" />
-      <path d="M47 98 l5 5 9 -10" stroke="#ffffff" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-// Reusable illustrated how-to guide (onboarding + in-app Help).
-function HowToGuide() {
-  return (
-    <div className="space-y-2.5">
-      {HOW_TO_STEPS.map((s, i) => {
-        const Icon = s.icon;
-        return (
-          <div key={i} className="flex gap-3 rounded-xl bg-stone-50 border border-stone-200 p-3">
-            <div className={`shrink-0 w-9 h-9 rounded-xl flex items-center justify-center ${ACCENTS[s.accent]}`}><Icon size={17} /></div>
-            <div className="min-w-0">
-              <div className="text-sm font-semibold text-stone-800">{i + 1}. {s.title}</div>
-              <div className="text-xs text-stone-500 leading-relaxed mt-0.5">{s.text}</div>
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
+function clearOnboarded() { try { window.localStorage.removeItem(ONBOARDED_KEY); } catch {} }
 
 function Onboarding({ onDone }) {
-  const [step, setStep]   = useState(0);
-  const [key, setKey]     = useState(loadGroqKey);
-  const [model, setModel] = useState(loadGroqModel);
-  function finish() { saveGroqKey(key.trim()); saveGroqModel(model); markOnboarded(); onDone(); }
-  function skip()   { saveGroqModel(model); markOnboarded(); onDone(); }
+  const [step, setStep] = useState(0), [key, setKey] = useState(loadGroqKey), [model, setModel] = useState(loadGroqModel);
+  const finish = () => { saveGroqKey(key.trim()); saveGroqModel(model); markOnboarded(); onDone(); };
   return (
-    <div className="min-h-screen bg-stone-100 flex items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-2xl border border-stone-200 bg-white p-6 space-y-4 max-h-[92vh] overflow-auto">
-        <div className="flex justify-center">
-          <div className="w-12 h-12 rounded-2xl bg-teal-600 text-white flex items-center justify-center"><Brain size={24} /></div>
-        </div>
-
+    <div className="min-h-screen bg-[var(--bg-canvas)] flex items-center justify-center p-4">
+      <div className="w-full max-w-md studio-card p-6 space-y-5">
+        <div className="flex justify-center"><AlgoMascot mood={step === 0 ? "happy" : "think"} size={64} /></div>
         {step === 0 ? (
           <>
-            <StudyHeroArt className="w-44 h-auto mx-auto" />
-            <div className="text-center">
-              <h1 className="text-2xl font-bold tracking-tight">Welcome 👋</h1>
-              <p className="text-sm text-stone-500 mt-1">A spaced-repetition trainer for <span className="font-medium text-stone-700">German</span> &amp; <span className="font-medium text-stone-700">React</span>. Here's how to study:</p>
+            <div className="text-center space-y-1">
+              <h1 className="font-studio text-2xl font-medium text-[var(--text-main)]">AlgoLingo</h1>
+              <p className="text-sm text-[var(--text-secondary)]">
+                Study DSA 1 and 2 visually, solve 100 HackerRank and LeetCode challenges, plus German, React, and Aptitude.
+              </p>
             </div>
-            <HowToGuide />
-            <button onClick={() => setStep(1)} className="w-full rounded-xl bg-teal-600 text-white py-3 font-semibold hover:bg-teal-700 transition-colors flex items-center justify-center gap-2">
-              Next <ChevronRight size={17} />
-            </button>
+            <div className="space-y-2 text-xs">
+              {[
+                ["01", "Watch first", "Every DSA concept opens with live synced pseudocode and visual traces"],
+                ["02", "Stepped curriculum", "DSA 1 Foundations and DSA 2 Advanced (Modules I–V) with guidebooks"],
+                ["03", "100 coding problems", "Progressive hints from intuition nudge to animated dry-run to C++17"],
+              ].map(([n, t, d]) => (
+                <div key={n} className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-soft)] p-3 flex items-start gap-3">
+                  <span className="studio-keycap w-6 h-6 text-[10px] shrink-0">{n}</span>
+                  <div>
+                    <div className="font-medium text-[var(--text-main)]">{t}</div>
+                    <div className="text-[var(--text-secondary)] mt-0.5">{d}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <DuoBtn variant="primary" size="lg" full onClick={() => setStep(1)}>Next <ChevronRight size={16} strokeWidth={1.5} /></DuoBtn>
           </>
         ) : (
           <>
-            <div className="text-center">
-              <h1 className="text-2xl font-bold tracking-tight">Turn on AI</h1>
-              <p className="text-sm text-stone-500 mt-1">Optional — powers explanations, quizzes, auto-categorize, and the tutor. You can add this later in Manage.</p>
+            <div className="text-center space-y-1">
+              <h1 className="font-studio text-2xl font-medium text-[var(--text-main)]">Optional AI tutor</h1>
+              <p className="text-xs text-[var(--text-secondary)]">All 20 visual labs, lessons, and 100 problems work offline without a key. Add a Groq key anytime for chat.</p>
             </div>
-            <div className="rounded-xl bg-stone-50 border border-stone-200 p-3 space-y-3">
-              <div>
-                <label className="block text-xs text-stone-400 mb-1">
-                  Groq API key — <a href="https://console.groq.com/keys" target="_blank" rel="noreferrer" className="text-teal-600 hover:underline">get one free</a> · stored only on this device
-                </label>
-                <input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="gsk_…" autoComplete="off"
-                  className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm font-mono focus:outline-none focus:border-teal-400" />
-              </div>
-              <div>
-                <label className="block text-xs text-stone-400 mb-1">AI model</label>
-                <div className="relative">
-                  <select value={model} onChange={(e) => setModel(e.target.value)}
-                    className="w-full appearance-none rounded-xl border border-stone-200 bg-white px-3 py-2 pr-8 text-sm focus:outline-none focus:border-teal-400">
-                    {GROQ_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label} — {m.sub}</option>)}
-                  </select>
-                  <ChevronDown size={15} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400" />
-                </div>
-              </div>
+            <div className="space-y-3">
+              <input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="Groq API key (optional)" className="w-full h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3 text-sm font-mono" />
+              <select value={model} onChange={(e) => setModel(e.target.value)} className="w-full h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3 text-sm">
+                {GROQ_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+              </select>
             </div>
-            <button onClick={finish} className="w-full rounded-xl bg-teal-600 text-white py-3 font-semibold hover:bg-teal-700 transition-colors">Get started</button>
-            <div className="flex items-center justify-between text-xs">
-              <button onClick={() => setStep(0)} className="text-stone-400 hover:text-stone-600 inline-flex items-center gap-1"><ArrowLeft size={13} /> Back</button>
-              <button onClick={skip} className="text-stone-400 hover:text-stone-600">Skip — add a key later</button>
-            </div>
+            <DuoBtn variant="primary" size="lg" full onClick={finish}>Start learning</DuoBtn>
+            <button type="button" onClick={finish} className="w-full text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)]">Skip for now</button>
           </>
         )}
-
-        <div className="flex justify-center gap-1.5 pt-1">
-          {[0, 1].map((i) => <div key={i} className={`h-1.5 rounded-full transition-all ${step === i ? "w-5 bg-teal-600" : "w-1.5 bg-stone-300"}`} />)}
-        </div>
       </div>
     </div>
   );
 }
 
-export default function App() {
-  const [data,     setData]     = useState(null);
-  const [tab,      setTab]      = useState("study");   // study | practice | manage
-  const [subview,  setSubview]  = useState(null);      // null = home, else string
-  const [agentQuiz, setAgentQuiz] = useState(null);    // questions the agent generated to play
-  const [session,  setSession]  = useState(null);      // null | { cram, resume } when active
-  const [flash,    setFlash]    = useState("");
+/* ═══════════════════════════ PRACTICE TILES (GERMAN) ═══════════════════════════ */
+const PRACTICE_TILES = [
+  { id: "truefalse", label: "True / False", sub: "Richtig/falsch", icon: CheckSquare },
+  { id: "numbers", label: "Numbers", sub: "1–100", icon: Hash },
+  { id: "reading", label: "Reading", sub: "passage + Qs", icon: FileText },
+  { id: "en2de", label: "EN → DE", sub: "translate", icon: Languages },
+  { id: "countries", label: "Languages", sub: "Land → Sprache", icon: Globe },
+  { id: "time", label: "Time", sub: "die Uhrzeit", icon: Clock },
+];
+const DECK_TILES = [
+  { id: "deck:selfintro", label: "Self-Intro", sub: "Vorstellung", icon: User, deck: "selfintro" },
+  { id: "deck:greetings", label: "Greetings", sub: "Begrüßung", icon: Smile, deck: "greetings" },
+  { id: "deck:farewells", label: "Farewells", sub: "Abschied", icon: ArrowLeftRight, deck: "farewells" },
+  { id: "deck:mood", label: "Wie geht's", sub: "mood", icon: MessageSquare, deck: "mood" },
+  { id: "deck:questions", label: "Questions", sub: "Fragen", icon: MessageSquare, deck: "questions" },
+  { id: "deck:days", label: "Days", sub: "Wochentage", icon: Calendar, deck: "days" },
+  { id: "deck:months", label: "Months", sub: "Monate", icon: Calendar, deck: "months" },
+  { id: "deck:family", label: "Family", sub: "Familie", icon: Users, deck: "family" },
+  { id: "deck:hobbies", label: "Hobbies", sub: "Hobbys", icon: BookOpen, deck: "hobbies" },
+  { id: "deck:time", label: "Time deck", sub: "Uhrzeit", icon: Clock, deck: "time" },
+  { id: "deck:phrases", label: "Phrases", sub: "Sätze", icon: MessageSquare, deck: "phrases" },
+  { id: "deck:verbs", label: "Verbs", sub: "Konjugation", icon: GraduationCap, deck: "verbs" },
+];
+
+/* ═══════════════════════════ MAIN APP ═══════════════════════════ */
+
+const DEFAULT_RAIL_ORDER = ["dailyGoal", "mastery", "quests"];
+
+function AppInner() {
+  const [data, setData] = useState(null);
+  const [tab, setTab] = useState("learn"); // learn | practice | review | tutor | profile | manage
+  const [dsaPracticeTab, setDsaPracticeTab] = useState("code100"); // code100 | labs | quizzes | flashcards | glossary
+  const [subview, setSubview] = useState(null);
+  const [lessonView, setLessonView] = useState(null); // { lesson, unit }
+  const [guidebookUnit, setGuidebookUnit] = useState(null);
+  const [courseMenuOpen, setCourseMenuOpen] = useState(false);
+  const [heartsMenuOpen, setHeartsMenuOpen] = useState(false);
+  const [chatPrompt, setChatPrompt] = useState(null);
+  const [agentQuiz, setAgentQuiz] = useState(null);
+  const [session, setSession] = useState(null);
+  const [flash, setFlash] = useState("");
   const [persistent, setPersistent] = useState(true);
   const [dark, setDark] = useState(false);
   const [onboarded, setOnboarded] = useState(isOnboarded);
-  const [installPrompt, setInstallPrompt] = useState(null); // captured beforeinstallprompt event
-  const [search, setSearch] = useState(""); // global study-tab search
-  const [celebrate, setCelebrate] = useState([]); // queue of {kind:'level'|'achievement', ...}
+  const [installPrompt, setInstallPrompt] = useState(null);
+  const [installModalOpen, setInstallModalOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [celebrate, setCelebrate] = useState([]);
+  const [reminders, setReminders] = useState(loadReminders);
+  const [reminderModalOpen, setReminderModalOpen] = useState(false);
+  const [showRailDetails, setShowRailDetails] = useState(false);
+  const [railOrder, setRailOrder] = useState(() => {
+    try {
+      const raw = window.localStorage.getItem("algolingo_rail_order_v1");
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr) && arr.length === 3 && DEFAULT_RAIL_ORDER.every((k) => arr.includes(k))) return arr;
+      }
+    } catch {}
+    return DEFAULT_RAIL_ORDER;
+  });
 
-  // Inject CSS once into <head>
+  const mobileTabsRowRef = useRef(null);
+  const dockScrubRef = useRef({ active: false, moved: false, startX: 0 });
+
+  const updateRailOrder = (next) => {
+    setRailOrder(next);
+    try {
+      window.localStorage.setItem("algolingo_rail_order_v1", JSON.stringify(next));
+    } catch {}
+  };
+
+  const updateReminders = (next) => {
+    setReminders(next);
+    saveReminders(next);
+  };
+  const studiedTodayEarly = data?.streak?.lastDay === todayStr();
+  useReminderScheduler({
+    reminders,
+    studiedToday: !data || !onboarded || studiedTodayEarly,
+    onInAppNudge: (day) => {
+      updateReminders({ ...reminders, lastNotifiedDay: day });
+      showFlash("Daily C++ Reminder: Finish 1 short lesson to keep your streak.");
+    },
+  });
+
+  const soundEnabled = data?.game?.sound ?? true;
   useEffect(() => {
-    const el = document.createElement("style");
-    el.id = "srs-dark-css";
-    el.textContent = DARK_CSS;
-    document.head.appendChild(el);
-    return () => { const s = document.getElementById("srs-dark-css"); if (s) s.remove(); };
-  }, []);
+    setSoundEnabled(soundEnabled);
+  }, [soundEnabled]);
 
-  // Sync .dark class on <html>
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
     return () => document.documentElement.classList.remove("dark");
   }, [dark]);
 
   useEffect(() => {
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      const t = sp.get("tab");
+      if (t === "labs") { setTab("practice"); setDsaPracticeTab("labs"); }
+      else if (t === "practice" || t === "code100") { setTab("practice"); setDsaPracticeTab("code100"); }
+      else if (t === "review" || t === "tutor" || t === "profile" || t === "manage") { setTab(t); }
+    } catch {}
     (async () => {
       let d = migrate(await loadData());
       if (d.daily.day !== todayStr()) d = { ...d, daily: { day: todayStr(), newDone: 0 } };
-      if (d.settings && d.settings.dark) setDark(d.settings.dark);
+      if (d.settings?.dark) setDark(d.settings.dark);
       setPersistent(hasStore());
       setData(d);
     })();
@@ -3719,92 +2161,64 @@ export default function App() {
       return next;
     });
   }
-
-  function showFlash(msg) { setFlash(msg); setTimeout(() => setFlash(""), 2500); }
-
-  function setProfile(name, email) {
-    commit((d) => ({ ...d, profile: { name: name.trim(), email: email.trim().toLowerCase() } }));
-    cloudLoaded.current = false; // allow a fresh cloud pull for this email
-    showFlash("Signed in");
-  }
-  // Sign out / switch: reset local to a clean state and show the login gate again.
-  // (Progress is synced to the cloud under the email and reloads on next sign-in.)
-  function signOut() {
-    try { window.localStorage.removeItem("gt_cloud_ts"); } catch {}
-    cloudLoaded.current = false;
-    setTab("study"); setSubview(null); setSession(null);
-    commit(() => freshData());
-  }
-
+  function showFlash(msg) { setFlash(msg); setTimeout(() => setFlash(""), 2600); }
+  function setProfile(name, email) { commit((d) => ({ ...d, profile: { name: name.trim(), email: email.trim().toLowerCase() } })); cloudLoaded.current = false; showFlash("Signed in"); }
+  function signOut() { try { window.localStorage.removeItem("gt_cloud_ts"); } catch {} clearOnboarded(); cloudLoaded.current = false; setTab("learn"); setSubview(null); setSession(null); setLessonView(null); commit(() => freshData()); setOnboarded(false); }
   function buyItem(item) {
     const g = data.game || defaultGame();
     if ((g.cosmetics.owned || []).includes(item.id) || g.coins < item.cost) return;
-    commit((d) => ({ ...d, game: { ...d.game, coins: d.game.coins - item.cost,
-      cosmetics: { ...d.game.cosmetics, owned: [...(d.game.cosmetics.owned || []), item.id],
-        equipped: { ...d.game.cosmetics.equipped, [item.type]: item.value } } } }));
+    commit((d) => ({ ...d, game: { ...d.game, coins: d.game.coins - item.cost, cosmetics: { ...d.game.cosmetics, owned: [...(d.game.cosmetics.owned || []), item.id], equipped: { ...d.game.cosmetics.equipped, [item.type]: item.value } } } }));
     if (g.sound) playSfx("unlock"); showFlash("Unlocked " + item.name);
   }
   function equipItem(item) {
-    commit((d) => ({ ...d, game: { ...d.game, cosmetics: { ...d.game.cosmetics,
-      equipped: { ...d.game.cosmetics.equipped, [item.type]: d.game.cosmetics.equipped[item.type] === item.value ? "" : item.value } } } }));
+    commit((d) => ({ ...d, game: { ...d.game, cosmetics: { ...d.game.cosmetics, equipped: { ...d.game.cosmetics.equipped, [item.type]: d.game.cosmetics.equipped[item.type] === item.value ? "" : item.value } } } }));
   }
 
-  // Central gamification event: award XP/coins, track stats/daily/history, detect level-ups & achievements.
   function gameEvent(type, payload = {}) {
-    const today = todayStr();
-    const cur = data.game || defaultGame();
-    let g = cur.daily.day !== today
-      ? { ...cur, daily: { day: today, reviewed: 0, quizzes: 0, modules: 0, claimed: false } }
-      : { ...cur };
-    g = { ...g, stats: { ...g.stats }, daily: { ...g.daily }, history: { ...g.history }, flags: { ...g.flags }, achievements: { ...g.achievements } };
-    let addXp = 0;
-    if (type === "review") {
-      addXp = XP_REVIEW[payload.rating] || 4;
-      g.stats.reviews++; g.daily.reviewed++;
-      g.history[today] = (g.history[today] || 0) + 1;
-      g.stats.mostReviewsDay = Math.max(g.stats.mostReviewsDay || 0, g.history[today]);
-    } else if (type === "quizAnswer") {
-      if (payload.ok) { addXp = Math.round(XP_QUIZ_CORRECT * (payload.mult || 1)); g.stats.correct++; }
-    } else if (type === "quizDone") {
-      g.stats.quizzes++; g.daily.quizzes++;
-      g.stats.bestQuizPct = Math.max(g.stats.bestQuizPct || 0, payload.pct || 0);
-      if (payload.pct === 100) { g.stats.perfect++; addXp += XP_PERFECT_BONUS; }
-    } else if (type === "module") { g.daily.modules++; }
-    else if (type === "flag") { g.flags[payload.flag] = true; }
-    g.xp += addXp;
-    const sc = (data.streak && data.streak.lastDay) ? data.streak.count : 0;
-    g.longestStreak = Math.max(g.longestStreak || 0, sc);
-    // achievements
-    const unlocked = checkAchievements(g, data);
-    unlocked.forEach((a) => { g.achievements[a.id] = today; g.xp += a.xp || 0; g.coins += a.coins || 0; });
-    // level-up (after achievement XP too)
-    const before = levelInfo(cur.xp).level, after = levelInfo(g.xp).level;
-    if (after > before) g.coins += (after - before) * COINS_PER_LEVEL;
-    g.stats.level = after;
-    commit((d) => ({ ...d, game: g }));
-    if (after > before) setCelebrate((c) => [...c, { kind: "level", level: after }]);
-    unlocked.forEach((a) => setCelebrate((c) => [...c, { kind: "achievement", a }]));
-    if (g.sound) { if (after > before) playSfx("levelup"); else if (unlocked.length) playSfx("unlock"); else if (addXp > 0 && type !== "review") playSfx("correct"); }
+    setData((prev) => {
+      if (!prev) return prev;
+      const today = todayStr(), cur = prev.game || defaultGame();
+      let g = cur.daily.day !== today ? { ...cur, daily: { day: today, reviewed: 0, quizzes: 0, modules: 0, dailyXp: 0, claimed: false } } : { ...cur };
+      g = { ...g, stats: { ...g.stats }, daily: { ...g.daily }, history: { ...g.history }, flags: { ...g.flags }, achievements: { ...g.achievements } };
+      let addXp = payload.xp || 0;
+      if (type === "review") { addXp = XP_REVIEW[payload.rating] || 4; g.stats.reviews++; g.daily.reviewed++; g.history[today] = (g.history[today] || 0) + 1; g.stats.mostReviewsDay = Math.max(g.stats.mostReviewsDay || 0, g.history[today]); }
+      else if (type === "quizAnswer") { if (payload.ok) { addXp = Math.round(XP_QUIZ_CORRECT * (payload.mult || 1)); g.stats.correct++; } }
+      else if (type === "quizDone") { g.stats.quizzes++; g.daily.quizzes++; g.stats.bestQuizPct = Math.max(g.stats.bestQuizPct || 0, payload.pct || 0); if (payload.pct === 100) { g.stats.perfect++; addXp += XP_PERFECT_BONUS; } }
+      else if (type === "lessonDone") { g.stats.lessons = (g.stats.lessons || 0) + 1; g.daily.modules++; g.history[today] = (g.history[today] || 0) + 3; }
+      else if (type === "codeSolved") { g.history[today] = (g.history[today] || 0) + 2; }
+      else if (type === "module") { g.daily.modules++; }
+      else if (type === "flag") { g.flags[payload.flag] = true; }
+      g.xp += addXp;
+      g.daily.dailyXp = (g.daily.dailyXp || 0) + addXp;
+      if (payload.coins) g.coins += payload.coins;
+      const sc = prev.streak?.lastDay ? prev.streak.count : 0;
+      g.longestStreak = Math.max(g.longestStreak || 0, sc);
+      const nextState = { ...prev, game: g };
+      const unlocked = checkAchievements(g, nextState);
+      unlocked.forEach((a) => { g.achievements[a.id] = today; g.xp += a.xp || 0; g.coins += a.coins || 0; });
+      const before = levelInfo(cur.xp).level, after = levelInfo(g.xp).level;
+      if (after > before) g.coins += (after - before) * COINS_PER_LEVEL;
+      g.stats.level = after;
+      persist(nextState);
+      if (after > before) setCelebrate((c) => [...c, { kind: "level", level: after }]);
+      unlocked.forEach((a) => setCelebrate((c) => [...c, { kind: "achievement", a }]));
+      if (g.sound) { if (after > before) playSfx("levelup"); else if (unlocked.length) playSfx("unlock"); else if (payload.sfx) playSfx(payload.sfx); else if (addXp > 0 && type !== "review") playSfx("correct"); }
+      return nextState;
+    });
   }
 
   function addCards(list, deck) {
-    const subj = (data && data.subject) || "german";
+    const subj = data?.subject || "dsa";
     const created = list.map((c) => newCard(c.front, c.back, c.deck || deck, null, undefined, subj));
     commit((d) => ({ ...d, cards: [...d.cards, ...created] }));
-    const decksUsed = [...new Set(created.map((c) => c.deck))];
-    showFlash("Added " + created.length + " card(s)" + (decksUsed.length === 1 ? " to '" + decksUsed[0] + "'" : " across " + decksUsed.length + " modules"));
+    showFlash(`Added ${created.length} card(s)`);
   }
-
-  // Backup / restore — guards progress against any reset.
   function exportData() {
     try {
-      const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url; a.download = "german-trainer-backup-" + todayStr() + ".json";
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      showFlash("Progress exported");
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
+      const a = document.createElement("a"); a.href = url; a.download = "algolingo-backup-" + todayStr() + ".json";
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showFlash("Backup exported");
     } catch { showFlash("Export failed"); }
   }
   function importData(file) {
@@ -3813,375 +2227,305 @@ export default function App() {
     reader.onload = () => {
       try {
         const parsed = JSON.parse(reader.result);
-        if (!parsed || !Array.isArray(parsed.cards)) { showFlash("Invalid backup file"); return; }
-        const migrated = migrate(parsed);
-        setSession(null); setSubview(null); setTab("study");
+        if (!parsed || !Array.isArray(parsed.cards)) { showFlash("Invalid backup"); return; }
+        const migrated = migrate(parsed); setSession(null); setSubview(null); setLessonView(null); setTab("learn");
         commit(() => migrated);
-        if (migrated.settings && migrated.settings.dark != null) setDark(migrated.settings.dark);
-        showFlash("Restored " + migrated.cards.length + " cards");
-      } catch { showFlash("Could not read that backup file"); }
+        if (migrated.settings?.dark != null) setDark(migrated.settings.dark);
+        showFlash(`Restored ${migrated.cards.length} cards`);
+      } catch { showFlash("Could not read backup"); }
     };
     reader.readAsText(file);
   }
 
-  // global Escape key
   useEffect(() => {
     function onKey(e) {
       if (e.key === "Escape") {
-        if (session) { setSession(null); }
+        if (lessonView) setLessonView(null);
+        else if (session) setSession(null);
         else if (subview) setSubview(null);
-        else if (tab !== "study") setTab("study");
+        else if (tab !== "learn") setTab("learn");
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [session, subview, tab]);
+  }, [lessonView, session, subview, tab]);
 
-  // Capture the install prompt so we can offer an in-app "Install app" button.
   useEffect(() => {
-    function onPrompt(e) { e.preventDefault(); setInstallPrompt(e); }
-    function onInstalled() { setInstallPrompt(null); }
-    window.addEventListener("beforeinstallprompt", onPrompt);
-    window.addEventListener("appinstalled", onInstalled);
-    return () => { window.removeEventListener("beforeinstallprompt", onPrompt); window.removeEventListener("appinstalled", onInstalled); };
+    const onP = (e) => { e.preventDefault(); setInstallPrompt(e); }, onI = () => setInstallPrompt(null);
+    window.addEventListener("beforeinstallprompt", onP); window.addEventListener("appinstalled", onI);
+    return () => { window.removeEventListener("beforeinstallprompt", onP); window.removeEventListener("appinstalled", onI); };
   }, []);
 
-  async function installApp() {
-    if (!installPrompt) return;
-    installPrompt.prompt();
-    try { await installPrompt.userChoice; } catch {}
-    setInstallPrompt(null);
-  }
-
-  // Browser/hardware Back button: unwind in-app navigation instead of leaving the site.
   useEffect(() => {
-    const deep = !!(session || subview || tab !== "study");
-    // Arm a history "trap" whenever we're in a deep view, so Back fires popstate.
-    if (deep && !(window.history.state && window.history.state.trap)) {
-      window.history.pushState({ trap: true }, "");
-    }
+    const deep = !!(lessonView || session || subview || tab !== "learn");
+    if (deep && !(window.history.state?.trap)) window.history.pushState({ trap: true }, "");
     function onPop() {
-      // Back was pressed — step back one in-app level and re-arm the trap.
-      if (session)            { setSession(null); window.history.pushState({ trap: true }, ""); }
-      else if (subview)       { setSubview(null); window.history.pushState({ trap: true }, ""); }
-      else if (tab !== "study") { setTab("study"); window.history.pushState({ trap: true }, ""); }
-      // else: at home — let the browser navigate away normally.
+      if (lessonView) { setLessonView(null); window.history.pushState({ trap: true }, ""); }
+      else if (session) { setSession(null); window.history.pushState({ trap: true }, ""); }
+      else if (subview) { setSubview(null); window.history.pushState({ trap: true }, ""); }
+      else if (tab !== "learn") { setTab("learn"); window.history.pushState({ trap: true }, ""); }
     }
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, [session, subview, tab]);
+  }, [lessonView, session, subview, tab]);
 
-  // Award explorer achievements when the tutor or a visualizer is first opened.
   useEffect(() => {
     if (!data) return;
     const g = data.game || {};
-    if (tab === "tutor" && !(g.flags && g.flags.tutor)) gameEvent("flag", { flag: "tutor" });
-    if (subview && subview.startsWith("viz:") && !(g.flags && g.flags.viz)) gameEvent("flag", { flag: "viz" });
+    if (tab === "tutor" && !g.flags?.tutor) gameEvent("flag", { flag: "tutor" });
+    if (subview?.startsWith("viz:") && !g.flags?.viz) gameEvent("flag", { flag: "viz" });
   }, [tab, subview]);
 
-  // ── Firebase: init + cross-device cloud sync (keyed by email) ──
   useEffect(() => { initFirebase(); }, []);
   const cloudLoaded = useRef(false);
-  // Pull newer cloud progress once, when an email is known.
   useEffect(() => {
-    const email = data && data.profile && data.profile.email;
+    const email = data?.profile?.email;
     if (!email || cloudLoaded.current) return;
     cloudLoaded.current = true;
     cloudLoad(emailKey(email)).then((remote) => {
       let localTs = 0; try { localTs = +window.localStorage.getItem("gt_cloud_ts") || 0; } catch {}
-      if (remote && remote.save && (remote.updatedAt || 0) > localTs) {
+      if (remote?.save && (remote.updatedAt || 0) > localTs) {
         try { window.localStorage.setItem("gt_cloud_ts", String(remote.updatedAt)); } catch {}
         commit(() => migrate(remote.save));
-        showFlash("Synced your progress from the cloud");
+        showFlash("Synced progress from cloud");
       }
     });
-  }, [data && data.profile && data.profile.email]);
-  // Push progress to the cloud (debounced) whenever it changes.
+  }, [data?.profile?.email]);
   useEffect(() => {
-    const email = data && data.profile && data.profile.email;
+    const email = data?.profile?.email;
     if (!email) return;
     const t = setTimeout(() => {
-      const ts = Date.now();
-      const lvl = levelInfo(data.game.xp).level;
-      cloudSave(emailKey(email), { name: data.profile.name || "", email, xp: data.game.xp, level: lvl,
-        streak: (data.streak && data.streak.count) || 0, longestStreak: data.game.longestStreak || 0, save: data, updatedAt: ts })
-        .then((ok) => { if (ok) { try { window.localStorage.setItem("gt_cloud_ts", String(ts)); } catch {} } });
+      const ts = Date.now(), lvl = levelInfo(data.game.xp).level;
+      cloudSave(emailKey(email), { name: data.profile.name || "", email, xp: data.game.xp, level: lvl, streak: data.streak?.count || 0, longestStreak: data.game.longestStreak || 0, save: data, updatedAt: ts })
+        .then((ok) => { if (ok) try { window.localStorage.setItem("gt_cloud_ts", String(ts)); } catch {} });
     }, 2500);
     return () => clearTimeout(t);
   }, [data]);
 
+  if (!data) return <div className="min-h-screen bg-[var(--bg-canvas)] flex items-center justify-center"><Loader2 className="animate-spin text-[var(--accent-primary)]" size={28} /></div>;
   if (!onboarded) {
-    return <Onboarding onDone={() => setOnboarded(true)} />;
-  }
-
-  if (!data) {
     return (
-      <div className="min-h-screen bg-stone-100 flex items-center justify-center">
-        <Loader2 className="animate-spin text-teal-600" size={24} />
-      </div>
+      <DuoOnboarding
+        initialProfile={data.profile}
+        playSfx={(data.game?.sound ?? true) ? playSfx : null}
+        onComplete={({ dsaSection: sec, dailyGoalXp: goalXp, reminderEnabled, name, email }) => {
+          markOnboarded();
+          if (reminderEnabled) {
+            updateReminders({ ...reminders, enabled: true });
+          }
+          commit((d) => ({
+            ...d,
+            subject: "dsa",
+            dsaSection: sec || "dsa1",
+            profile: email ? { name, email } : d.profile?.email ? d.profile : { name, email: "" },
+            game: { ...(d.game || defaultGame()), dailyGoalXp: goalXp || 50 },
+          }));
+          cloudLoaded.current = false;
+          setOnboarded(true);
+        }}
+      />
     );
   }
 
-  // Compulsory login — required for new and existing users before using the app.
-  if (!data.profile || !data.profile.email) {
-    return <LoginGate onSubmit={setProfile} />;
-  }
-
   const { settings } = data;
-  const subject = data.subject || "german";
-  const subjMeta = SUBJECTS[subject] || SUBJECTS.german;
+  const subject = data.subject || "dsa";
+  const subjMeta = SUBJECTS[subject] || SUBJECTS.dsa;
   const cards = data.cards.filter((c) => (c.subject || "german") === subject);
-  // decks (modules) present in this subject, with counts, sorted
   const deckCounts = cards.reduce((m, c) => { m[c.deck] = (m[c.deck] || 0) + 1; return m; }, {});
   const subjectDecks = Object.keys(deckCounts).sort();
   const now = Date.now();
-  // cards "to study" per deck = new (unlearned) or due for review
-  const deckToStudy = cards.reduce((m, c) => {
-    if (c.state === "new" || c.due <= now) m[c.deck] = (m[c.deck] || 0) + 1;
-    return m;
-  }, {});
-  const moduleSub = (d) => {
-    const total = deckCounts[d], todo = deckToStudy[d] || 0;
-    return todo > 0
-      ? <span><span className="text-teal-600 font-semibold">{todo} to study</span> · {total}</span>
-      : <span>{total} cards · <span className="text-emerald-600">done</span></span>;
-  };
+  const deckToStudy = cards.reduce((m, c) => { if (c.state === "new" || c.due <= now) m[c.deck] = (m[c.deck] || 0) + 1; return m; }, {});
   const reviewDue = cards.filter((c) => c.state !== "new" && c.due <= now).length;
-  const newAvail  = Math.min(
-    Math.max(0, settings.newPerDay - data.daily.newDone),
-    cards.filter((c) => c.state === "new").length
-  );
-  const dueTotal   = reviewDue + newAvail;
-  const upcoming   = cards.filter((c) => c.due > now).sort((a, b) => a.due - b.due)[0];
-  const inSession  = session || subview;  // hide bottom nav
-
-  // daily streak (global across subjects) — alive only if studied today or yesterday
-  const rawStreak   = data.streak || { count: 0, lastDay: null };
+  const newAvail = Math.min(Math.max(0, settings.newPerDay - data.daily.newDone), cards.filter((c) => c.state === "new").length);
+  const dueTotal = reviewDue + newAvail;
+  const upcoming = cards.filter((c) => c.due > now).sort((a, b) => a.due - b.due)[0];
+  const rawStreak = data.streak || { count: 0, lastDay: null };
   const streakAlive = rawStreak.lastDay === todayStr() || rawStreak.lastDay === yesterdayStr();
   const streakCount = streakAlive ? rawStreak.count : 0;
   const studiedToday = rawStreak.lastDay === todayStr();
+  const game = data.game || defaultGame();
+  const hearts = regenHearts(data.hearts);
 
-  function setSubject(s) {
-    commit((d) => ({ ...d, subject: s }));
-    // stay on the current section; just leave any open subview/session for the old subject
-    setSubview(null); setSession(null);
-  }
+  function setSubject(s) { commit((d) => ({ ...d, subject: s })); setSubview(null); setSession(null); setCourseMenuOpen(false); }
+  function studyModule(deckName) { commit((d) => ({ ...d, session: null })); setSession({ studyAll: true, deck: deckName }); gameEvent("module"); }
+  const toggleDark = () => { const nd = !dark; setDark(nd); commit((d) => ({ ...d, settings: { ...d.settings, dark: nd } })); };
 
-  // Study one module via SRS (all its cards; ratings count).
-  function studyModule(deckName) {
-    commit((d) => ({ ...d, session: null }));
-    setSession({ studyAll: true, deck: deckName });
-    gameEvent("module");
-  }
+  const loseHeart = () => {
+    if (hearts.unlimited) return;
+    commit((d) => {
+      const h = regenHearts(d.hearts);
+      return { ...d, hearts: { ...h, count: Math.max(0, h.count - 1), lastLostAt: h.lastLostAt || Date.now() } };
+    });
+  };
+  const refillHeartsFree = () => commit((d) => ({ ...d, hearts: { ...regenHearts(d.hearts), count: 5, lastLostAt: null } }));
+  const refillHeartsCoins = () => {
+    if (game.coins < 50) return;
+    commit((d) => ({ ...d, game: { ...d.game, coins: d.game.coins - 50 }, hearts: { ...regenHearts(d.hearts), count: 5, lastLostAt: null } }));
+    showFlash("Refilled 5 hearts");
+  };
+  const toggleUnlimitedHearts = () => commit((d) => { const h = regenHearts(d.hearts); return { ...d, hearts: { ...h, unlimited: !h.unlimited } }; });
 
-  // Actions exposed to the agentic Tutor.
   const agentActions = {
     getStats: () => ({ subject: subjMeta.label, due: reviewDue, newAvailable: newAvail, total: cards.length, streak: streakCount }),
-    listCards: ({ query, limit = 20 } = {}) => cards
-      .filter((c) => !query || (c.front + c.back + c.deck).toLowerCase().includes(String(query).toLowerCase()))
-      .slice(0, Math.min(50, limit))
-      .map((c) => ({ id: c.id, front: c.front, back: c.back, deck: c.deck, state: c.state })),
-    addFlashcards: ({ cards: list = [], deck } = {}) => {
-      const clean = list.filter((c) => c && c.front && c.back).map((c) => ({ front: String(c.front), back: String(c.back) }));
-      if (!clean.length) return { error: "no valid cards" };
-      addCards(clean, deck || "AI Added");
-      return { added: clean.length, deck: deck || "AI Added" };
-    },
-    editCard: ({ id, front, back } = {}) => {
-      if (!data.cards.some((c) => c.id === id)) return { error: "card id not found" };
-      commit((d) => ({ ...d, cards: d.cards.map((c) => c.id === id ? { ...c, ...(front != null ? { front: String(front) } : {}), ...(back != null ? { back: String(back) } : {}) } : c) }));
-      return { ok: true };
-    },
-    deleteCard: ({ id } = {}) => {
-      if (!data.cards.some((c) => c.id === id)) return { error: "card id not found" };
-      commit((d) => ({ ...d, cards: d.cards.filter((c) => c.id !== id) }));
-      return { ok: true };
-    },
-    setNewPerDay: ({ count } = {}) => {
-      const n = Math.max(1, Math.round(count || 0));
-      commit((d) => ({ ...d, settings: { ...d.settings, newPerDay: n } }));
-      return { ok: true, newPerDay: n };
-    },
-    resetProgress: () => {
-      commit((d) => ({ ...d, cards: d.cards.map((c) => (c.subject || "german") === subject
-        ? { ...c, ease: 2.5, interval: 0, reps: 0, lapses: 0, due: 0, state: "new" } : c), daily: { day: todayStr(), newDone: 0 } }));
-      return { ok: true };
-    },
+    listCards: ({ query, limit = 20 } = {}) => cards.filter((c) => !query || (c.front + c.back + c.deck).toLowerCase().includes(String(query).toLowerCase())).slice(0, Math.min(50, limit)).map((c) => ({ id: c.id, front: c.front, back: c.back, deck: c.deck })),
+    addFlashcards: ({ cards: list = [], deck } = {}) => { addCards(list, deck || "AI Added"); return { added: list.length }; },
     switchSubject: (s) => { if (SUBJECTS[s]) setSubject(s); },
     startStudy: (mode) => { commit((d) => ({ ...d, session: null })); setSession({ cram: mode === "cram" }); },
     playQuiz: (questions) => { setAgentQuiz(questions); setSubview("agentquiz"); },
     getCourse: () => subjectCourse(subject, cards),
-    saveQuiz: (name, questions) => {
-      const id = uid();
-      commit((d) => ({ ...d, savedQuizzes: [{ id, subject, name: String(name || "Saved quiz"), questions, created: Date.now() }, ...(d.savedQuizzes || [])] }));
-      return { id };
-    },
+    saveQuiz: (name, questions) => { const id = uid(); commit((d) => ({ ...d, savedQuizzes: [{ id, subject, name: String(name || "Saved quiz"), questions, created: Date.now() }, ...(d.savedQuizzes || [])] })); return { id }; },
   };
 
-  // ── SRS session ──
-  const toggleDark = () => {
-    const nd = !dark;
-    setDark(nd);
-    commit((d) => ({ ...d, settings: { ...d.settings, dark: nd } }));
-  };
+  const celebrationOverlay = <CelebrationModal item={celebrate[0]} onClose={() => setCelebrate((c) => c.slice(1))} />;
+  const chatOverlay = chatPrompt ? <ChatPopup subjectLabel={subjMeta.label} context={chatPrompt} onClose={() => setChatPrompt(null)} /> : null;
 
+  // ── Full-Focus Lesson Runner ──
+  if (lessonView) {
+    return (
+      <>
+        {celebrationOverlay}
+        {chatOverlay}
+        <LessonRunner
+          lesson={lessonView.lesson}
+          unit={lessonView.unit}
+          hearts={hearts}
+          coins={game.coins}
+          dailyGoalXp={game.dailyGoalXp || 50}
+          dailyXp={game.daily?.day === todayStr() ? (game.daily.dailyXp || 0) : 0}
+          streakCount={streakCount}
+          onLoseHeart={loseHeart}
+          onRefillFree={refillHeartsFree}
+          onRefillCoins={refillHeartsCoins}
+          onEnableUnlimited={() => commit((d) => ({ ...d, hearts: { ...regenHearts(d.hearts), unlimited: true } }))}
+          onAskAI={(ctx) => setChatPrompt(ctx)}
+          playSfx={game.sound ? playSfx : null}
+          onExit={() => setLessonView(null)}
+          onComplete={(lesson, earnedXp, acc) => {
+            commit((d) => ({
+              ...d,
+              streak: bumpStreak(d.streak),
+              completedLessons: {
+                ...(d.completedLessons || {}),
+                [lesson.id]: { bestAccuracy: Math.max(acc, d.completedLessons?.[lesson.id]?.bestAccuracy || 0), completedAt: todayStr() },
+              },
+            }));
+            gameEvent("lessonDone", { xp: earnedXp });
+            setLessonView(null);
+            showFlash(`+${earnedXp} XP · ${lesson.title} complete`);
+          }}
+        />
+      </>
+    );
+  }
+
+  // ── Full-Focus SRS Session ──
   const savedSession = data.session && data.session.subject === subject ? data.session : null;
-  const game = data.game || defaultGame();
-  const celebrationOverlay = celebrate.length > 0
-    ? <CelebrationModal item={celebrate[0]} onClose={() => setCelebrate((c) => c.slice(1))} />
-    : null;
-
   if (session) {
     const resuming = session.resume && savedSession;
     const sessionCards = (!resuming && session.deck) ? cards.filter((c) => c.deck === session.deck) : cards;
-    const moduleLabel = session.deck ? session.deck.replace(/^React · /, "") : null;
     return (
       <>
-        <DarkToggle dark={dark} onToggle={toggleDark} />
         {celebrationOverlay}
-        <div className="min-h-screen bg-stone-100">
-          <div className="mx-auto max-w-xl px-4 py-6">
-            <button onClick={() => setSession(null)} className="inline-flex items-center gap-2 text-sm text-stone-500 hover:text-stone-800 mb-5">
-              <ArrowLeft size={17} /> Save &amp; exit
-            </button>
-            {moduleLabel && <h2 className="text-lg font-bold text-stone-800 mb-3">Studying · {moduleLabel}</h2>}
-          <SRSSession
-            cards={sessionCards}
-            maxNew={newAvail}
-            cram={session.cram}
-            studyAll={session.studyAll}
-            initialQueue={resuming ? savedSession.queue : null}
-            initialDone={resuming ? (savedSession.done || 0) : 0}
-            subjectLabel={subjMeta.label}
-            onRate={(card, rating, isCram) => {
-              commit((d) => {
-                const base = { ...d, streak: bumpStreak(d.streak) };
-                if (isCram) return base; // scheduling-neutral practice
-                const updated = schedule(card, rating);
-                const wasNew  = card.state === "new";
-                return {
-                  ...base,
-                  cards: d.cards.map((c) => c.id === updated.id ? updated : c),
-                  daily: wasNew ? { ...d.daily, newDone: d.daily.newDone + 1 } : d.daily,
-                };
-              });
-              gameEvent("review", { rating });
-            }}
-            onProgress={(queue, done, cram) => {
-              commit((d) => ({ ...d, session: queue.length ? { subject, cram, deck: session.deck || null, queue, done } : null }));
-            }}
-            onEditCard={(id, fields) => commit((d) => ({ ...d, cards: d.cards.map((c) => c.id === id ? { ...c, ...fields } : c) }))}
-            onUndo={(prevCard, wasNew) => commit((d) => ({
-              ...d,
-              cards: d.cards.map((c) => c.id === prevCard.id ? prevCard : c),
-              daily: wasNew ? { ...d.daily, newDone: Math.max(0, d.daily.newDone - 1) } : d.daily,
-            }))}
-            onEnd={() => setSession(null)}
-          />
+        <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-main)] px-4 py-6">
+          <div className="mx-auto max-w-xl">
+            <button type="button" onClick={() => setSession(null)} className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] mb-5"><ArrowLeft size={17} /> Save &amp; exit</button>
+            <SRSSession
+              cards={sessionCards} maxNew={newAvail} cram={session.cram} studyAll={session.studyAll}
+              initialQueue={resuming ? savedSession.queue : null} initialDone={resuming ? (savedSession.done || 0) : 0}
+              subjectLabel={subjMeta.label}
+              onRate={(card, rating, isCram) => {
+                commit((d) => {
+                  const base = { ...d, streak: bumpStreak(d.streak) };
+                  if (isCram) return base;
+                  const updated = schedule(card, rating), wasNew = card.state === "new";
+                  return { ...base, cards: d.cards.map((c) => c.id === updated.id ? updated : c), daily: wasNew ? { ...d.daily, newDone: d.daily.newDone + 1 } : d.daily };
+                });
+                gameEvent("review", { rating });
+              }}
+              onProgress={(queue, done, cram) => commit((d) => ({ ...d, session: queue.length ? { subject, cram, deck: session.deck || null, queue, done } : null }))}
+              onEditCard={(id, fields) => commit((d) => ({ ...d, cards: d.cards.map((c) => c.id === id ? { ...c, ...fields } : c) }))}
+              onUndo={(prevCard, wasNew) => commit((d) => ({ ...d, cards: d.cards.map((c) => c.id === prevCard.id ? prevCard : c), daily: wasNew ? { ...d.daily, newDone: Math.max(0, d.daily.newDone - 1) } : d.daily }))}
+              onEnd={() => setSession(null)}
+            />
           </div>
         </div>
       </>
     );
   }
 
-  // ── Sub-views (practice / deck drills) ──
+  // ── Full-Focus Subviews (Drills, Quizzes, Visual Labs, Modules, Help) ──
   if (subview) {
     let title = "", content = null;
     const addMissed = (cardList) => addCards(cardList, "Review");
-
     if (subview === "truefalse") { title = "True / False"; content = <Exam make={() => buildN(genTF, 12)} subjectLabel={subjMeta.label} onAddMissed={addMissed} onGame={gameEvent} />; }
-    else if (subview === "numbers")   { title = "Numbers"; content = <NumTrainer />; }
-    else if (subview === "reading")   { title = "Reading"; content = <Exam make={() => buildN(genReading, 8)} subjectLabel={subjMeta.label} onAddMissed={addMissed} onGame={gameEvent} />; }
-    else if (subview === "en2de")     { title = "EN → DE"; content = <Exam make={() => buildN(genEN2DE, 12)} subjectLabel={subjMeta.label} onAddMissed={addMissed} onGame={gameEvent} />; }
+    else if (subview === "numbers") { title = "Numbers"; content = <NumTrainer />; }
+    else if (subview === "reading") { title = "Reading"; content = <Exam make={() => buildN(genReading, 8)} subjectLabel={subjMeta.label} onAddMissed={addMissed} onGame={gameEvent} />; }
+    else if (subview === "en2de") { title = "EN → DE"; content = <Exam make={() => buildN(genEN2DE, 12)} subjectLabel={subjMeta.label} onAddMissed={addMissed} onGame={gameEvent} />; }
     else if (subview === "countries") { title = "Languages"; content = <Exam make={() => buildN(genCountry, 12)} subjectLabel={subjMeta.label} onAddMissed={addMissed} onGame={gameEvent} />; }
-    else if (subview === "time")      { title = "Time";     content = <Exam make={() => buildN(genTime, 10)} subjectLabel={subjMeta.label} onAddMissed={addMissed} onGame={gameEvent} />; }
+    else if (subview === "time") { title = "Time"; content = <Exam make={() => buildN(genTime, 10)} subjectLabel={subjMeta.label} onAddMissed={addMissed} onGame={gameEvent} />; }
     else if (subview === "reactquiz") { title = "React Quiz"; content = <Exam make={() => makeReactQuiz(15)} subjectLabel="React" onAddMissed={addMissed} onGame={gameEvent} />; }
-    else if (subview === "dsaquiz")   { title = "DSA Quiz"; content = <Exam make={() => makeDsaQuiz(15)} subjectLabel="DSA" onAddMissed={addMissed} onGame={gameEvent} />; }
-    else if (subview === "aptquiz")   { title = "Aptitude Quiz"; content = <Exam make={() => makeAptitudeQuiz(15)} subjectLabel="Aptitude" onAddMissed={addMissed} onGame={gameEvent} />; }
-    else if (subview === "aptsolve")  { title = "Solve Problems"; content = <SolveSet problems={APTITUDE_PROBLEMS} onGame={gameEvent} solved={data.aptSolved || {}} onSolved={(k) => commit((d) => ({ ...d, aptSolved: { ...(d.aptSolved || {}), [k]: 1 } }))} />; }
+    else if (subview === "dsaquiz") { title = "DSA Combined Quiz (1 & 2)"; content = <Exam make={() => makeDsaQuiz(15)} subjectLabel="DSA" onAddMissed={addMissed} onGame={gameEvent} />; }
+    else if (subview === "dsa2quiz") { title = "DSA 2 Advanced Quiz"; content = <Exam make={() => makeDsa2Quiz(15)} subjectLabel="DSA 2" onAddMissed={addMissed} onGame={gameEvent} />; }
+    else if (subview === "aimcq") { title = "AI & Prompt Engineering Quiz"; content = <Exam make={() => makeAiQuiz(15)} subjectLabel="AI & Prompting" onAddMissed={addMissed} onGame={gameEvent} />; }
+    else if (subview === "sepmmcq") { title = "SEPM Syllabus Quiz (Mod I–V)"; content = <Exam make={() => makeSepmQuiz(15)} subjectLabel="SEPM" onAddMissed={addMissed} onGame={gameEvent} />; }
+    else if (subview === "mlmcq") { title = "ML Fundamentals Quiz (Mod I–IX)"; content = <Exam make={() => makeMlQuiz(15)} subjectLabel="Machine Learning" onAddMissed={addMissed} onGame={gameEvent} />; }
+    else if (subview === "alllabs") { title = `${VISUALIZER_LIST.length} Interactive Visual Labs`; content = <VisualLabsGallery onOpenViz={(vid) => setSubview("viz:" + vid)} />; }
+    else if (subview === "aptquiz") { title = "Aptitude Quiz"; content = <Exam make={() => makeAptitudeQuiz(15)} subjectLabel="Aptitude" onAddMissed={addMissed} onGame={gameEvent} />; }
+    else if (subview === "aptsolve") { title = "Solve Problems"; content = <SolveSet problems={APTITUDE_PROBLEMS} onGame={gameEvent} solved={data.aptSolved || {}} onSolved={(k) => commit((d) => ({ ...d, aptSolved: { ...(d.aptSolved || {}), [k]: 1 } }))} />; }
     else if (subview === "aptformulas") { title = "Formula Sheet"; content = <FormulaSheet />; }
-    else if (subview === "viz:percent") { title = "Percentage"; content = <PercentBar />; }
-    else if (subview === "viz:ratio")   { title = "Ratio Split"; content = <RatioBars />; }
-    else if (subview === "viz:pie")     { title = "Pie / Statistics"; content = <PieViz />; }
-    else if (subview === "glossary")  { title = "Glossary"; content = <Glossary />; }
-    else if (subview === "viz:sorting")    { title = "Sorting Lab"; content = <SortingViz />; }
-    else if (subview === "viz:search")     { title = "Binary Search"; content = <SearchViz />; }
-    else if (subview === "viz:bst")        { title = "BST Explorer"; content = <BSTViz />; }
-    else if (subview === "viz:stackqueue") { title = "Stack & Queue"; content = <StackQueueViz />; }
-    else if (subview === "viz:linkedlist") { title = "Linked List"; content = <LinkedListViz />; }
-    else if (subview === "viz:complexity") { title = "Big-O Growth"; content = <ComplexityViz />; }
-    else if (subview === "aiquiz")    { title = "AI Quiz Generator"; content = <AIQuizMaker subjectLabel={subjMeta.label} onAddMissed={addMissed} onGame={gameEvent} />; }
-    else if (subview === "timed")     { title = "Timed Sprint"; content = <TimedQuiz subject={subject} subjectLabel={subjMeta.label} onAddMissed={addMissed} onGame={gameEvent} />; }
+    else if (subview === "viz:percent") { title = "Percentage Visual Lab"; content = <PercentBar />; }
+    else if (subview === "viz:ratio") { title = "Ratio Split Lab"; content = <RatioBars />; }
+    else if (subview === "viz:pie") { title = "Pie & Statistics Lab"; content = <PieViz />; }
+    else if (subview === "glossary") { title = "DSA Glossary"; content = <Glossary />; }
+    else if (subview.startsWith("viz:")) {
+      const vid = subview.slice(4);
+      const vmeta = VISUALIZERS[vid];
+      title = vmeta ? vmeta.label : "Visual Lab";
+      content = <RenderVisualizer vizId={vid} />;
+    }
+    else if (subview === "aiquiz") { title = "AI Quiz Generator"; content = <AIQuizMaker subjectLabel={subjMeta.label} onAddMissed={addMissed} onGame={gameEvent} />; }
+    else if (subview === "timed") { title = "Timed Sprint"; content = <TimedQuiz subject={subject} subjectLabel={subjMeta.label} onAddMissed={addMissed} onGame={gameEvent} />; }
+    else if (subview === "agentquiz") { title = "AI Quiz"; content = agentQuiz?.length ? <Exam make={() => agentQuiz} subjectLabel={subjMeta.label} onAddMissed={addMissed} onGame={gameEvent} /> : <div>No quiz.</div>; }
+    else if (subview.startsWith("test:")) { title = "Mock Test " + subview.split(":")[1]; content = <Exam make={buildTest} sectioned subjectLabel={subjMeta.label} onAddMissed={addMissed} onGame={gameEvent} />; }
     else if (subview.startsWith("cards:")) {
       const dname = subview.slice(6);
       title = dname.replace(/^React · /, "");
       const inDeck = cards.filter((c) => c.deck === dname);
-      const savedMod = data.session && data.session.subject === subject && data.session.deck === dname ? data.session : null;
-      content = inDeck.length ? (
-        <ModuleView
-          deckName={dname}
-          cardObjs={inDeck}
-          savedMod={savedMod}
-          subjectLabel={subjMeta.label}
-          onStudy={() => studyModule(dname)}
-          onResume={() => setSession({ resume: true, cram: savedMod.cram, deck: dname })}
-          onEdit={(id, fields) => commit((d) => ({ ...d, cards: d.cards.map((c) => c.id === id ? { ...c, ...fields } : c) }))}
-          onDelete={(id) => commit((d) => ({ ...d, cards: d.cards.filter((c) => c.id !== id) }))}
-        />
-      ) : <div className="text-sm text-stone-400">This module is empty.</div>;
-    }
-    else if (subview === "help") {
-      title = "How to use the app";
-      content = (
-        <div className="space-y-4">
-          <StudyHeroArt className="w-48 h-auto mx-auto" />
-          <HowToGuide />
-          <div className="rounded-xl bg-stone-50 border border-stone-200 p-3">
-            <div className="text-xs font-semibold uppercase tracking-wide text-stone-400 mb-2">Keyboard shortcuts (study)</div>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-stone-500">
-              <div><kbd className="rounded border border-stone-300 bg-white px-1">Space</kbd> reveal answer</div>
-              <div><kbd className="rounded border border-stone-300 bg-white px-1">1–4</kbd> rate Again/Hard/Good/Easy</div>
-              <div><kbd className="rounded border border-stone-300 bg-white px-1">U</kbd> undo last rating</div>
-              <div><kbd className="rounded border border-stone-300 bg-white px-1">Esc</kbd> / Back to exit</div>
-            </div>
-          </div>
-          <Btn onClick={() => { try { window.localStorage.removeItem(STUDY_TOUR_KEY); } catch {} showFlash("Walkthrough will show on your next study session"); }}>
-            <RotateCcw size={14} /> Replay study walkthrough
-          </Btn>
-          <p className="text-xs text-stone-400">Tip: AI features (explanations, quizzes, tutor, auto-categorize) need a free Groq key — add it in Manage → AI settings.</p>
-        </div>
-      );
-    }
-    else if (subview === "agentquiz") { title = "AI Quiz"; content = agentQuiz && agentQuiz.length
-      ? <Exam make={() => agentQuiz} subjectLabel={subjMeta.label} onAddMissed={addMissed} onGame={gameEvent} />
-      : <div className="text-sm text-stone-400">No quiz to show.</div>; }
-    else if (subview.startsWith("test:")) {
-      const n = subview.split(":")[1];
-      title = "Mock Test " + n;
-      content = <Exam make={buildTest} sectioned subjectLabel={subjMeta.label} onAddMissed={addMissed} onGame={gameEvent} />;
-    }
-    else if (subview.startsWith("deck:")) {
+      const savedMod = data.session?.subject === subject && data.session?.deck === dname ? data.session : null;
+      content = inDeck.length ? <ModuleView cardObjs={inDeck} savedMod={savedMod} subjectLabel={subjMeta.label} onStudy={() => studyModule(dname)} onResume={() => setSession({ resume: true, cram: savedMod.cram, deck: dname })} onEdit={(id, fields) => commit((d) => ({ ...d, cards: d.cards.map((c) => c.id === id ? { ...c, ...fields } : c) }))} onDelete={(id) => commit((d) => ({ ...d, cards: d.cards.filter((c) => c.id !== id) }))} /> : <div>Empty module.</div>;
+    } else if (subview.startsWith("deck:")) {
       const key = subview.slice(5);
       const tile = DECK_TILES.find((t) => t.deck === key);
       title = tile ? tile.label : key;
-      if (key === "verbs") {
-        const verbDeck = VERBS.flatMap((v) => Object.entries(v.f).map(([p, f]) => ({ en: v.inf + " — " + p, de: f, note: v.m })));
-        content = <FlipDrill deck={verbDeck} />;
-      } else {
-        content = <FlipDrill deck={DECKS[key] || []} />;
-      }
+      content = key === "verbs"
+        ? <FlipDrill deck={VERBS.flatMap((v) => Object.entries(v.f).map(([p, f]) => ({ en: v.inf + " — " + p, de: f, note: v.m })))} />
+        : <FlipDrill deck={DECKS[key] || []} />;
+    } else if (subview === "help") {
+      title = "How AlgoLingo works";
+      content = (
+        <div className="space-y-4">
+          <div className="flex justify-center"><AlgoMascot mood="happy" size={76} /></div>
+          {[
+            ["Stories before code", "Every lesson opens with a short, real-life story, lets you poke an interactive picture, and finishes with bite-sized checks."],
+            ["Code 100 practice", "Every coding problem includes a gentle nudge, step-by-step animated pseudocode, and clean C++17 and Python solutions."],
+            ["Stress-free hearts", "Tap the Heart pill in the top bar anytime to switch on Unlimited Hearts when studying for an exam."],
+            ["Quick recall cards", "Review brings back tricky concepts right before you forget them across every course."],
+          ].map(([t, d]) => <div key={t} className="studio-card p-4"><div className="font-medium text-sm text-[var(--text-main)]">{t}</div><div className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">{d}</div></div>)}
+        </div>
+      );
     }
 
     return (
       <>
-        <DarkToggle dark={dark} onToggle={toggleDark} />
         {celebrationOverlay}
-        <div className="min-h-screen bg-stone-100">
-          <div className="mx-auto max-w-xl px-4 py-6">
-            <button onClick={() => setSubview(null)} className="inline-flex items-center gap-2 text-sm text-stone-500 hover:text-stone-800 mb-5">
-              <ArrowLeft size={17} /> Back
-            </button>
-            <h2 className="text-xl font-bold text-stone-800 mb-5">{title}</h2>
+        {chatOverlay}
+        <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-main)] px-4 py-6">
+          <div className="mx-auto max-w-3xl">
+            <div className="flex items-center justify-between mb-6">
+              <button type="button" onClick={() => setSubview(null)} className="inline-flex items-center gap-2 text-sm font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors"><ArrowLeft size={16} strokeWidth={1.5} /> Back</button>
+              <button type="button" onClick={toggleDark} aria-label="Toggle dark mode" className="w-9 h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors">{dark ? <Sun size={16} strokeWidth={1.5} /> : <Moon size={16} strokeWidth={1.5} />}</button>
+            </div>
+            <h2 className="font-studio text-2xl font-medium text-[var(--text-main)] mb-5">{title}</h2>
             {content}
           </div>
         </div>
@@ -4189,613 +2533,1136 @@ export default function App() {
     );
   }
 
-  // ── Tab screens ──
+  // ── Path/Practice Statistics for Right Rail ──
+  const dsa1Lessons = DSA_SECTIONS[0].units.flatMap((u) => u.lessons);
+  const dsa2Lessons = DSA_SECTIONS[1].units.flatMap((u) => u.lessons);
+  const dsa1Done = dsa1Lessons.filter((l) => !!data.completedLessons?.[l.id]).length;
+  const dsa2Done = dsa2Lessons.filter((l) => !!data.completedLessons?.[l.id]).length;
+  const codingDoneCount = Object.keys(data.codingSolved || {}).length;
+
+  const quests = [
+    { label: "Review 20 cards", cur: game.daily.reviewed, target: 20 },
+    { label: "Finish a quiz", cur: game.daily.quizzes, target: 1 },
+    { label: "Complete a lesson/module", cur: game.daily.modules, target: 1 },
+  ];
+  const allQuestsDone = quests.every((q) => q.cur >= q.target);
+
+  const navItems = [
+    { id: "learn", icon: Compass, label: "Learn", badge: null },
+    { id: "practice", icon: subject === "dsa" ? Code : Target, label: subject === "dsa" ? "Code 100" : "Practice", badge: null },
+    { id: "review", icon: Brain, label: "Review", badge: dueTotal > 0 ? dueTotal : null },
+    { id: "tutor", icon: MessageCircle, label: "Tutor", badge: null },
+    { id: "profile", icon: Trophy, label: "Profile", badge: null },
+    { id: "manage", icon: Settings, label: "Manage", badge: null },
+  ];
+
+  const sem3Course = SEM3_CURRICULUM[subject] || null;
+  const sem3LabId = subject === "ai" ? "promptlab" : subject === "sepm" ? "sepmlab" : "mllab";
+
+  const nextActiveLesson = (() => {
+    if (sem3Course) {
+      for (const u of sem3Course.units) {
+        for (const l of u.lessons) {
+          if (l.kind !== "boss" && !data.completedLessons?.[l.id]) {
+            return { lesson: l, unit: u };
+          }
+        }
+      }
+      const fu = sem3Course.units[0];
+      return fu?.lessons?.[0] ? { lesson: fu.lessons[0], unit: fu } : null;
+    }
+    const activeSec = data.dsaSection === "basics" ? CPP_BASICS_SECTION : data.dsaSection === "dsa2" ? DSA_SECTIONS[1] : DSA_SECTIONS[0];
+    for (const u of activeSec.units) {
+      for (const l of u.lessons) {
+        if (l.kind !== "boss" && !data.completedLessons?.[l.id]) {
+          return { lesson: l, unit: u };
+        }
+      }
+    }
+    const fallbackUnit = CPP_BASICS_SECTION.units[0];
+    return fallbackUnit?.lessons?.[0] ? { lesson: fallbackUnit.lessons[0], unit: fallbackUnit } : null;
+  })();
+
   function Tile({ label, sub, icon: Icon, onClick }) {
     return (
-      <button onClick={onClick}
-        className="text-left rounded-2xl border border-stone-200 bg-white p-4 hover:border-teal-300 hover:shadow-sm transition-all group">
-        <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-teal-50 text-teal-700 mb-3 group-hover:bg-teal-100">
-          <Icon size={17} />
+      <button
+        type="button"
+        onClick={onClick}
+        className="w-full text-left rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] px-4 py-3 hover:border-[var(--border-strong)] transition-colors flex items-center gap-3 group"
+      >
+        <span className="studio-keycap w-9 h-9 shrink-0">
+          <Icon size={16} strokeWidth={1.5} className="text-[var(--text-muted)] group-hover:text-[var(--accent-primary-ink)] transition-colors" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="font-medium text-[var(--text-main)] text-sm truncate">{label}</div>
+          <div className="text-xs text-[var(--text-muted)] truncate mt-0.5">{sub}</div>
         </div>
-        <div className="font-semibold text-stone-800 text-sm">{label}</div>
-        <div className="text-xs text-stone-400">{sub}</div>
+        <ChevronRight size={16} strokeWidth={1.5} className="text-[var(--text-muted)] shrink-0 opacity-60 group-hover:opacity-100 transition-opacity" />
       </button>
     );
   }
 
+  function handleDockPointer(e) {
+    const row = mobileTabsRowRef.current;
+    if (!row) return;
+    const rect = row.getBoundingClientRect();
+    const clientX = e.clientX ?? e.touches?.[0]?.clientX;
+    if (typeof clientX !== "number" || rect.width <= 0) return;
+    const rel = Math.max(0, Math.min(0.999, (clientX - rect.left) / rect.width));
+    const idx = Math.floor(rel * 5);
+    const targetItem = navItems[idx];
+    if (targetItem && targetItem.id !== tab) {
+      playSfx("tap");
+      setSubview(null);
+      setSession(null);
+      setTab(targetItem.id);
+    }
+  }
+
+  const goalXp = game.dailyGoalXp || 50;
+  const todayXp = game.daily?.day === todayStr() ? (game.daily.dailyXp || 0) : 0;
+  const goalMet = todayXp >= goalXp;
+  const goalPct = Math.min(1, todayXp / Math.max(1, goalXp));
+  const ringR = 26;
+  const ringCirc = 2 * Math.PI * ringR;
+  const last7Days = Array.from({ length: 7 }, (_, i) => {
+    const dt = new Date(Date.now() - (6 - i) * 86400000);
+    const iso = dt.toISOString().slice(0, 10);
+    const wd = ["S", "M", "T", "W", "T", "F", "S"][dt.getDay()];
+    return { iso, wd, count: game.history[iso] || 0, isToday: i === 6 };
+  });
+
+  const railCardMeta = {
+    dailyGoal: (
+      <div className="space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-mono text-[var(--text-muted)]">Today's pace</span>
+          <span className="text-xs font-mono text-[var(--text-secondary)] tabular-nums">Lv {levelInfo(game.xp).level}</span>
+        </div>
+
+        {/* MOMENT 2: Crisp Daily XP Dial + Tabular Figures */}
+        <div className="flex items-center gap-4">
+          <div className="relative w-16 h-16 shrink-0 flex items-center justify-center">
+            <svg width="64" height="64" viewBox="0 0 64 64" className="-rotate-90">
+              <circle cx="32" cy="32" r={ringR} fill="none" stroke="var(--bg-subtle)" strokeWidth="5" />
+              <circle
+                cx="32"
+                cy="32"
+                r={ringR}
+                fill="none"
+                stroke={goalMet ? "var(--sem-positive)" : "var(--accent-primary)"}
+                strokeWidth="5"
+                strokeLinecap="round"
+                strokeDasharray={ringCirc}
+                strokeDashoffset={ringCirc * (1 - goalPct)}
+              />
+            </svg>
+            <span className="absolute text-xs font-mono font-medium text-[var(--text-main)] tabular-nums">
+              {Math.round(goalPct * 100)}%
+            </span>
+          </div>
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <div className="text-xl font-mono font-medium text-[var(--text-main)] tabular-nums leading-none">
+              {todayXp}<span className="text-xs text-[var(--text-muted)]">/{goalXp} XP</span>
+            </div>
+            <div className="text-xs text-[var(--text-secondary)] pt-1">
+              {goalMet ? "Daily target reached" : `${Math.max(0, goalXp - todayXp)} XP left today`}
+            </div>
+          </div>
+        </div>
+
+        {/* 7-Day Activity Rhythm Strip */}
+        <div className="grid grid-cols-7 gap-1 pt-1">
+          {last7Days.map((d) => (
+            <div key={d.iso} className="flex flex-col items-center gap-1" title={`${d.iso}: ${d.count} actions`}>
+              <span
+                className={`w-full h-2 rounded-sm ${
+                  d.count > 0
+                    ? "bg-[var(--accent-primary)]"
+                    : d.isToday
+                    ? "bg-[var(--bg-hover)] border border-[var(--border-strong)]"
+                    : "bg-[var(--bg-subtle)]"
+                }`}
+              />
+              <span className={`text-[10px] font-mono ${d.isToday ? "text-[var(--text-main)] font-medium" : "text-[var(--text-muted)]"}`}>
+                {d.wd}
+              </span>
+            </div>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setReminderModalOpen(true)}
+          className="w-full h-9 inline-flex items-center justify-between rounded-lg border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-3 text-xs font-medium text-[var(--text-main)] hover:border-[var(--border-strong)] transition-colors"
+        >
+          <span className="inline-flex items-center gap-2">
+            <Bell size={14} strokeWidth={1.5} className={reminders.enabled ? "text-[var(--accent-primary-ink)]" : "text-[var(--text-muted)]"} />
+            {reminders.enabled ? `Reminder · ${reminders.time}` : "Set daily reminder"}
+          </span>
+          <ChevronRight size={14} strokeWidth={1.5} className="text-[var(--text-muted)]" />
+        </button>
+      </div>
+    ),
+    mastery: sem3Course ? (
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-mono text-[var(--text-muted)]">{sem3Course.badge} mastery</span>
+          <button
+            type="button"
+            onClick={() => setSubview("viz:" + sem3LabId)}
+            className="text-xs font-medium text-[var(--accent-primary-ink)] hover:underline"
+          >
+            Open lab
+          </button>
+        </div>
+        <div className="space-y-2.5 text-xs">
+          {sem3Course.units.map((u) => {
+            const doneU = u.lessons.filter((l) => !!data.completedLessons?.[l.id]).length;
+            return (
+              <div key={u.id}>
+                <div className="flex justify-between text-[var(--text-secondary)] mb-1">
+                  <span className="truncate pr-2">{u.co} · Unit {u.unitNum}</span>
+                  <span className="font-mono text-[var(--text-main)] tabular-nums shrink-0">{doneU}/{u.lessons.length}</span>
+                </div>
+                <DuoProgressBar value={doneU} max={u.lessons.length} color="green" height="h-1" />
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    ) : (
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-mono text-[var(--text-muted)]">C++ mastery</span>
+          <button
+            type="button"
+            onClick={() => { setSubject("dsa"); setTab("practice"); setDsaPracticeTab("code100"); }}
+            className="text-xs font-medium text-[var(--accent-primary-ink)] hover:underline"
+          >
+            Code 100
+          </button>
+        </div>
+        <div className="space-y-2.5 text-xs">
+          <div>
+            <div className="flex justify-between text-[var(--text-secondary)] mb-1"><span>DSA 1 foundations</span><span className="font-mono text-[var(--text-main)] tabular-nums">{dsa1Done}/{dsa1Lessons.length}</span></div>
+            <DuoProgressBar value={dsa1Done} max={dsa1Lessons.length} color="blue" height="h-1" />
+          </div>
+          <div>
+            <div className="flex justify-between text-[var(--text-secondary)] mb-1"><span>DSA 2 advanced</span><span className="font-mono text-[var(--text-main)] tabular-nums">{dsa2Done}/{dsa2Lessons.length}</span></div>
+            <DuoProgressBar value={dsa2Done} max={dsa2Lessons.length} color="green" height="h-1" />
+          </div>
+          <div>
+            <div className="flex justify-between text-[var(--text-secondary)] mb-1"><span>Code 100 problems</span><span className="font-mono text-[var(--text-main)] tabular-nums">{codingDoneCount}/100</span></div>
+            <DuoProgressBar value={codingDoneCount} max={100} color="gold" height="h-1" />
+          </div>
+        </div>
+      </div>
+    ),
+    quests: (
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-mono text-[var(--text-muted)]">Daily checklist</span>
+          <span className="text-xs font-mono text-[var(--text-muted)] tabular-nums">
+            {quests.filter((q) => q.cur >= q.target).length}/{quests.length}
+          </span>
+        </div>
+        <div className="space-y-2">
+          {quests.map((q) => {
+            const met = q.cur >= q.target;
+            return (
+              <div key={q.label} className="flex items-center justify-between gap-2 text-xs">
+                <span className="inline-flex items-center gap-2 min-w-0">
+                  <span className={`w-4 h-4 rounded flex items-center justify-center shrink-0 ${met ? "bg-[var(--sem-positive)] text-white" : "border border-[var(--border-strong)]"}`}>
+                    {met && <Check size={11} strokeWidth={2.2} />}
+                  </span>
+                  <span className={`truncate ${met ? "text-[var(--text-muted)] line-through" : "text-[var(--text-main)]"}`}>{q.label}</span>
+                </span>
+                <span className="font-mono text-[var(--text-muted)] tabular-nums shrink-0">{Math.min(q.cur, q.target)}/{q.target}</span>
+              </div>
+            );
+          })}
+        </div>
+        <DuoBtn variant={allQuestsDone && !game.daily.claimed ? "gold" : "ghost"} size="sm" full disabled={!allQuestsDone || game.daily.claimed}
+          onClick={() => { commit((d) => ({ ...d, game: { ...d.game, coins: d.game.coins + 50, xp: d.game.xp + 30, daily: { ...d.game.daily, claimed: true } } })); showFlash("Daily bonus claimed · +50 gems, +30 XP"); }}>
+          {game.daily.claimed ? "Claimed today" : allQuestsDone ? "Claim +50 gems, +30 XP" : "Finish all 3 to claim"}
+        </DuoBtn>
+      </div>
+    ),
+  };
+
   return (
-    <div className="min-h-screen bg-stone-100 text-stone-800 pb-20">
-      <div className="mx-auto max-w-xl px-4 py-6">
-        <DarkToggle dark={dark} onToggle={toggleDark} />
-        {celebrationOverlay}
-        <button onClick={() => setSubview("help")} aria-label="How to use the app" title="How to use the app"
-          style={{ position: "fixed", top: 14, right: 58, zIndex: 9999, width: 36, height: 36, borderRadius: "50%",
-            display: "flex", alignItems: "center", justifyContent: "center",
-            background: dark ? "#292524" : "#ffffff", border: "1px solid " + (dark ? "#57534e" : "#e7e5e4"),
-            color: dark ? "#e2e8f0" : "#57534e", cursor: "pointer", boxShadow: "0 1px 4px rgba(0,0,0,.12)" }}>
-          <HelpCircle size={18} />
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-main)] pb-24 lg:pb-8 relative">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
+      <AppleToast message={flash} onDismiss={() => setFlash("")} />
+      {celebrationOverlay}
+      {chatOverlay}
+      <InstallAppModal
+        isOpen={installModalOpen}
+        installPrompt={installPrompt}
+        onInstallSuccess={() => {
+          setInstallPrompt(null);
+          showFlash("AlgoLingo installed");
+        }}
+        onClose={() => setInstallModalOpen(false)}
+      />
+      <UnitGuidebook
+        unit={guidebookUnit}
+        onClose={() => setGuidebookUnit(null)}
+        onLaunchViz={(vid) => setSubview("viz:" + vid)}
+      />
+      <ReminderModal
+        isOpen={reminderModalOpen}
+        reminders={reminders}
+        onChange={updateReminders}
+        onTestToast={(msg) => showFlash(msg)}
+        onClose={() => setReminderModalOpen(false)}
+      />
+
+      {/* ── DESKTOP LEFT SIDEBAR (256px STUDIO RAIL) ── */}
+      <aside aria-label="Primary sidebar" className="hidden lg:flex fixed left-0 top-0 bottom-0 w-64 border-r border-[var(--border-soft)] bg-[var(--bg-sidebar)] flex-col p-4 z-30">
+        <button type="button" onClick={() => { playSfx("tap"); setTab("learn"); }} className="flex items-center gap-3 px-2 py-1 mb-6 text-left">
+          <img src="/favicon.svg" alt="AlgoLingo" className="w-8 h-8 rounded-lg shrink-0" />
+          <div>
+            <div className="font-studio text-lg font-semibold text-[var(--text-main)] leading-none">AlgoLingo</div>
+            <div className="text-xs font-mono text-[var(--text-muted)] mt-1">C++ DSA · Sem 3</div>
+          </div>
         </button>
 
-        {/* subject switcher */}
-        <div className="mb-5 inline-flex rounded-2xl border border-stone-200 bg-white p-1">
-          {SUBJECT_LIST.map((s) => {
-            const Icon = s.icon;
-            const active = subject === s.id;
+        <nav aria-label="Main navigation" className="space-y-1 flex-1">
+          {navItems.map(({ id, icon: Icon, label, badge }) => {
+            const active = tab === id;
             return (
-              <button key={s.id} onClick={() => setSubject(s.id)}
-                className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors ${active ? "bg-teal-600 text-white shadow-sm" : "text-stone-500 hover:text-stone-800"}`}>
-                <Icon size={15} /> {s.label}
+              <button
+                key={id}
+                type="button"
+                onClick={() => { playSfx("tap"); setSubview(null); setSession(null); setTab(id); }}
+                className={`relative w-full h-9 flex items-center gap-2.5 rounded-lg px-3 text-sm font-medium transition-colors ${
+                  active
+                    ? "bg-[var(--bg-surface)] text-[var(--text-main)] border border-[var(--border-soft)] shadow-[0_1px_2px_rgba(25,24,22,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+                    : "text-[var(--text-secondary)] border border-transparent hover:bg-[var(--bg-hover)]/60 hover:text-[var(--text-main)]"
+                }`}
+              >
+                {active && <span className="absolute left-0 top-2 bottom-2 w-0.5 rounded-r bg-[var(--accent-primary)]" aria-hidden="true" />}
+                <span className="w-5 flex items-center justify-center shrink-0">
+                  <Icon size={16} strokeWidth={1.5} className={active ? "text-[var(--accent-primary-ink)]" : "text-[var(--text-muted)]"} />
+                </span>
+                <span className="flex-1 text-left">{label}</span>
+                {badge && (
+                  <span className="studio-keycap h-5 px-1.5 text-[11px] font-medium">
+                    {badge > 99 ? "99+" : badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="pt-4 border-t border-[var(--border-soft)] space-y-3">
+          {!isStandaloneMode() && (
+            <button
+              type="button"
+              onClick={() => setInstallModalOpen(true)}
+              className="w-full h-9 inline-flex items-center justify-center gap-2 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)] px-3 text-xs font-medium text-[var(--text-main)] transition-colors"
+            >
+              <Download size={16} strokeWidth={1.5} className="text-[var(--text-muted)]" /> Install app
+            </button>
+          )}
+          <div className="flex items-center justify-between gap-2">
+            <button type="button" onClick={() => setSubview("help")} className="inline-flex items-center gap-2 h-9 px-2 rounded-lg text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors">
+              <HelpCircle size={16} strokeWidth={1.5} /> Help
+            </button>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setReminderModalOpen(true)}
+                aria-label="Study reminders"
+                className="relative w-9 h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] flex items-center justify-center text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-main)] transition-colors"
+              >
+                <Bell size={16} strokeWidth={1.5} />
+                {reminders.enabled && <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[var(--accent-primary)]" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => commit((d) => ({ ...d, game: { ...(d.game || defaultGame()), sound: !(d.game?.sound ?? true) } }))}
+                aria-label={game.sound ? "Mute sound effects" : "Enable sound effects"}
+                className="w-9 h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] flex items-center justify-center text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-main)] transition-colors"
+              >
+                {game.sound ? <Volume2 size={16} strokeWidth={1.5} /> : <VolumeX size={16} strokeWidth={1.5} />}
+              </button>
+              <button type="button" onClick={toggleDark} aria-label={dark ? "Light mode" : "Dark mode"} className="w-9 h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] flex items-center justify-center text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-main)] transition-colors">
+                {dark ? <Sun size={16} strokeWidth={1.5} /> : <Moon size={16} strokeWidth={1.5} />}
+              </button>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      {/* ── MAIN CONTENT WRAPPER ── */}
+      <div className="lg:pl-64 overflow-x-clip relative z-10">
+        {/* Top Studio Navbar (56px) */}
+        <header className="sticky top-0 z-40 bg-[var(--bg-surface)] border-b border-[var(--border-soft)] h-14 flex items-center pt-[env(safe-area-inset-top)]">
+          <div className="mx-auto w-full max-w-[1360px] px-4 lg:px-8 flex items-center justify-between gap-3">
+            {/* Course Switcher */}
+            <div className="relative min-w-0 shrink-0">
+              <button
+                type="button"
+                data-testid="course-switcher"
+                aria-expanded={courseMenuOpen}
+                onClick={() => { playSfx("tap"); setCourseMenuOpen((o) => !o); setHeartsMenuOpen(false); }}
+                className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] h-9 px-2.5 text-xs sm:text-sm font-medium hover:border-[var(--border-strong)] whitespace-nowrap transition-colors"
+              >
+                <span className="studio-keycap studio-keycap-accent h-6 px-1.5 text-[11px] font-medium shrink-0">{subjMeta.badge}</span>
+                <span className="min-[400px]:hidden">{subject === "dsa" ? "C++" : subjMeta.badge}</span>
+                <span className="hidden min-[400px]:inline sm:hidden">{subject === "dsa" ? "C++ DSA" : subjMeta.badge}</span>
+                <span className="hidden sm:inline">{subjMeta.label}</span>
+                <ChevronDown size={14} strokeWidth={1.5} className="text-[var(--text-muted)] shrink-0" />
+              </button>
+
+              <AnimatePresence>
+                {courseMenuOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0, transition: APPLE_SPRING_SNAPPY }}
+                    exit={{ opacity: 0, y: -4, transition: { duration: 0.12 } }}
+                    className="absolute left-0 mt-2 w-72 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-[0_8px_24px_rgba(25,24,22,0.08)] dark:shadow-none p-2 z-50 space-y-1"
+                  >
+                    {SUBJECT_LIST.map((s) => {
+                      const Icon = s.icon, active = subject === s.id;
+                      return (
+                        <button key={s.id} type="button" onClick={() => { playSfx("whoosh"); setSubject(s.id); }}
+                          className={`w-full flex items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors ${active ? "bg-[var(--accent-primary-soft)] text-[var(--accent-primary-ink)]" : "hover:bg-[var(--bg-subtle)] text-[var(--text-main)]"}`}>
+                          <span className={`studio-keycap w-8 h-8 shrink-0 ${active ? "studio-keycap-accent" : ""}`}>
+                            <Icon size={16} strokeWidth={1.5} />
+                          </span>
+                          <div className="flex-1 min-w-0">
+                            <div className="text-xs font-medium">{s.label}</div>
+                            <div className="text-[11px] text-[var(--text-muted)] truncate">{s.sub}</div>
+                          </div>
+                          {active && <Check size={16} strokeWidth={1.5} />}
+                        </button>
+                      );
+                    })}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {/* Right Metrics */}
+            <div data-testid="right-hud" className="flex items-center gap-1 sm:gap-2 relative shrink-0">
+              <StreakPill count={streakCount} activeToday={studiedToday} onClick={() => { playSfx("tap"); setTab("profile"); }} />
+              <span className="hidden sm:inline-flex">
+                <GemsPill coins={game.coins} onClick={() => { playSfx("tap"); setTab("profile"); }} />
+              </span>
+              <HeartsPill hearts={hearts} onClick={() => { playSfx("tap"); setHeartsMenuOpen((o) => !o); setCourseMenuOpen(false); }} />
+
+              <button type="button" onClick={() => { playSfx("tap"); setReminderModalOpen(true); }} aria-label="Study reminders" className="relative lg:hidden w-8 h-8 sm:w-9 sm:h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] flex items-center justify-center shrink-0 text-[var(--text-muted)]">
+                <Bell size={16} strokeWidth={1.5} />
+                {reminders.enabled && <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[var(--accent-primary)]" />}
+              </button>
+              <button type="button" onClick={() => { playSfx("tap"); toggleDark(); }} aria-label={dark ? "Light mode" : "Dark mode"} className="lg:hidden w-8 h-8 sm:w-9 sm:h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] flex items-center justify-center shrink-0 text-[var(--text-muted)]">
+                {dark ? <Sun size={16} strokeWidth={1.5} /> : <Moon size={16} strokeWidth={1.5} />}
+              </button>
+              <button type="button" onClick={() => { playSfx("tap"); setTab("manage"); }} aria-label="Manage settings" className="lg:hidden w-8 h-8 sm:w-9 sm:h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] flex items-center justify-center shrink-0 text-[var(--text-muted)]">
+                <Settings size={16} strokeWidth={1.5} />
+              </button>
+
+              <AnimatePresence>
+                {heartsMenuOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0, transition: APPLE_SPRING_SNAPPY }}
+                    exit={{ opacity: 0, y: -4, transition: { duration: 0.12 } }}
+                    className="absolute right-0 top-12 w-72 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-[0_8px_24px_rgba(25,24,22,0.08)] dark:shadow-none p-4 z-50 space-y-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium flex items-center gap-2"><Heart size={16} strokeWidth={1.5} className="text-[var(--sem-negative)]" /> Hearts</span>
+                      <span className="text-xs font-mono text-[var(--text-muted)] tabular-nums">{hearts.unlimited ? "Unlimited" : `${hearts.count}/5`}</span>
+                    </div>
+                    <button type="button" onClick={toggleUnlimitedHearts}
+                      className={`w-full h-10 rounded-lg border px-3 text-xs font-medium flex items-center justify-between transition-colors ${hearts.unlimited ? "border-[var(--sem-positive-border)] bg-[var(--sem-positive-soft)] text-[var(--sem-positive)]" : "border-[var(--border-soft)] text-[var(--text-main)]"}`}>
+                      <span className="inline-flex items-center gap-2"><InfinityIcon size={16} strokeWidth={1.5} /> Unlimited (Exam mode)</span>
+                      <span className="font-mono">{hearts.unlimited ? "On" : "Off"}</span>
+                    </button>
+                    {!hearts.unlimited && hearts.count < 5 && (
+                      <div className="grid grid-cols-2 gap-2">
+                        <DuoBtn variant="primary" size="sm" onClick={() => { refillHeartsFree(); setHeartsMenuOpen(false); }}>Free refill</DuoBtn>
+                        <DuoBtn variant="gold" size="sm" disabled={game.coins < 50} onClick={() => { refillHeartsCoins(); setHeartsMenuOpen(false); }}>50 gems</DuoBtn>
+                      </div>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          </div>
+        </header>
+
+        {/* Center + Right Studio Rail Layout (Real App Proportions) */}
+        <div className="mx-auto max-w-[1360px] px-4 lg:px-8 py-6 flex gap-8 items-start">
+          <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 max-w-[820px] outline-none">
+              {/* ── TAB 1: LEARN ── */}
+              {tab === "learn" && (
+                <motion.div
+                  key={`learn-${subject}`}
+                  variants={VIEW_VARIANTS}
+                  initial="initial"
+                  animate="animate"
+                >
+                  <LearningPath
+                    subject={subject}
+                    dsaSection={data.dsaSection || "dsa1"}
+                    onChangeDsaSection={(sec) => commit((d) => ({ ...d, dsaSection: sec }))}
+                    completedLessons={data.completedLessons || {}}
+                    openedChests={data.openedChests || {}}
+                    onStartLesson={(lesson, unit) => setLessonView({ lesson, unit })}
+                    onOpenGuidebook={(unit) => setGuidebookUnit(unit)}
+                    playSfx={game.sound ? playSfx : null}
+                    onClaimChest={(chestId, unit) => {
+                      if (data.openedChests?.[chestId]) return;
+                      const regularLessons = (unit?.lessons || []).filter((l) => l.kind !== "boss");
+                      const regularDone = regularLessons.filter((l) => !!data.completedLessons?.[l.id]).length;
+                      if (regularLessons.length === 0 || regularDone < regularLessons.length) {
+                        playSfx("locked");
+                        showFlash(`Finish all ${regularLessons.length} lessons in this unit to unlock +25 gems`);
+                        return;
+                      }
+                      commit((d) => ({ ...d, openedChests: { ...(d.openedChests || {}), [chestId]: todayStr() } }));
+                      gameEvent("lessonDone", { xp: 15, coins: 25, sfx: "chest" });
+                      showFlash("Milestone claimed · +25 gems, +15 XP");
+                    }}
+                    onOpenTarget={(target) => setSubview(target)}
+                    onOpenCode100={() => { playSfx("tap"); setTab("practice"); setDsaPracticeTab("code100"); }}
+                    onOpenLabs={() => {
+                      playSfx("tap");
+                      if (subject === "dsa") {
+                        setTab("practice");
+                        setDsaPracticeTab("labs");
+                      } else {
+                        setSubview("alllabs");
+                      }
+                    }}
+                  />
+                </motion.div>
+              )}
+
+              {/* ── TAB 2: CODE 100 & PRACTICE ARENA ── */}
+              {tab === "practice" && subject === "dsa" && (
+                <motion.div
+                  key="practice-dsa"
+                  variants={VIEW_VARIANTS}
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
+                  className="space-y-6"
+                >
+                  <AppleSegmentedControl
+                    layoutId="practice-subtabs-seg"
+                    value={dsaPracticeTab}
+                    onChange={(id) => { playSfx("tap"); setDsaPracticeTab(id); }}
+                    items={[
+                      { id: "code100", label: "Code 100" },
+                      { id: "labs", label: "Visual labs", badge: VISUALIZER_LIST.length },
+                      { id: "quizzes", label: "Quizzes" },
+                      { id: "flashcards", label: "Flashcards" },
+                      { id: "glossary", label: "Glossary", badge: GLOSSARY.length },
+                    ]}
+                  />
+
+                  <motion.div
+                    key={dsaPracticeTab}
+                    variants={VIEW_VARIANTS}
+                    initial="initial"
+                    animate="animate"
+                  >
+                      {dsaPracticeTab === "code100" && (
+                        <CodingPracticeArena
+                          codingSolved={data.codingSolved || {}}
+                          codingBookmarked={data.codingBookmarked || {}}
+                          onToggleSolved={(pid) => {
+                            const already = !!data.codingSolved?.[pid];
+                            commit((d) => {
+                              const next = { ...(d.codingSolved || {}) };
+                              if (already) delete next[pid]; else next[pid] = todayStr();
+                              return { ...d, streak: already ? d.streak : bumpStreak(d.streak), codingSolved: next };
+                            });
+                            if (!already) { gameEvent("codeSolved", { xp: 30, coins: 5 }); showFlash("Marked solved · +30 XP"); }
+                          }}
+                          onToggleBookmark={(pid) => commit((d) => {
+                            const next = { ...(d.codingBookmarked || {}) };
+                            if (next[pid]) delete next[pid]; else next[pid] = true;
+                            return { ...d, codingBookmarked: next };
+                          })}
+                          onAskAI={(ctx) => setChatPrompt(ctx)}
+                        />
+                      )}
+
+                      {dsaPracticeTab === "labs" && <VisualLabsGallery onOpenViz={(vid) => setSubview("viz:" + vid)} />}
+
+                      {dsaPracticeTab === "quizzes" && (
+                        <div className="space-y-4">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setLessonView({
+                                lesson: buildMixedCppBlitzLesson(),
+                                unit: { id: "blitz", unitNum: 0, title: "Mixed C++17 interactive drill" },
+                              })
+                            }
+                            className="w-full text-left studio-card border-[var(--accent-primary-border)] p-5 hover:border-[var(--accent-primary)] transition-colors flex items-center gap-4"
+                          >
+                            <span className="studio-keycap studio-keycap-accent w-10 h-10 shrink-0">
+                              <Zap size={18} strokeWidth={1.5} />
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="font-medium text-[var(--text-main)] text-base">
+                                Mixed C++17 drill (+40 XP)
+                              </div>
+                              <div className="text-xs text-[var(--text-secondary)] mt-0.5">
+                                All 8 interactive quiz mechanics: glance, match pairs, spot the bug, fill-blank, and logic blocks
+                              </div>
+                            </div>
+                            <ChevronRight size={16} strokeWidth={1.5} className="text-[var(--text-muted)] shrink-0" />
+                          </button>
+                          <div className="grid sm:grid-cols-2 gap-3">
+                            <Tile label="DSA combined quiz" sub={`${DSA_QUIZ.length + DSA2_QUIZ.length} MCQs (1 & 2)`} icon={ListChecks} onClick={() => setSubview("dsaquiz")} />
+                            <Tile label="DSA 2 advanced quiz" sub={`${DSA2_QUIZ.length} Module I–V MCQs`} icon={Binary} onClick={() => setSubview("dsa2quiz")} />
+                            <Tile label="Timed sprint" sub="MCQs against the clock" icon={Clock} onClick={() => setSubview("timed")} />
+                            <Tile label="AI quiz" sub="Generate from a topic" icon={Wand2} onClick={() => setSubview("aiquiz")} />
+                          </div>
+                        </div>
+                      )}
+
+                      {dsaPracticeTab === "flashcards" && (
+                        <div className="grid sm:grid-cols-2 gap-3">
+                          {subjectDecks.map((d) => (
+                            <Tile key={d} label={d.replace(/^DSA (2 )?· /, "")} sub={`${deckToStudy[d] || 0} to study · ${deckCounts[d]}`} icon={Layers} onClick={() => setSubview("cards:" + d)} />
+                          ))}
+                        </div>
+                      )}
+
+                      {dsaPracticeTab === "glossary" && <Glossary />}
+                  </motion.div>
+                </motion.div>
+              )}
+
+              {tab === "practice" && subject === "german" && (
+                <motion.div key="practice-german" variants={VIEW_VARIANTS} initial="initial" animate="animate" exit="exit" className="space-y-6">
+                  <h1 className="font-studio text-3xl font-medium">Practice · German A1</h1>
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    {PRACTICE_TILES.map((t) => <Tile key={t.id} label={t.label} sub={t.sub} icon={t.icon} onClick={() => setSubview(t.id)} />)}
+                    <Tile label="Timed sprint" sub="Against the clock" icon={Clock} onClick={() => setSubview("timed")} />
+                    <Tile label="AI quiz" sub="Custom topic" icon={Wand2} onClick={() => setSubview("aiquiz")} />
+                  </div>
+                  <div className="space-y-2">
+                    <div className="text-xs font-mono text-[var(--text-muted)]">Vocabulary modules</div>
+                    <div className="grid sm:grid-cols-2 gap-3">{subjectDecks.map((d) => <Tile key={d} label={d} sub={`${deckCounts[d]} cards`} icon={Layers} onClick={() => setSubview("cards:" + d)} />)}</div>
+                  </div>
+                  <div className="space-y-2">
+                    <div className="text-xs font-mono text-[var(--text-muted)]">Mock tests (30 MCQs)</div>
+                    <div className="divide-y divide-[var(--border-soft)] border border-[var(--border-soft)] rounded-2xl bg-[var(--bg-surface)] overflow-hidden">{[1, 2, 3, 4, 5].map((n) => (
+                      <button key={n} type="button" onClick={() => setSubview("test:" + n)} className="w-full flex items-center gap-3 px-4 py-3 hover:bg-[var(--bg-subtle)] transition-colors text-left">
+                        <span className="studio-keycap w-8 h-8 text-xs font-medium">{String(n).padStart(2, "0")}</span>
+                        <div className="flex-1"><div className="font-medium text-sm">Mock test {n}</div><div className="text-xs text-[var(--text-muted)]">30 MCQs · 6 sections</div></div>
+                        <ChevronRight size={16} strokeWidth={1.5} className="text-[var(--text-muted)]" />
+                      </button>
+                    ))}</div>
+                  </div>
+                </motion.div>
+              )}
+
+              {tab === "practice" && subject === "react" && (
+                <motion.div key="practice-react" variants={VIEW_VARIANTS} initial="initial" animate="animate" exit="exit" className="space-y-6">
+                  <h1 className="font-studio text-3xl font-medium">Practice · React</h1>
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <Tile label="React quiz" sub={`${REACT_QUIZ.length} MCQs`} icon={ListChecks} onClick={() => setSubview("reactquiz")} />
+                    <Tile label="Timed sprint" sub="Against the clock" icon={Clock} onClick={() => setSubview("timed")} />
+                    <Tile label="AI quiz" sub="Custom topic" icon={Wand2} onClick={() => setSubview("aiquiz")} />
+                  </div>
+                  <div className="grid sm:grid-cols-2 gap-3">{subjectDecks.map((d) => <Tile key={d} label={d.replace(/^React · /, "")} sub={`${deckCounts[d]} cards`} icon={Layers} onClick={() => setSubview("cards:" + d)} />)}</div>
+                </motion.div>
+              )}
+
+              {tab === "practice" && subject === "aptitude" && (
+                <motion.div key="practice-aptitude" variants={VIEW_VARIANTS} initial="initial" animate="animate" exit="exit" className="space-y-6">
+                  <h1 className="font-studio text-3xl font-medium">Practice · Aptitude</h1>
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <Tile label="Solve problems" sub={`${Object.keys(data.aptSolved || {}).length}/${APTITUDE_PROBLEMS.length} solved`} icon={Calculator} onClick={() => setSubview("aptsolve")} />
+                    <Tile label="Formula sheet" sub="KaTeX reference" icon={BookText} onClick={() => setSubview("aptformulas")} />
+                    <Tile label="Aptitude quiz" sub={`${APTITUDE_QUIZ.length} MCQs`} icon={ListChecks} onClick={() => setSubview("aptquiz")} />
+                    <Tile label="Timed sprint" sub="Against the clock" icon={Clock} onClick={() => setSubview("timed")} />
+                    <Tile label="Percentage lab" sub="Live +/-x% bar" icon={LineChart} onClick={() => setSubview("viz:percent")} />
+                    <Tile label="Ratio split lab" sub="Divide totals" icon={Layers} onClick={() => setSubview("viz:ratio")} />
+                    <Tile label="Pie and statistics" sub="360-degree angles" icon={Target} onClick={() => setSubview("viz:pie")} />
+                    <Tile label="AI quiz" sub="Custom topic" icon={Wand2} onClick={() => setSubview("aiquiz")} />
+                  </div>
+                </motion.div>
+              )}
+
+              {tab === "practice" && sem3Course && (
+                <motion.div key={`practice-sem3-${subject}`} variants={VIEW_VARIANTS} initial="initial" animate="animate" exit="exit" className="space-y-6">
+                  <div>
+                    <div className="text-xs font-mono text-[var(--text-muted)]">{sem3Course.credits}</div>
+                    <h1 className="font-studio text-3xl font-medium mt-1">Practice · {sem3Course.title}</h1>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLessonView({
+                        lesson: buildSem3MixedBlitz(subject),
+                        unit: { id: `${subject}-blitz`, unitNum: 0, title: `${sem3Course.badge} mixed drill` },
+                      })
+                    }
+                    className="w-full text-left studio-card border-[var(--accent-primary-border)] p-5 hover:border-[var(--accent-primary)] transition-colors flex items-center gap-4"
+                  >
+                    <span className="studio-keycap studio-keycap-accent w-10 h-10 shrink-0">
+                      <Zap size={18} strokeWidth={1.5} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="font-medium text-[var(--text-main)] text-base">
+                        {sem3Course.badge} mixed drill (+40 XP)
+                      </div>
+                      <div className="text-xs text-[var(--text-secondary)] mt-0.5">
+                        True/false, match pairs, predict, fill-blank, and ordering across all 5 CO units
+                      </div>
+                    </div>
+                    <ChevronRight size={16} strokeWidth={1.5} className="text-[var(--text-muted)] shrink-0" />
+                  </button>
+
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <Tile
+                      label={`${sem3Course.badge} interactive lab`}
+                      sub="Step animations and trace notes"
+                      icon={LineChart}
+                      onClick={() => setSubview("viz:" + sem3LabId)}
+                    />
+                    <Tile
+                      label="Syllabus MCQ quiz"
+                      sub={`${(subject === "ai" ? AI_QUIZ : subject === "sepm" ? SEPM_QUIZ : ML_QUIZ).length} questions`}
+                      icon={ListChecks}
+                      onClick={() => setSubview(subject + "mcq")}
+                    />
+                    <Tile label="Timed sprint" sub="Exam countdown mode" icon={Clock} onClick={() => setSubview("timed")} />
+                    <Tile label="AI quiz maker" sub="Custom syllabus topic" icon={Wand2} onClick={() => setSubview("aiquiz")} />
+                    <Tile label="All 20 visual labs" sub="DSA, AI, SEPM, and ML" icon={Layers} onClick={() => setSubview("alllabs")} />
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="text-xs font-mono text-[var(--text-muted)]">SM-2 flashcard decks</div>
+                    <div className="grid sm:grid-cols-2 gap-3">
+                      {subjectDecks.map((d) => (
+                        <Tile
+                          key={d}
+                          label={d.replace(/^(AI|SEPM|ML) · /, "")}
+                          sub={`${deckToStudy[d] || 0} due · ${deckCounts[d]} cards`}
+                          icon={Layers}
+                          onClick={() => setSubview("cards:" + d)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="text-xs font-mono text-[var(--text-muted)]">Course practicals and unit guidebooks</div>
+                    <div className="divide-y divide-[var(--border-soft)] border border-[var(--border-soft)] rounded-2xl bg-[var(--bg-surface)] overflow-hidden">
+                      {sem3Course.units.map((u) => (
+                        <button
+                          key={u.id}
+                          type="button"
+                          onClick={() => setGuidebookUnit(u)}
+                          className="w-full text-left px-4 py-3 hover:bg-[var(--bg-subtle)] transition-colors flex items-center justify-between gap-3"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-sm font-medium text-[var(--text-main)]">{u.title}</div>
+                            <div className="text-xs text-[var(--text-muted)] truncate mt-0.5">
+                              {u.guidebook?.labProblems?.[0] || u.subtitle}
+                            </div>
+                          </div>
+                          <span className="shrink-0 text-xs font-medium text-[var(--accent-primary-ink)]">Guidebook</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+
+              {/* ── TAB 3: REVIEW ── */}
+              {tab === "review" && (
+                <motion.div key="tab-review" variants={VIEW_VARIANTS} initial="initial" animate="animate" exit="exit" className="space-y-6">
+                  <div>
+                    <div className="text-xs font-mono text-[var(--text-muted)]">Memory refresher · {subjMeta.label}</div>
+                    <h1 className="font-studio text-3xl font-medium mt-1">Quick recall cards</h1>
+                    <p className="text-sm text-[var(--text-secondary)] mt-1">We bring tricky ideas back right before your brain drops them</p>
+                  </div>
+                  <XpStrip game={game} onProfile={() => setTab("profile")} />
+
+                  <div className="relative">
+                    <label htmlFor="review-search" className="sr-only">Search cards, glossary, or coding problems</label>
+                    <Search size={16} strokeWidth={1.5} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+                    <input id="review-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search cards, terms, or problems" className="w-full h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] pl-9 pr-9 text-sm" />
+                    {search && <button type="button" aria-label="Clear search" onClick={() => setSearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"><X size={16} strokeWidth={1.5} /></button>}
+                  </div>
+
+                  {search.trim() ? (() => {
+                    const res = searchEverything(data.cards, search);
+                    return (
+                      <div className="space-y-4">
+                        {res.problems.length > 0 && (
+                          <div className="space-y-2">
+                            <div className="text-xs font-mono text-[var(--accent-primary-ink)]">Code 100 matches</div>
+                            <div className="space-y-2">{res.problems.map(({ p }) => (
+                              <button type="button" key={p.id} onClick={() => { setSubject("dsa"); setTab("practice"); setDsaPracticeTab("code100"); setSearch(""); }} className="w-full text-left rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] px-4 py-3 hover:border-[var(--border-strong)] transition-colors">
+                                <div className="text-xs font-mono text-[var(--accent-primary-ink)]">{p.platform === "hackerrank" ? "HR" : "LC"} #{p.num} · {p.title}</div>
+                                <div className="text-xs text-[var(--text-muted)] mt-0.5">{p.topic} · {p.pattern}</div>
+                              </button>
+                            ))}</div>
+                          </div>
+                        )}
+                        {res.glossary.length > 0 && (
+                          <div className="space-y-2">
+                            <div className="text-xs font-mono text-[var(--text-muted)]">Glossary</div>
+                            <div className="space-y-2">{res.glossary.map(({ t, d }) => <div key={t} className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] px-4 py-3"><div className="text-sm font-medium">{t}</div><div className="text-xs text-[var(--text-secondary)] mt-0.5">{d}</div></div>)}</div>
+                          </div>
+                        )}
+                        <div className="space-y-2">
+                          <div className="text-xs font-mono text-[var(--text-muted)]">Cards ({res.cards.length})</div>
+                          <div className="space-y-2">{res.cards.map(({ c }) => <button type="button" key={c.id} onClick={() => { commit((d) => ({ ...d, subject: c.subject || "german" })); setSearch(""); setSubview("cards:" + c.deck); }} className="w-full text-left rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] px-4 py-3 hover:border-[var(--border-strong)] transition-colors"><div className="text-xs font-mono text-[var(--text-muted)]">{c.deck}</div><div className="text-sm font-medium mt-0.5">{c.front}</div><div className="text-xs text-[var(--text-secondary)] line-clamp-1">{c.back}</div></button>)}</div>
+                        </div>
+                      </div>
+                    );
+                  })() : (
+                    <div className="studio-card p-6 space-y-6">
+                      <div className="grid grid-cols-3 gap-4">
+                        <div className="rounded-xl bg-[var(--bg-subtle)] p-4">
+                          <div className="text-xs text-[var(--text-muted)]">Due now</div>
+                          <div className="text-3xl font-mono font-medium text-[var(--accent-primary-ink)] tabular-nums mt-1">{reviewDue}</div>
+                        </div>
+                        <div className="rounded-xl bg-[var(--bg-subtle)] p-4">
+                          <div className="text-xs text-[var(--text-muted)]">New today</div>
+                          <div className="text-3xl font-mono font-medium text-[var(--text-main)] tabular-nums mt-1">{newAvail}</div>
+                        </div>
+                        <div className="rounded-xl bg-[var(--bg-subtle)] p-4">
+                          <div className="text-xs text-[var(--text-muted)]">Total cards</div>
+                          <div className="text-3xl font-mono font-medium text-[var(--text-secondary)] tabular-nums mt-1">{cards.length}</div>
+                        </div>
+                      </div>
+                      <div className="space-y-2">
+                        {savedSession && <DuoBtn variant="ghost" full onClick={() => setSession({ cram: savedSession.cram, deck: savedSession.deck, resume: true })}><RotateCcw size={16} strokeWidth={1.5} /> Resume · {savedSession.queue.length} left</DuoBtn>}
+                        {dueTotal > 0
+                          ? <DuoBtn variant="primary" size="lg" full onClick={() => { commit((d) => ({ ...d, session: null })); setSession({ cram: false }); }}><Brain size={16} strokeWidth={1.5} /> Study {dueTotal} card{dueTotal !== 1 ? "s" : ""}</DuoBtn>
+                          : <div className="text-center text-sm text-[var(--text-secondary)] py-2">All caught up{upcoming ? ` · Next review ${relTime(upcoming.due)}` : ""}</div>}
+                        {cards.length > 0 && <DuoBtn variant="ghost" full onClick={() => { commit((d) => ({ ...d, session: null })); setSession({ cram: true }); }}><Layers size={16} strokeWidth={1.5} /> Cram all {cards.length} cards</DuoBtn>}
+                      </div>
+                      {!persistent && <div className="text-xs text-[var(--sem-warn)]">Session only: localStorage unavailable</div>}
+                    </div>
+                  )}
+                </motion.div>
+              )}
+
+              {/* ── TAB 4: AI TUTOR ── */}
+              {tab === "tutor" && (
+                <motion.div key="tab-tutor" variants={VIEW_VARIANTS} initial="initial" animate="animate" exit="exit" className="space-y-4">
+                  <div>
+                    <div className="text-xs font-mono text-[var(--text-muted)]">{subjMeta.label}</div>
+                    <h1 className="font-studio text-3xl font-medium mt-1">Study buddy</h1>
+                    <p className="text-sm text-[var(--text-secondary)] mt-1">Ask anything in plain English — zero judgment, real-world examples first</p>
+                  </div>
+                  <Tutor subjectLabel={subjMeta.label} actions={agentActions} />
+                </motion.div>
+              )}
+
+              {/* ── TAB 5: PROFILE ── */}
+              {tab === "profile" && (() => {
+                const days = Array.from({ length: 168 }, (_, k) => new Date(Date.now() - (167 - k) * 86400000).toISOString().slice(0, 10));
+                const maxH = Math.max(1, ...days.map((d) => game.history[d] || 0));
+                const heatStyle = (n) =>
+                  n === 0
+                    ? undefined
+                    : {
+                        backgroundColor: "var(--accent-primary)",
+                        opacity: n >= maxH * 0.66 ? 1 : n >= maxH * 0.33 ? 0.62 : 0.3,
+                      };
+                const unlocked = ACHIEVEMENTS.filter((a) => game.achievements[a.id]).length;
+                return (
+                  <motion.div key="tab-profile" variants={VIEW_VARIANTS} initial="initial" animate="animate" exit="exit" className="space-y-6">
+                    <div className="flex items-center gap-4">
+                      <StudioAvatarToken value={game.cosmetics.equipped.avatar || DEFAULT_AVATAR} size={56} />
+                      <div className="min-w-0">
+                        <h1 className="font-studio text-2xl font-medium truncate">{data.profile?.name || "Student"}</h1>
+                        {game.cosmetics.equipped.title && <div className="text-xs font-mono text-[var(--accent-primary-ink)]">{game.cosmetics.equipped.title}</div>}
+                        {data.profile?.email && <div className="text-xs text-[var(--text-muted)] truncate">{data.profile.email}</div>}
+                      </div>
+                    </div>
+
+                    <XpStrip game={game} onProfile={() => {}} />
+
+                    {/* Compact Stats Strip */}
+                    <div className="grid grid-cols-3 gap-3">
+                      <div className="studio-card p-4">
+                        <div className="text-xs text-[var(--text-muted)]">Streak</div>
+                        <div className="text-2xl font-mono font-medium text-[var(--accent-primary-ink)] tabular-nums mt-1">{streakCount}d</div>
+                        <div className="text-xs font-mono text-[var(--text-muted)] tabular-nums mt-0.5">Best {game.longestStreak}d</div>
+                      </div>
+                      <div className="studio-card p-4">
+                        <div className="text-xs text-[var(--text-muted)]">Code 100</div>
+                        <div className="text-2xl font-mono font-medium text-[var(--text-main)] tabular-nums mt-1">{codingDoneCount}/100</div>
+                        <div className="text-xs text-[var(--text-muted)] mt-0.5">Solved</div>
+                      </div>
+                      <div className="studio-card p-4">
+                        <div className="text-xs text-[var(--text-muted)]">Trophies</div>
+                        <div className="text-2xl font-mono font-medium text-[var(--text-main)] tabular-nums mt-1">{unlocked}/{ACHIEVEMENTS.length}</div>
+                        <div className="text-xs text-[var(--text-muted)] mt-0.5">Unlocked</div>
+                      </div>
+                    </div>
+
+                    {/* Wide 24-Week Studio Activity Matrix */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <div className="text-xs font-mono text-[var(--text-muted)]">Activity · past 24 weeks</div>
+                        <div className="flex items-center gap-1.5 text-[11px] font-mono text-[var(--text-muted)]">
+                          <span>Less</span>
+                          <span className="w-3 h-3 rounded-sm bg-[var(--bg-subtle)]" />
+                          <span className="w-3 h-3 rounded-sm" style={{ backgroundColor: "var(--accent-primary)", opacity: 0.3 }} />
+                          <span className="w-3 h-3 rounded-sm" style={{ backgroundColor: "var(--accent-primary)", opacity: 0.62 }} />
+                          <span className="w-3 h-3 rounded-sm" style={{ backgroundColor: "var(--accent-primary)", opacity: 1 }} />
+                          <span>More</span>
+                        </div>
+                      </div>
+                      <div className="studio-card p-4 overflow-x-auto no-scrollbar">
+                        <div className="grid grid-rows-7 grid-flow-col gap-1.5 w-max">
+                          {days.map((d) => (
+                            <div
+                              key={d}
+                              title={`${d}: ${game.history[d] || 0}`}
+                              className="w-4 h-4 rounded-sm bg-[var(--bg-subtle)]"
+                              style={heatStyle(game.history[d] || 0)}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="text-xs font-mono text-[var(--text-muted)]">Leaderboard</div>
+                      {data.profile?.email ? <Leaderboard meKey={emailKey(data.profile.email)} /> : <JoinLeaderboard onJoin={setProfile} />}
+                    </div>
+
+                    {data.profile?.email === ADMIN_EMAIL && (
+                      <div className="space-y-2">
+                        <div className="text-xs font-mono text-[var(--sem-negative)]">Admin</div>
+                        <AdminPanel />
+                      </div>
+                    )}
+
+                    <div className="space-y-2">
+                      <div className="text-xs font-mono text-[var(--text-muted)]">Trophies</div>
+                      <div className="grid sm:grid-cols-2 gap-3">
+                        {ACHIEVEMENTS.map((a) => {
+                          const got = game.achievements[a.id];
+                          const AchIcon = a.Icon || Trophy;
+                          return (
+                            <div key={a.id} className={`rounded-xl border p-3 flex items-center gap-3 ${got ? "bg-[var(--bg-surface)] border-[var(--border-soft)]" : "bg-[var(--bg-subtle)] border-[var(--border-soft)] opacity-60"}`}>
+                              <span className={`studio-keycap w-9 h-9 shrink-0 ${got ? "studio-keycap-accent" : ""}`}>
+                                {got ? <AchIcon size={16} strokeWidth={1.5} /> : <Lock size={16} strokeWidth={1.5} />}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="text-sm font-medium text-[var(--text-main)] truncate">{a.name}</div>
+                                <div className="text-xs text-[var(--text-muted)] truncate">{a.desc}</div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="text-xs font-mono text-[var(--text-muted)]">Studio tokens and titles</div>
+                      <div className="grid sm:grid-cols-2 gap-3">
+                        {SHOP_ITEMS.map((it) => {
+                          const owned = (game.cosmetics.owned || []).includes(it.id);
+                          const eq = game.cosmetics.equipped[it.type] === it.value;
+                          return (
+                            <div key={it.id} className="studio-card p-3 flex items-center gap-3">
+                              {it.type === "avatar" ? (
+                                <StudioAvatarToken value={it.value} size={40} />
+                              ) : (
+                                <span className="studio-keycap w-10 h-10 shrink-0">
+                                  <Tag size={16} strokeWidth={1.5} />
+                                </span>
+                              )}
+                              <div className="flex-1 min-w-0">
+                                <div className="text-sm font-medium text-[var(--text-main)] truncate">{it.name}</div>
+                                {owned ? (
+                                  <button type="button" onClick={() => equipItem(it)} className="text-xs font-medium text-[var(--accent-primary-ink)] hover:underline mt-0.5">
+                                    {eq ? "Equipped" : "Equip"}
+                                  </button>
+                                ) : (
+                                  <button type="button" onClick={() => buyItem(it)} disabled={game.coins < it.cost} className="inline-flex items-center gap-1 text-xs font-mono font-medium text-[var(--text-main)] disabled:text-[var(--text-muted)] mt-0.5 tabular-nums">
+                                    <Gem size={14} strokeWidth={1.5} /> {it.cost}
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="studio-card p-4 flex gap-3">
+                      <Btn onClick={signOut}>Switch account</Btn>
+                      <Btn kind="danger" onClick={signOut}>Sign out</Btn>
+                    </div>
+                  </motion.div>
+                );
+              })()}
+
+              {/* ── TAB 6: MANAGE ── */}
+              {tab === "manage" && (
+                <motion.div key="tab-manage" variants={VIEW_VARIANTS} initial="initial" animate="animate" exit="exit" className="space-y-6">
+                  <div>
+                    <div className="text-xs font-mono text-[var(--text-muted)]">{subjMeta.label}</div>
+                    <h1 className="font-studio text-3xl font-medium mt-1">Manage</h1>
+                  </div>
+                  <div className="studio-card p-5 flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <div className="text-sm font-medium text-[var(--text-main)]">Sound, reminders, and app install</div>
+                      <div className="text-xs text-[var(--text-secondary)] mt-0.5">Audio feedback, daily alerts, and standalone installation</div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Btn onClick={() => setReminderModalOpen(true)}>
+                        <Bell size={16} strokeWidth={1.5} />
+                        {reminders.enabled ? `Reminders on (${reminders.time})` : "Daily reminders"}
+                      </Btn>
+                      <Btn onClick={() => commit((d) => ({ ...d, game: { ...(d.game || defaultGame()), sound: !(d.game?.sound ?? true) } }))}>
+                        {game.sound ? <Volume2 size={16} strokeWidth={1.5} /> : <VolumeX size={16} strokeWidth={1.5} />}
+                        {game.sound ? "Sound on" : "Sound off"}
+                      </Btn>
+                      {!isStandaloneMode() && (
+                        <DuoBtn variant="primary" size="md" onClick={() => setInstallModalOpen(true)}>
+                          <Download size={16} strokeWidth={1.5} /> Install app
+                        </DuoBtn>
+                      )}
+                    </div>
+                  </div>
+                  <AddCards onAdd={addCards} decks={subjectDecks} subjectLabel={subjMeta.label} />
+                  <Browse cards={cards} settings={settings} onDelete={(id) => commit((d) => ({ ...d, cards: d.cards.filter((c) => c.id !== id) }))} onEdit={(id, fields) => commit((d) => ({ ...d, cards: d.cards.map((c) => c.id === id ? { ...c, ...fields } : c) }))} onSettings={(v) => commit((d) => ({ ...d, settings: { ...d.settings, newPerDay: v } }))} onReset={() => commit((d) => ({ ...d, cards: d.cards.map((c) => (c.subject || "german") === subject ? { ...c, ease: 2.5, interval: 0, reps: 0, lapses: 0, due: 0, state: "new" } : c), daily: { day: todayStr(), newDone: 0 } }))} onResetAll={async () => { await clearData(); commit(() => ({ ...freshData(), subject })); }} subjectLabel={subjMeta.label} />
+                  <div className="studio-card p-5 space-y-3">
+                    <div className="font-medium text-sm flex items-center gap-2"><Database size={16} strokeWidth={1.5} className="text-[var(--text-muted)]" /> Backup and restore</div>
+                    <div className="flex gap-2">
+                      <Btn onClick={exportData}><Download size={16} strokeWidth={1.5} /> Export</Btn>
+                      <label className="duo-btn inline-flex items-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] h-10 px-4 text-sm font-medium cursor-pointer transition-colors"><Upload size={16} strokeWidth={1.5} /> Restore<input type="file" accept="application/json,.json" className="hidden" onChange={(e) => { importData(e.target.files?.[0]); e.target.value = ""; }} /></label>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+
+            {tab === "practice" && (data.savedQuizzes || []).some((qz) => qz.subject === subject) && (
+              <div className="mt-6 space-y-2">
+                <div className="text-xs font-mono text-[var(--text-muted)]">Saved quizzes</div>
+                {(data.savedQuizzes || []).filter((qz) => qz.subject === subject).map((qz) => (
+                  <div key={qz.id} className="flex items-center gap-3 studio-card p-4">
+                    <div className="flex-1 min-w-0"><div className="font-medium text-sm truncate">{qz.name}</div><div className="text-xs text-[var(--text-muted)] font-mono tabular-nums">{qz.questions.length} questions</div></div>
+                    <DuoBtn variant="primary" size="sm" onClick={() => agentActions.playQuiz(qz.questions)}><Play size={14} strokeWidth={1.5} /> Play</DuoBtn>
+                    <button type="button" aria-label="Delete saved quiz" onClick={() => commit((d) => ({ ...d, savedQuizzes: d.savedQuizzes.filter((x) => x.id !== qz.id) }))} className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--sem-negative)]"><Trash2 size={16} strokeWidth={1.5} /></button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </main>
+
+          {/* ── DESKTOP RIGHT STUDIO INSPECTOR RAIL (320px — Calm single focus by default) ── */}
+          <aside aria-label="Study progress" className="hidden xl:flex w-80 shrink-0 flex-col gap-3 sticky top-20">
+            <div data-rail-card="dailyGoal" className="studio-card p-5">
+              {railCardMeta.dailyGoal}
+            </div>
+
+            <button
+              type="button"
+              aria-expanded={showRailDetails}
+              onClick={() => { playSfx("tap"); setShowRailDetails((o) => !o); }}
+              className="w-full rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)] px-4 py-3 flex items-center justify-between text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-main)] transition-colors"
+            >
+              <span className="inline-flex items-center gap-2">
+                <span>Progress &amp; daily checklist</span>
+                <span className="studio-keycap h-5 px-1.5 text-[10px] tabular-nums">
+                  {quests.filter((q) => q.cur >= q.target).length}/{quests.length}
+                </span>
+              </span>
+              <ChevronDown
+                size={15}
+                strokeWidth={1.5}
+                className={`text-[var(--text-muted)] transition-transform ${showRailDetails ? "rotate-180" : ""}`}
+              />
+            </button>
+
+            <AnimatePresence>
+              {showRailDetails && (
+                <motion.div
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0, transition: APPLE_SPRING_SNAPPY }}
+                  exit={{ opacity: 0, y: -4, transition: { duration: 0.12 } }}
+                  className="space-y-3"
+                >
+                  <div data-rail-card="quests" className="studio-card p-5">
+                    {railCardMeta.quests}
+                  </div>
+                  <div data-rail-card="mastery" className="studio-card p-5">
+                    {railCardMeta.mastery}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </aside>
+        </div>
+      </div>
+
+      {/* ── MOBILE BOTTOM NAVIGATION BAR ── */}
+      <nav aria-label="Mobile navigation" className="lg:hidden fixed bottom-0 left-0 right-0 z-40 apple-glass-dock pb-[env(safe-area-inset-bottom)]">
+        <div
+          ref={mobileTabsRowRef}
+          onPointerDown={(e) => {
+            dockScrubRef.current = { active: true, moved: false, startX: e.clientX };
+          }}
+          onPointerMove={(e) => {
+            if (!dockScrubRef.current.active) return;
+            if (Math.abs(e.clientX - dockScrubRef.current.startX) > 10) {
+              dockScrubRef.current.moved = true;
+              handleDockPointer(e);
+            }
+          }}
+          onPointerUp={() => {
+            dockScrubRef.current.active = false;
+          }}
+          onPointerCancel={() => {
+            dockScrubRef.current.active = false;
+          }}
+          className="mx-auto max-w-xl flex px-2 py-2 gap-1 touch-pan-x"
+        >
+          {navItems.slice(0, 5).map(({ id, icon: Icon, label, badge }) => {
+            const active = tab === id;
+            return (
+              <button key={id} type="button" onClick={() => { playSfx("tap"); setSubview(null); setSession(null); setTab(id); }}
+                className={`flex-1 flex flex-col items-center gap-1 py-1.5 rounded-lg relative transition-colors ${active ? "text-[var(--accent-primary-ink)] bg-[var(--accent-primary-soft)]" : "text-[var(--text-muted)] hover:text-[var(--text-main)]"}`}>
+                <div className="relative">
+                  <Icon size={18} strokeWidth={1.5} />
+                  {badge && <span className="absolute -top-1 -right-2.5 min-w-[16px] h-4 rounded-md bg-[var(--accent-primary)] text-white text-[10px] font-mono font-medium flex items-center justify-center px-1 tabular-nums">{badge > 99 ? "99+" : badge}</span>}
+                </div>
+                <span className="text-[11px] font-medium">{label}</span>
               </button>
             );
           })}
         </div>
-
-        {/* flash */}
-        {flash && (
-          <div className="mb-4 flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-sm text-emerald-700">
-            <Check size={14} /> {flash}
-          </div>
-        )}
-
-        {/* ─── STUDY TAB ─── */}
-        {tab === "study" && (
-          <div className="space-y-5">
-            <XpStrip game={game} onProfile={() => setTab("profile")} />
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h1 className="text-2xl font-bold tracking-tight">
-                  <span className="font-serif italic text-teal-700">Spaced</span> Repetition
-                </h1>
-                <p className="text-sm text-stone-400 mt-0.5">Only what's due, only when it matters.</p>
-              </div>
-              {streakCount > 0 && (
-                <div className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-semibold ${studiedToday ? "bg-orange-50 border-orange-200 text-orange-600" : "bg-stone-50 border-stone-200 text-stone-500"}`}
-                  title={studiedToday ? "Studied today — streak secured" : "Study today to keep your streak alive"}>
-                  <span>🔥</span> {streakCount} day{streakCount !== 1 ? "s" : ""}
-                </div>
-              )}
-            </div>
-
-            {/* global search — everything, everywhere */}
-            <div className="relative">
-              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-300" />
-              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search everything — cards, modules, glossary…"
-                className="w-full rounded-xl border border-stone-200 bg-white pl-9 pr-9 py-2.5 text-sm focus:outline-none focus:border-teal-400" />
-              {search && <button onClick={() => setSearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-300 hover:text-stone-500"><X size={15} /></button>}
-            </div>
-
-            {search.trim() ? (() => {
-              const res = searchEverything(data.cards, search);
-              const jump = (c) => { commit((d) => ({ ...d, subject: c.subject || "german" })); setSearch(""); setSubview("cards:" + c.deck); };
-              return (
-                <div className="space-y-3">
-                  {res.glossary.length > 0 && (
-                    <div>
-                      <div className="text-xs font-semibold uppercase tracking-wide text-stone-400 mb-1.5">Glossary</div>
-                      <div className="space-y-1.5">
-                        {res.glossary.map(({ t, d }) => (
-                          <div key={t} className="rounded-xl border border-stone-200 bg-white px-3 py-2">
-                            <div className="text-sm font-semibold text-stone-800">{t}</div>
-                            <div className="text-xs text-stone-500 leading-relaxed">{d}</div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  <div>
-                    <div className="text-xs font-semibold uppercase tracking-wide text-stone-400 mb-1.5">{res.cards.length} card{res.cards.length !== 1 ? "s" : ""}</div>
-                    <div className="space-y-1.5 max-h-[55vh] overflow-auto pr-1">
-                      {res.cards.map(({ c }) => (
-                        <button key={c.id} onClick={() => jump(c)} className="w-full text-left rounded-xl border border-stone-200 bg-white px-3 py-2 hover:border-teal-300 hover:shadow-sm transition-all">
-                          <div className="flex items-center gap-2 mb-0.5">
-                            <span className="text-[10px] font-semibold uppercase tracking-wide text-teal-600">{(SUBJECTS[c.subject] || {}).label || c.subject}</span>
-                            <span className="text-[10px] text-stone-300">{c.deck}</span>
-                          </div>
-                          <div className="text-sm font-medium text-stone-800 break-words">{c.front}</div>
-                          <div className="text-xs text-stone-400 break-words line-clamp-2">{c.back}</div>
-                        </button>
-                      ))}
-                      {res.cards.length === 0 && res.glossary.length === 0 && <div className="text-center text-sm text-stone-400 py-6">Nothing matches "{search}".</div>}
-                    </div>
-                  </div>
-                </div>
-              );
-            })() : (
-            <>
-            {/* stats + CTA */}
-            <div className="rounded-2xl border border-stone-200 bg-white p-5">
-              <div className="grid grid-cols-3 gap-3 text-center mb-5">
-                <div>
-                  <div className="text-3xl font-bold text-teal-600">{reviewDue}</div>
-                  <div className="text-xs text-stone-400 mt-0.5">due now</div>
-                </div>
-                <div>
-                  <div className="text-3xl font-bold text-stone-800">{newAvail}</div>
-                  <div className="text-xs text-stone-400 mt-0.5">new today</div>
-                </div>
-                <div>
-                  <div className="text-3xl font-bold text-stone-300">{cards.length}</div>
-                  <div className="text-xs text-stone-400 mt-0.5">total</div>
-                </div>
-              </div>
-
-              {savedSession && (
-                <button onClick={() => setSession({ cram: savedSession.cram, deck: savedSession.deck, resume: true })}
-                  className="w-full mb-2 rounded-xl bg-violet-600 text-white py-3 text-base font-semibold hover:bg-violet-700 transition-colors flex items-center justify-center gap-2">
-                  <RotateCcw size={18} /> Resume {savedSession.cram ? "practice" : "session"} · {savedSession.queue.length} left
-                </button>
-              )}
-
-              {dueTotal > 0 ? (
-                <button onClick={() => { commit((d) => ({ ...d, session: null })); setSession({ cram: false }); }}
-                  className="w-full rounded-xl bg-teal-600 text-white py-3 text-base font-semibold hover:bg-teal-700 transition-colors flex items-center justify-center gap-2">
-                  <Brain size={19} /> Study {dueTotal} card{dueTotal !== 1 ? "s" : ""}
-                </button>
-              ) : (
-                <div className="text-center py-1">
-                  <div className="text-sm font-medium text-stone-700">All caught up 🎉</div>
-                  <div className="text-xs text-stone-400 mt-1">
-                    {upcoming ? "Next review " + relTime(upcoming.due) : "Add cards to begin"}
-                  </div>
-                </div>
-              )}
-
-              {cards.length > 0 && (
-                <button onClick={() => { commit((d) => ({ ...d, session: null })); setSession({ cram: true }); }}
-                  className="w-full mt-2 rounded-xl border border-teal-300 text-teal-700 py-2.5 text-sm font-semibold hover:bg-teal-50 transition-colors flex items-center justify-center gap-2"
-                  title="Practice all cards now, ignoring the schedule — great before a test">
-                  <Layers size={17} /> Study more · cram all {cards.length}
-                </button>
-              )}
-            </div>
-
-            {/* SRS hint */}
-            <div className="rounded-xl bg-stone-50 border border-stone-200 p-3 text-xs text-stone-500 space-y-1 leading-relaxed">
-              <div><span className="font-semibold text-stone-700">Again</span> → now · <span className="font-semibold text-stone-700">Hard</span> → 10 min · <span className="font-semibold text-stone-700">Good</span> → 1 hour · <span className="font-semibold text-stone-700">Easy</span> → 1 day</div>
-              <div>Cards come back after the time you pick — quick, fixed steps for fast review.</div>
-            </div>
-
-            {!persistent && (
-              <div className="flex items-center gap-2 text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
-                <AlertCircle size={13} /> Session only — storage unavailable in this environment
-              </div>
-            )}
-            </>
-            )}
-          </div>
-        )}
-
-        {/* ─── PRACTICE TAB ─── */}
-        {tab === "practice" && subject === "aptitude" && (
-          <div className="space-y-6">
-            <h1 className="text-2xl font-bold tracking-tight">
-              <span className="font-serif italic text-teal-700">Practice</span> · Aptitude
-            </h1>
-            <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700">
-              📌 Exam — Aptitude-I DILR: MCQ (12:00–12:30 PM) & Theory (1:00–3:00 PM), 24 Jun 2026.
-            </div>
-            <div>
-              <div className="flex items-center gap-2 mb-2.5"><span className="text-xs font-semibold uppercase tracking-wide text-stone-400">Solve &amp; study</span><div className="h-px flex-1 bg-stone-200" /></div>
-              <div className="grid grid-cols-2 gap-2.5">
-                <Tile label="Solve problems" sub={`${Object.keys(data.aptSolved || {}).length}/${APTITUDE_PROBLEMS.length} solved · type the answer`} icon={Calculator} onClick={() => setSubview("aptsolve")} />
-                <Tile label="Formula sheet" sub="every formula, in LaTeX" icon={BookText} onClick={() => setSubview("aptformulas")} />
-                <Tile label="Aptitude Quiz" sub={`${APTITUDE_QUIZ.length} MCQs (DILR)`} icon={ListChecks} onClick={() => setSubview("aptquiz")} />
-                <Tile label="Timed Sprint" sub="MCQs against the clock" icon={Clock} onClick={() => setSubview("timed")} />
-              </div>
-            </div>
-            <div>
-              <div className="flex items-center gap-2 mb-2.5"><span className="text-xs font-semibold uppercase tracking-wide text-stone-400">Visualize the math</span><div className="h-px flex-1 bg-stone-200" /></div>
-              <div className="grid grid-cols-2 gap-2.5">
-                <Tile label="Percentage" sub="±x% net effect, live" icon={LineChart} onClick={() => setSubview("viz:percent")} />
-                <Tile label="Ratio split" sub="divide a total" icon={Layers} onClick={() => setSubview("viz:ratio")} />
-                <Tile label="Pie / Statistics" sub="angles from values" icon={Target} onClick={() => setSubview("viz:pie")} />
-                <Tile label="AI Quiz" sub="generate from a topic" icon={Wand2} onClick={() => setSubview("aiquiz")} />
-              </div>
-            </div>
-          </div>
-        )}
-
-        {tab === "practice" && subject === "dsa" && (
-          <div className="space-y-6">
-            <h1 className="text-2xl font-bold tracking-tight">
-              <span className="font-serif italic text-teal-700">Practice</span> · DSA
-            </h1>
-            <div>
-              <div className="flex items-center gap-2 mb-2.5">
-                <span className="text-xs font-semibold uppercase tracking-wide text-stone-400">Visualize &amp; play</span>
-                <div className="h-px flex-1 bg-stone-200" />
-              </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                <Tile label="Sorting Lab" sub="animate 4 algorithms" icon={Binary} onClick={() => setSubview("viz:sorting")} />
-                <Tile label="Binary Search" sub="watch the range shrink" icon={Target} onClick={() => setSubview("viz:search")} />
-                <Tile label="BST Explorer" sub="insert & traverse" icon={GitBranch} onClick={() => setSubview("viz:bst")} />
-                <Tile label="Stack & Queue" sub="LIFO vs FIFO" icon={Layers} onClick={() => setSubview("viz:stackqueue")} />
-                <Tile label="Linked List" sub="insert & relink" icon={Network} onClick={() => setSubview("viz:linkedlist")} />
-                <Tile label="Big-O Chart" sub="growth rates, live" icon={LineChart} onClick={() => setSubview("viz:complexity")} />
-              </div>
-            </div>
-            <div>
-              <div className="flex items-center gap-2 mb-2.5">
-                <span className="text-xs font-semibold uppercase tracking-wide text-stone-400">Quizzes</span>
-                <div className="h-px flex-1 bg-stone-200" />
-              </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                <Tile label="DSA Quiz" sub={`${DSA_QUIZ.length} MCQs · shuffled`} icon={ListChecks} onClick={() => setSubview("dsaquiz")} />
-                <Tile label="Timed Sprint" sub="best quiz in your time" icon={Clock} onClick={() => setSubview("timed")} />
-                <Tile label="AI Quiz" sub="generate from a topic" icon={Wand2} onClick={() => setSubview("aiquiz")} />
-                <Tile label="Glossary" sub={`${GLOSSARY.length} key terms`} icon={BookText} onClick={() => setSubview("glossary")} />
-              </div>
-            </div>
-            <div>
-              <div className="flex items-center gap-2 mb-2.5">
-                <span className="text-xs font-semibold uppercase tracking-wide text-stone-400">Flashcard modules</span>
-                <div className="h-px flex-1 bg-stone-200" />
-              </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                {subjectDecks.map((d) => (
-                  <Tile key={d} label={d.replace(/^DSA · /, "")} sub={moduleSub(d)} icon={Layers} onClick={() => setSubview("cards:" + d)} />
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {tab === "practice" && subject === "react" && (
-          <div className="space-y-6">
-            <h1 className="text-2xl font-bold tracking-tight">
-              <span className="font-serif italic text-teal-700">Practice</span> · React
-            </h1>
-            <div>
-              <div className="flex items-center gap-2 mb-2.5">
-                <span className="text-xs font-semibold uppercase tracking-wide text-stone-400">Quizzes</span>
-                <div className="h-px flex-1 bg-stone-200" />
-              </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                <Tile label="React Quiz" sub={`${REACT_QUIZ.length} MCQs · shuffled`} icon={ListChecks} onClick={() => setSubview("reactquiz")} />
-                <Tile label="Timed Sprint" sub="best quiz in your time" icon={Clock} onClick={() => setSubview("timed")} />
-                <Tile label="AI Quiz" sub="generate from a topic" icon={Wand2} onClick={() => setSubview("aiquiz")} />
-              </div>
-            </div>
-
-            <div>
-              <div className="flex items-center gap-2 mb-2.5">
-                <span className="text-xs font-semibold uppercase tracking-wide text-stone-400">Flashcard modules</span>
-                <div className="h-px flex-1 bg-stone-200" />
-              </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                {subjectDecks.map((d) => (
-                  <Tile key={d} label={d.replace(/^React · /, "")} sub={moduleSub(d)} icon={Layers} onClick={() => setSubview("cards:" + d)} />
-                ))}
-              </div>
-            </div>
-
-            <div className="rounded-xl bg-stone-50 border border-stone-200 p-3 text-xs text-stone-500 leading-relaxed">
-              Open any module to flip through its cards or take a deck quiz. After answering a quiz question, tap <span className="font-semibold text-stone-700">Explain with AI</span> for a breakdown.
-            </div>
-          </div>
-        )}
-
-        {tab === "practice" && subject === "german" && (
-          <div className="space-y-6">
-            <h1 className="text-2xl font-bold tracking-tight">
-              <span className="font-serif italic text-teal-700">Practice</span>
-            </h1>
-
-            <div>
-              <div className="flex items-center gap-2 mb-2.5">
-                <span className="text-xs font-semibold uppercase tracking-wide text-stone-400">Drill formats</span>
-                <div className="h-px flex-1 bg-stone-200" />
-              </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                {PRACTICE_TILES.map((t) => (
-                  <Tile key={t.id} label={t.label} sub={t.sub} icon={t.icon} onClick={() => setSubview(t.id)} />
-                ))}
-                <Tile label="Timed Sprint" sub="best quiz in your time" icon={Clock} onClick={() => setSubview("timed")} />
-                <Tile label="AI Quiz" sub="generate from a topic" icon={Wand2} onClick={() => setSubview("aiquiz")} />
-              </div>
-            </div>
-
-            <div>
-              <div className="flex items-center gap-2 mb-2.5">
-                <span className="text-xs font-semibold uppercase tracking-wide text-stone-400">Flashcard modules</span>
-                <div className="h-px flex-1 bg-stone-200" />
-              </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                {subjectDecks.map((d) => (
-                  <Tile key={d} label={d} sub={moduleSub(d)} icon={Layers} onClick={() => setSubview("cards:" + d)} />
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <div className="flex items-center gap-2 mb-2.5">
-                <span className="text-xs font-semibold uppercase tracking-wide text-stone-400">Mock tests</span>
-                <div className="h-px flex-1 bg-stone-200" />
-              </div>
-              <div className="space-y-2">
-                {[1,2,3,4,5].map((n) => (
-                  <button key={n} onClick={() => setSubview("test:" + n)}
-                    className="w-full flex items-center gap-3 rounded-2xl border border-stone-200 bg-white p-4 hover:border-teal-300 hover:shadow-sm transition-all text-left">
-                    <div className="w-9 h-9 rounded-xl bg-teal-600 text-white flex items-center justify-center font-bold">{n}</div>
-                    <div className="flex-1">
-                      <div className="font-semibold text-stone-800 text-sm">Test {n}</div>
-                      <div className="text-xs text-stone-400">30 MCQs · 6 sections · randomized</div>
-                    </div>
-                    <ChevronRight size={16} className="text-stone-300" />
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Saved quizzes — shared across every subject (incl. future ones) */}
-        {tab === "practice" && (data.savedQuizzes || []).some((qz) => qz.subject === subject) && (
-          <div className="mt-6">
-            <div className="flex items-center gap-2 mb-2.5">
-              <span className="text-xs font-semibold uppercase tracking-wide text-stone-400">Saved quizzes</span>
-              <div className="h-px flex-1 bg-stone-200" />
-              <span className="text-[10px] text-stone-300">made with the AI tutor</span>
-            </div>
-            <div className="space-y-2">
-              {(data.savedQuizzes || []).filter((qz) => qz.subject === subject).map((qz) => (
-                <div key={qz.id} className="flex items-center gap-3 rounded-2xl border border-stone-200 bg-white p-3.5">
-                  <div className="w-9 h-9 rounded-xl bg-violet-600 text-white flex items-center justify-center shrink-0"><ListChecks size={16} /></div>
-                  <div className="flex-1 min-w-0">
-                    <div className="font-semibold text-stone-800 text-sm truncate">{qz.name}</div>
-                    <div className="text-xs text-stone-400">{qz.questions.length} questions · {new Set(qz.questions.map((q) => q.section)).size} chapters</div>
-                  </div>
-                  <button onClick={() => agentActions.playQuiz(qz.questions)} className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-teal-600 text-white px-3 py-1.5 text-xs font-medium hover:bg-teal-700"><Play size={13} /> Play</button>
-                  <button onClick={() => commit((d) => ({ ...d, savedQuizzes: (d.savedQuizzes || []).filter((x) => x.id !== qz.id) }))} title="Delete" className="shrink-0 text-stone-300 hover:text-rose-500"><Trash2 size={15} /></button>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* ─── MANAGE TAB ─── */}
-        {tab === "manage" && (
-          <div className="space-y-6">
-            <h1 className="text-2xl font-bold tracking-tight">
-              <span className="font-serif italic text-teal-700">Manage</span>
-            </h1>
-            <div>
-              <div className="flex items-center gap-2 mb-3">
-                <span className="text-xs font-semibold uppercase tracking-wide text-stone-400">Add cards</span>
-                <div className="h-px flex-1 bg-stone-200" />
-              </div>
-              <AddCards onAdd={addCards} decks={subjectDecks} subjectLabel={subjMeta.label} />
-            </div>
-            <div>
-              <div className="flex items-center gap-2 mb-3">
-                <span className="text-xs font-semibold uppercase tracking-wide text-stone-400">Browse & settings</span>
-                <div className="h-px flex-1 bg-stone-200" />
-              </div>
-              <Browse
-                cards={cards}
-                settings={settings}
-                onDelete={(id) => commit((d) => ({ ...d, cards: d.cards.filter((c) => c.id !== id) }))}
-                onEdit={(id, fields) => commit((d) => ({ ...d, cards: d.cards.map((c) => c.id === id ? { ...c, ...fields } : c) }))}
-                onSettings={(v) => commit((d) => ({ ...d, settings: { ...d.settings, newPerDay: v } }))}
-                onReset={() => commit((d) => ({
-                  ...d,
-                  cards: d.cards.map((c) => (c.subject || "german") === subject
-                    ? { ...c, ease: 2.5, interval: 0, reps: 0, lapses: 0, due: 0, state: "new" } : c),
-                  daily: { day: todayStr(), newDone: 0 },
-                }))}
-                onResetAll={async () => {
-                  await clearData();
-                  commit(() => ({ ...freshData(), subject }));
-                }}
-                subjectLabel={subjMeta.label}
-              />
-            </div>
-
-            <div>
-              <div className="flex items-center gap-2 mb-3">
-                <span className="text-xs font-semibold uppercase tracking-wide text-stone-400">Backup &amp; restore</span>
-                <div className="h-px flex-1 bg-stone-200" />
-              </div>
-              <div className="rounded-2xl border border-stone-200 bg-white px-4 py-3 space-y-3">
-                <div className="flex items-center gap-1.5 text-sm font-semibold text-stone-700"><Database size={14} className="text-teal-600" /> Your progress</div>
-                <p className="text-xs text-stone-400 leading-relaxed">Save a backup file with all your cards and progress, then restore it on any device or after a reset.</p>
-                <div className="flex gap-2">
-                  <Btn onClick={exportData}><Download size={15} /> Export backup</Btn>
-                  <label className="inline-flex items-center justify-center gap-2 rounded-xl text-sm font-medium px-4 py-2.5 bg-white text-stone-700 border border-stone-200 hover:bg-stone-50 cursor-pointer">
-                    <Upload size={15} /> Restore
-                    <input type="file" accept="application/json,.json" className="hidden"
-                      onChange={(e) => { importData(e.target.files && e.target.files[0]); e.target.value = ""; }} />
-                  </label>
-                </div>
-                <p className="text-[11px] text-stone-400">Restoring replaces your current progress with the backup's.</p>
-              </div>
-            </div>
-
-            {installPrompt && (
-              <div>
-                <div className="flex items-center gap-2 mb-3">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-stone-400">Install</span>
-                  <div className="h-px flex-1 bg-stone-200" />
-                </div>
-                <div className="rounded-2xl border border-stone-200 bg-white px-4 py-3 space-y-3">
-                  <div className="flex items-center gap-1.5 text-sm font-semibold text-stone-700"><Download size={14} className="text-teal-600" /> Install as an app</div>
-                  <p className="text-xs text-stone-400 leading-relaxed">Add the trainer to your home screen / desktop for a full-screen, offline-capable app.</p>
-                  <Btn kind="primary" onClick={installApp}><Download size={15} /> Install app</Btn>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ─── TUTOR TAB ─── */}
-        {tab === "tutor" && (
-          <div className="space-y-4">
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight">
-                <span className="font-serif italic text-teal-700">AI</span> Tutor
-              </h1>
-              <p className="text-sm text-stone-400 mt-0.5">Ask or tell me to do things in {subjMeta.label} — I can add cards, make quizzes, start studying, and more.</p>
-            </div>
-            <Tutor subjectLabel={subjMeta.label} actions={agentActions} />
-          </div>
-        )}
-
-        {tab === "profile" && (() => {
-          const lvl = levelInfo(game.xp);
-          const quests = [
-            { label: "Review 20 cards", cur: game.daily.reviewed, target: 20 },
-            { label: "Finish a quiz", cur: game.daily.quizzes, target: 1 },
-            { label: "Practice a module", cur: game.daily.modules, target: 1 },
-          ];
-          const allDone = quests.every((q) => q.cur >= q.target);
-          const days = Array.from({ length: 70 }, (_, k) => new Date(Date.now() - (69 - k) * 86400000).toISOString().slice(0, 10));
-          const maxH = Math.max(1, ...days.map((d) => game.history[d] || 0));
-          const heatCol = (n) => n === 0 ? "bg-stone-200" : n >= maxH * 0.66 ? "bg-teal-600" : n >= maxH * 0.33 ? "bg-teal-400" : "bg-teal-200";
-          const unlocked = ACHIEVEMENTS.filter((a) => game.achievements[a.id]).length;
-          return (
-            <div className="space-y-5">
-              <h1 className="text-2xl font-bold tracking-tight"><span className="font-serif italic text-teal-700">Profile</span></h1>
-              <div className="flex items-center gap-3">
-                <div className="w-14 h-14 rounded-2xl bg-teal-50 border border-teal-200 flex items-center justify-center text-3xl">{game.cosmetics.equipped.avatar || DEFAULT_AVATAR}</div>
-                <div className="min-w-0">
-                  <div className="text-lg font-bold text-stone-800 truncate">{data.profile && data.profile.name ? data.profile.name : "You"}</div>
-                  {game.cosmetics.equipped.title && <div className="text-xs font-semibold text-teal-600">{game.cosmetics.equipped.title}</div>}
-                  {data.profile && data.profile.email && <div className="text-xs text-stone-400 truncate">{data.profile.email}</div>}
-                </div>
-              </div>
-              <XpStrip game={game} onProfile={() => {}} />
-
-              <div className="grid grid-cols-3 gap-2.5">
-                <div className="rounded-2xl border border-stone-200 bg-white p-3 text-center"><div className="text-2xl font-bold text-orange-500">🔥 {streakCount}</div><div className="text-[11px] text-stone-400 mt-0.5">streak · best {game.longestStreak}</div></div>
-                <div className="rounded-2xl border border-stone-200 bg-white p-3 text-center"><div className="text-2xl font-bold text-teal-600">{game.stats.reviews}</div><div className="text-[11px] text-stone-400 mt-0.5">reviews</div></div>
-                <div className="rounded-2xl border border-stone-200 bg-white p-3 text-center"><div className="text-2xl font-bold text-stone-700">{unlocked}/{ACHIEVEMENTS.length}</div><div className="text-[11px] text-stone-400 mt-0.5">trophies</div></div>
-              </div>
-
-              {/* leaderboard / join */}
-              <div>
-                <div className="flex items-center gap-2 mb-2.5"><span className="text-xs font-semibold uppercase tracking-wide text-stone-400">Leaderboard</span><div className="h-px flex-1 bg-stone-200" /></div>
-                {data.profile && data.profile.email
-                  ? <Leaderboard meKey={emailKey(data.profile.email)} />
-                  : <JoinLeaderboard onJoin={setProfile} />}
-              </div>
-
-              {/* admin panel */}
-              {data.profile && data.profile.email === ADMIN_EMAIL && (
-                <div>
-                  <div className="flex items-center gap-2 mb-2.5"><span className="text-xs font-semibold uppercase tracking-wide text-rose-400 inline-flex items-center gap-1"><Crown size={13} /> Admin · all users</span><div className="h-px flex-1 bg-stone-200" /></div>
-                  <AdminPanel />
-                </div>
-              )}
-
-              {/* daily quests */}
-              <div>
-                <div className="flex items-center gap-2 mb-2.5"><span className="text-xs font-semibold uppercase tracking-wide text-stone-400">Daily quests</span><div className="h-px flex-1 bg-stone-200" /></div>
-                <div className="rounded-2xl border border-stone-200 bg-white p-4 space-y-3">
-                  {quests.map((q) => (
-                    <div key={q.label}>
-                      <div className="flex justify-between text-xs mb-1"><span className={q.cur >= q.target ? "text-teal-700 font-medium" : "text-stone-600"}>{q.cur >= q.target ? "✓ " : ""}{q.label}</span><span className="text-stone-400">{Math.min(q.cur, q.target)}/{q.target}</span></div>
-                      <div className="h-2 rounded-full bg-stone-200 overflow-hidden"><div className="h-full bg-teal-500 transition-all" style={{ width: `${Math.min(100, (q.cur / q.target) * 100)}%` }} /></div>
-                    </div>
-                  ))}
-                  <button disabled={!allDone || game.daily.claimed}
-                    onClick={() => { commit((d) => ({ ...d, game: { ...d.game, coins: d.game.coins + 50, xp: d.game.xp + 30, daily: { ...d.game.daily, claimed: true } } })); setCelebrate((c) => [...c, { kind: "achievement", a: { name: "Daily goals complete!", desc: "+50 coins, +30 XP", icon: "✅", tier: "gold", xp: 30, coins: 50 } }]); if (game.sound) playSfx("levelup"); }}
-                    className="w-full rounded-xl bg-teal-600 text-white py-2.5 text-sm font-semibold hover:bg-teal-700 disabled:opacity-40 disabled:bg-stone-300">
-                    {game.daily.claimed ? "Claimed today ✓" : allDone ? "Claim 50 🪙 + 30 XP" : "Complete all quests to claim"}
-                  </button>
-                </div>
-              </div>
-
-              {/* trophy case */}
-              <div>
-                <div className="flex items-center gap-2 mb-2.5"><span className="text-xs font-semibold uppercase tracking-wide text-stone-400">Trophy case</span><div className="h-px flex-1 bg-stone-200" /></div>
-                <div className="grid grid-cols-2 gap-2.5">
-                  {ACHIEVEMENTS.map((a) => {
-                    const got = game.achievements[a.id];
-                    return (
-                      <div key={a.id} className={`rounded-xl border p-3 flex items-center gap-2.5 ${got ? "bg-white border-stone-200" : "bg-stone-50 border-stone-200 opacity-60"}`}>
-                        <div className={`shrink-0 w-9 h-9 rounded-xl flex items-center justify-center text-lg ${got ? "" : "grayscale"}`}>{got ? a.icon : "🔒"}</div>
-                        <div className="min-w-0"><div className="text-sm font-semibold text-stone-800 truncate">{a.name}</div><div className="text-[11px] text-stone-400 leading-tight">{a.desc}</div></div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* activity heatmap */}
-              <div>
-                <div className="flex items-center gap-2 mb-2.5"><span className="text-xs font-semibold uppercase tracking-wide text-stone-400">Activity · last 10 weeks</span><div className="h-px flex-1 bg-stone-200" /></div>
-                <div className="rounded-2xl border border-stone-200 bg-white p-3">
-                  <div className="grid grid-rows-7 grid-flow-col gap-1 w-max">
-                    {days.map((d) => <div key={d} title={`${d}: ${game.history[d] || 0} reviews`} className={`w-3.5 h-3.5 rounded-sm ${heatCol(game.history[d] || 0)}`} />)}
-                  </div>
-                </div>
-              </div>
-
-              {/* shop */}
-              <div>
-                <div className="flex items-center gap-2 mb-2.5"><span className="text-xs font-semibold uppercase tracking-wide text-stone-400">Shop · spend coins 🪙</span><div className="h-px flex-1 bg-stone-200" /></div>
-                <div className="grid grid-cols-2 gap-2.5">
-                  {SHOP_ITEMS.map((it) => {
-                    const owned = (game.cosmetics.owned || []).includes(it.id);
-                    const equipped = game.cosmetics.equipped[it.type] === it.value;
-                    return (
-                      <div key={it.id} className="rounded-xl border border-stone-200 bg-white p-3 flex items-center gap-2.5">
-                        <div className="shrink-0 w-9 h-9 rounded-xl bg-stone-50 border border-stone-200 flex items-center justify-center text-lg">{it.type === "avatar" ? it.value : "🏷️"}</div>
-                        <div className="flex-1 min-w-0">
-                          <div className="text-sm font-semibold text-stone-800 truncate">{it.name}</div>
-                          {owned
-                            ? <button onClick={() => equipItem(it)} className={`text-xs font-medium ${equipped ? "text-teal-600" : "text-stone-400 hover:text-teal-600"}`}>{equipped ? "✓ Equipped" : "Equip"}</button>
-                            : <button onClick={() => buyItem(it)} disabled={game.coins < it.cost} className="text-xs font-medium text-amber-600 hover:text-amber-700 disabled:text-stone-300">🪙 {it.cost}</button>}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* account */}
-              <div>
-                <div className="flex items-center gap-2 mb-2.5"><span className="text-xs font-semibold uppercase tracking-wide text-stone-400">Account</span><div className="h-px flex-1 bg-stone-200" /></div>
-                <div className="rounded-2xl border border-stone-200 bg-white p-4 space-y-3">
-                  <div className="text-sm"><span className="text-stone-400">Signed in as</span> <span className="font-semibold text-stone-800">{(data.profile && data.profile.email) || "—"}</span></div>
-                  <div className="flex gap-2">
-                    <Btn onClick={signOut}><RotateCcw size={14} /> Switch account</Btn>
-                    <Btn kind="danger" onClick={signOut}>Sign out</Btn>
-                  </div>
-                  <p className="text-[11px] text-stone-400">Progress is synced to the cloud under your email and restored when you sign back in.</p>
-                </div>
-              </div>
-            </div>
-          );
-        })()}
-      </div>
-
-      {/* ─── BOTTOM NAV ─── */}
-      <div className={`fixed bottom-0 left-0 right-0 border-t backdrop-blur-sm ${dark ? "border-stone-700 bg-stone-900/95" : "border-stone-200 bg-white/95"}`}>
-        <div className="mx-auto max-w-xl flex">
-          {[
-            { id: "study",    icon: Brain,        label: "Study",    badge: dueTotal > 0 ? dueTotal : null },
-            { id: "practice", icon: Target,       label: "Practice", badge: null },
-            { id: "tutor",    icon: MessageCircle, label: "Tutor",    badge: null },
-            { id: "profile",  icon: Trophy,       label: "Profile",  badge: null },
-            { id: "manage",   icon: Settings,     label: "Manage",   badge: null },
-          ].map(({ id, icon: Icon, label, badge }) => (
-            <button key={id} onClick={() => { setSubview(null); setSession(null); setTab(id); }}
-              className={`flex-1 flex flex-col items-center gap-1 py-3 relative transition-colors ${tab === id ? "text-teal-600" : "text-stone-400 hover:text-stone-600"}`}>
-              <div className="relative">
-                <Icon size={22} />
-                {badge && (
-                  <span className="absolute -top-1.5 -right-2 min-w-[16px] h-4 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center px-0.5">
-                    {badge > 99 ? "99+" : badge}
-                  </span>
-                )}
-              </div>
-              <span className="text-[11px] font-medium">{label}</span>
-              {tab === id && <div className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 rounded-full bg-teal-600" />}
-            </button>
-          ))}
-        </div>
-      </div>
+      </nav>
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <MotionConfig reducedMotion="user">
+      <AppInner />
+    </MotionConfig>
   );
 }

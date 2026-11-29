@@ -1,14 +1,43 @@
 {
-  "name": "German & React Trainer",
-  "short_name": "Trainer",
-  "description": "Spaced-repetition flashcards for German & React, with AI explanations, quizzes, and a tutor.",
+  "id": "/",
+  "name": "AlgoLingo · Interactive CS & Sem 3 Study Workbench",
+  "short_name": "AlgoLingo",
+  "description": "Interactive C++17 DSA visual traces, 100 HackerRank and LeetCode problems, Semester 3 CS labs, plus German A1, React and Aptitude.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#f5f5f4",
-  "theme_color": "#0d9488",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "any",
+  "background_color": "#F7F5F0",
+  "theme_color": "#C84317",
+  "categories": ["education", "developer", "productivity"],
   "icons": [
-    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Learn",
+      "short_name": "Learn",
+      "description": "Open your interactive study curriculum",
+      "url": "/?tab=learn",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Code 100 Arena",
+      "short_name": "Code 100",
+      "description": "Solve 50 HackerRank and 50 LeetCode problems in C++17",
+      "url": "/?tab=practice",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "20 Visual Labs",
+      "short_name": "Visual Labs",
+      "description": "Step through interactive algorithm and systems labs",
+      "url": "/?tab=labs",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
   ]
 }
