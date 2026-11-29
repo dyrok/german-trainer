@@ -10,6 +10,11 @@
  *  - Simple, concrete beginner explanations paired with code/blueprint line checks.
  */
 
+import {
+  PLACEPREDICT_COURSE,
+  PLACEPREDICT_MIXED_BLITZ,
+} from "./placePredictCurriculum.js";
+
 const mkStory = (badge, heading, plain, visual, takeaway) => ({
   kind: "story",
   badge,
@@ -5557,6 +5562,7 @@ served = joblib.load(model_path)`,
       },
     ],
   },
+  placepredict: PLACEPREDICT_COURSE,
 };
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -5933,6 +5939,7 @@ export function buildSem3MixedBlitz(subjectId) {
         },
       ],
     },
+    placepredict: PLACEPREDICT_MIXED_BLITZ,
   };
   return configs[subjectId] || configs.ml;
 }

@@ -31,6 +31,10 @@ import {
   ML_MODULE_CARDS,
   buildSem3MixedBlitz,
 } from "./data/sem3Curriculum.js";
+import {
+  PLACEPREDICT_QUIZ,
+  PLACEPREDICT_MODULE_CARDS,
+} from "./data/placePredictCurriculum.js";
 import { CODING_PROBLEMS } from "./data/codingProblems.js";
 import { RenderVisualizer, VisualLabsGallery, VISUALIZERS, VISUALIZER_LIST } from "./components/visualizers/VisualizerRegistry.jsx";
 import { AlgoMascot, StudioAvatarToken, DuoBtn, DuoProgressBar, HeartsPill, StreakPill, GemsPill } from "./components/duolingo/Mascot.jsx";
@@ -223,6 +227,7 @@ function seedSem3Cards() {
     ...AI_MODULE_CARDS.map(([deck, q, a], i) => newCard(q, a, deck, null, "sai" + i, "ai")),
     ...SEPM_MODULE_CARDS.map(([deck, q, a], i) => newCard(q, a, deck, null, "ssep" + i, "sepm")),
     ...ML_MODULE_CARDS.map(([deck, q, a], i) => newCard(q, a, deck, null, "sml" + i, "ml")),
+    ...PLACEPREDICT_MODULE_CARDS.map(([deck, q, a], i) => newCard(q, a, deck, null, "spp" + i, "placepredict")),
   ];
 }
 
@@ -366,12 +371,14 @@ function makeAptitudeQuiz(n = 15) { return makeBankQuiz(APTITUDE_QUIZ, "Aptitude
 function makeAiQuiz(n = 15) { return makeBankQuiz(AI_QUIZ, "AI & Prompt Eng", n); }
 function makeSepmQuiz(n = 15) { return makeBankQuiz(SEPM_QUIZ, "SEPM", n); }
 function makeMlQuiz(n = 15) { return makeBankQuiz(ML_QUIZ, "Machine Learning", n); }
+function makePlacePredictQuiz(n = 15) { return makeBankQuiz(PLACEPREDICT_QUIZ, "PlacePredict", n); }
 
 const SUBJECTS = {
   dsa: { id: "dsa", label: "C++ DSA (1 & 2)", sub: "C++17 & STL · Visual", icon: Binary, badge: "C++" },
+  placepredict: { id: "placepredict", label: "PlacePredict (Project)", sub: "90-min ML deep dive · Live app", icon: GraduationCap, badge: "PP" },
+  ml: { id: "ml", label: "Machine Learning", sub: "Sklearn · Reg · Clf · KMeans · PCA", icon: LineChart, badge: "ML" },
   ai: { id: "ai", label: "AI Tools & Prompting", sub: "CO1–CO5 · Workflows · Ethics", icon: Wand2, badge: "AI" },
   sepm: { id: "sepm", label: "SEPM (Sem 3)", sub: "SDLC · SRS · UML · CPM · Scrum", icon: CheckSquare, badge: "SE" },
-  ml: { id: "ml", label: "Machine Learning", sub: "Sklearn · Reg · Clf · KMeans · PCA", icon: LineChart, badge: "ML" },
   german: { id: "german", label: "German A1", sub: "Deutsch lernen", icon: Languages, badge: "DE" },
   react: { id: "react", label: "React", sub: "Frontend & Hooks", icon: Atom, badge: "RE" },
   aptitude: { id: "aptitude", label: "Aptitude", sub: "Quant · DILR", icon: Calculator, badge: "QA" },
@@ -821,6 +828,8 @@ function subjectCourse(subject, userCards = []) {
     SEPM_MODULE_CARDS.forEach(([c, q, a]) => add(c, `${q} — ${a}`));
   } else if (subject === "ml") {
     ML_MODULE_CARDS.forEach(([c, q, a]) => add(c, `${q} — ${a}`));
+  } else if (subject === "placepredict") {
+    PLACEPREDICT_MODULE_CARDS.forEach(([c, q, a]) => add(c, `${q} — ${a}`));
   }
   userCards.forEach((c) => add(c.deck || "General", `${c.front} — ${c.back}`));
   return byCh;
@@ -1668,6 +1677,8 @@ function TimedQuiz({ subject, subjectLabel, onAddMissed, onGame }) {
           ? makeSepmQuiz(n)
           : subject === "ml"
           ? makeMlQuiz(n)
+          : subject === "placepredict"
+          ? makePlacePredictQuiz(n)
           : subject === "aptitude"
           ? makeAptitudeQuiz(n)
           : buildTest().slice(0, n);
@@ -1828,6 +1839,8 @@ function Tutor({ subjectLabel, actions }) {
     ? ["Why do vague AI prompts go sideways? Show a real example", "Walk me through a safety check before AI sends an email", "Quiz me on spotting AI hallucinations"]
     : subjectLabel.includes("SEPM")
     ? ["Explain Critical Path like cooking a big dinner", "Compare Agile vs Waterfall with a house-building story", "Quiz me on project planning basics"]
+    : subjectLabel.includes("PlacePredict")
+    ? ["Grill me with Sir Karan's hardest PlacePredict viva questions", "Explain the Salary Trap and target leakage in simple words", "Walk me through the 5-Fold CV and gender check results"]
     : subjectLabel.includes("Machine Learning")
     ? ["Explain overfitting like memorizing last year's exam sheet", "Why do we scale numbers before comparing heights and salaries?", "Quiz me on ML fundamentals"]
     : subjectLabel === "React"
@@ -2148,6 +2161,10 @@ function AppInner() {
     (async () => {
       let d = migrate(await loadData());
       if (d.daily.day !== todayStr()) d = { ...d, daily: { day: todayStr(), newDone: 0 } };
+      try {
+        const subjParam = new URLSearchParams(window.location.search).get("subject");
+        if (subjParam && SUBJECTS[subjParam]) d = { ...d, subject: subjParam };
+      } catch {}
       if (d.settings?.dark) setDark(d.settings.dark);
       setPersistent(hasStore());
       setData(d);
@@ -2469,6 +2486,7 @@ function AppInner() {
     else if (subview === "aimcq") { title = "AI & Prompt Engineering Quiz"; content = <Exam make={() => makeAiQuiz(15)} subjectLabel="AI & Prompting" onAddMissed={addMissed} onGame={gameEvent} />; }
     else if (subview === "sepmmcq") { title = "SEPM Syllabus Quiz (Mod I–V)"; content = <Exam make={() => makeSepmQuiz(15)} subjectLabel="SEPM" onAddMissed={addMissed} onGame={gameEvent} />; }
     else if (subview === "mlmcq") { title = "ML Fundamentals Quiz (Mod I–IX)"; content = <Exam make={() => makeMlQuiz(15)} subjectLabel="Machine Learning" onAddMissed={addMissed} onGame={gameEvent} />; }
+    else if (subview === "placepredictmcq") { title = "PlacePredict Viva & Mastery Quiz"; content = <Exam make={() => makePlacePredictQuiz(15)} subjectLabel="PlacePredict" onAddMissed={addMissed} onGame={gameEvent} />; }
     else if (subview === "alllabs") { title = `${VISUALIZER_LIST.length} Interactive Visual Labs`; content = <VisualLabsGallery onOpenViz={(vid) => setSubview("viz:" + vid)} />; }
     else if (subview === "aptquiz") { title = "Aptitude Quiz"; content = <Exam make={() => makeAptitudeQuiz(15)} subjectLabel="Aptitude" onAddMissed={addMissed} onGame={gameEvent} />; }
     else if (subview === "aptsolve") { title = "Solve Problems"; content = <SolveSet problems={APTITUDE_PROBLEMS} onGame={gameEvent} solved={data.aptSolved || {}} onSolved={(k) => commit((d) => ({ ...d, aptSolved: { ...(d.aptSolved || {}), [k]: 1 } }))} />; }
@@ -2557,7 +2575,14 @@ function AppInner() {
   ];
 
   const sem3Course = SEM3_CURRICULUM[subject] || null;
-  const sem3LabId = subject === "ai" ? "promptlab" : subject === "sepm" ? "sepmlab" : "mllab";
+  const sem3LabId =
+    subject === "ai"
+      ? "promptlab"
+      : subject === "sepm"
+      ? "sepmlab"
+      : subject === "placepredict"
+      ? "placepredictlab"
+      : "mllab";
 
   const nextActiveLesson = (() => {
     if (sem3Course) {
@@ -3225,7 +3250,7 @@ function AppInner() {
                         {sem3Course.badge} mixed drill (+40 XP)
                       </div>
                       <div className="text-xs text-[var(--text-secondary)] mt-0.5">
-                        True/false, match pairs, predict, fill-blank, and ordering across all 5 CO units
+                        True/false, match pairs, predict, fill-blank, and ordering across all 5 units
                       </div>
                     </div>
                     <ChevronRight size={16} strokeWidth={1.5} className="text-[var(--text-muted)] shrink-0" />
@@ -3240,13 +3265,13 @@ function AppInner() {
                     />
                     <Tile
                       label="Syllabus MCQ quiz"
-                      sub={`${(subject === "ai" ? AI_QUIZ : subject === "sepm" ? SEPM_QUIZ : ML_QUIZ).length} questions`}
+                      sub={`${(subject === "ai" ? AI_QUIZ : subject === "sepm" ? SEPM_QUIZ : subject === "placepredict" ? PLACEPREDICT_QUIZ : ML_QUIZ).length} questions`}
                       icon={ListChecks}
                       onClick={() => setSubview(subject + "mcq")}
                     />
                     <Tile label="Timed sprint" sub="Exam countdown mode" icon={Clock} onClick={() => setSubview("timed")} />
                     <Tile label="AI quiz maker" sub="Custom syllabus topic" icon={Wand2} onClick={() => setSubview("aiquiz")} />
-                    <Tile label="All 20 visual labs" sub="DSA, AI, SEPM, and ML" icon={Layers} onClick={() => setSubview("alllabs")} />
+                    <Tile label={`All ${VISUALIZER_LIST.length} visual labs`} sub="DSA, AI, SEPM, ML & PlacePredict" icon={Layers} onClick={() => setSubview("alllabs")} />
                   </div>
 
                   <div className="space-y-2">
@@ -3255,7 +3280,7 @@ function AppInner() {
                       {subjectDecks.map((d) => (
                         <Tile
                           key={d}
-                          label={d.replace(/^(AI|SEPM|ML) · /, "")}
+                          label={d.replace(/^(AI|SEPM|ML|PP) · /, "")}
                           sub={`${deckToStudy[d] || 0} due · ${deckCounts[d]} cards`}
                           icon={Layers}
                           onClick={() => setSubview("cards:" + d)}

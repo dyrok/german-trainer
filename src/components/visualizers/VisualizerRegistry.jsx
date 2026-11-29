@@ -14,6 +14,7 @@ import { AdvLinkedListViz } from "./AdvLinkedListViz.jsx";
 import { TreeTraversalBSTViz, BalancedTreeViz, HeapViz } from "./TreeHeapVisualizers.jsx";
 import { HashingViz, GraphRepViz, GraphAlgoViz } from "./HashGraphVisualizers.jsx";
 import { PromptWorkflowViz, SepmProjectViz, MlFundamentalsViz } from "./Sem3Visualizers.jsx";
+import { PlacePredictViz } from "./PlacePredictVisualizer.jsx";
 
 export const VISUALIZERS = {
   cppglance: {
@@ -44,6 +45,7 @@ export const VISUALIZERS = {
   promptlab: { id: "promptlab", section: "sem3", module: "AI · Hands-on lab", label: "Clear AI recipes & safety gates", sub: "Stop AI from improvising with a 4-stage safety check", icon: Lightbulb, component: PromptWorkflowViz },
   sepmlab: { id: "sepmlab", section: "sem3", module: "Project Mgmt · Lab", label: "Dinner-party bottlenecks", sub: "Spot which delayed task actually pushes launch day", icon: Layers, component: SepmProjectViz },
   mllab: { id: "mllab", section: "sem3", module: "Machine Learning · Lab", label: "Pattern learning vs cramming", sub: "See why memorizing sample answers fails the real test", icon: LineChart, component: MlFundamentalsViz },
+  placepredictlab: { id: "placepredictlab", section: "sem3", module: "Mini-Project · 90 min", label: "PlacePredict live ML studio", sub: "Student simulator, salary leak demo, 5-fold CV & gender audit", icon: Target, component: PlacePredictViz },
 };
 
 export const LAB_EXPLANATIONS = {
@@ -267,6 +269,17 @@ export const LAB_EXPLANATIONS = {
     watchFor: "Watch practice errors drop to zero while real-world test errors spike at Degree 6",
     cppCue: "Pipeline([('sc', StandardScaler()), ('clf', model)]).fit(X_tr, y_tr)",
   },
+  placepredictlab: {
+    character: "byte",
+    analogy: "PlacePredict turns 215 historical student folders into a 100-tree voting committee — dropping salary so nobody cheats from the future.",
+    steps: [
+      "Try the Strong (80/80/75/Yes/85) vs Weak (45/45/50/No/50) presets in the Simulator tab.",
+      "Flip the Salary Trap switch to see why blank salaries cause fake 100% leakage.",
+      "Tap cells in the Confusion Matrix [[10, 3], [2, 28]] and inspect the 5-Fold CV & Gender Audit tabs.",
+    ],
+    watchFor: "Notice 10th, Degree, and 12th marks drive 59.3% of all splits while Recall stays 93.3% even without gender",
+    cppCue: "joblib.dump(best_model, 'models/placepredict_model.pkl')",
+  },
 };
 
 export const VISUALIZER_LIST = Object.values(VISUALIZERS);
@@ -370,7 +383,7 @@ export function VisualLabsGallery({ onOpenViz }) {
           { id: "basics", label: "Start here", badge: 1 },
           { id: "dsa1", label: "Part 1", badge: 5 },
           { id: "dsa2", label: "Part 2", badge: 11 },
-          { id: "sem3", label: "AI, PM & ML", badge: 3 },
+          { id: "sem3", label: "Sem 3 & Projects", badge: 4 },
         ]}
       />
 

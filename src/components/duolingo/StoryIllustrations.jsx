@@ -1200,6 +1200,320 @@ function SceneStudyVsCram() {
   );
 }
 
+/* ── PlacePredict Mini-Project Story Illustrations (10 lessons) ── */
+
+function ScenePpCrystalBall() {
+  return (
+    <SvgFrame label="Student report card folder feeding into an estimated placement dial, not a psychic crystal ball">
+      {/* Left: Student Report Card Folder */}
+      <g transform="translate(26, 28)">
+        <path d="M 0 12 L 46 12 L 56 0 L 146 0 L 146 132 L 0 132 Z" fill={C.paper} stroke={C.ink} strokeWidth="1.8" strokeLinejoin="round" />
+        <text x="73" y="34" textAnchor="middle" fill={C.ink} fontSize="11" fontFamily={FONT} fontWeight="600">Student Folder</text>
+        <text x="73" y="54" textAnchor="middle" fill={C.muted} fontSize="9.5" fontFamily={MONO}>10th: 80% · 12th: 80%</text>
+        <text x="73" y="72" textAnchor="middle" fill={C.muted} fontSize="9.5" fontFamily={MONO}>Degree: 75% · Test: 85%</text>
+        <rect x="20" y="88" width="106" height="24" rx="6" fill={C.blueSoft} stroke={C.blue} strokeWidth="1.3" />
+        <text x="73" y="104" textAnchor="middle" fill={C.blue} fontSize="9.5" fontFamily={FONT} fontWeight="600">12 honest clues</text>
+      </g>
+
+      {/* Arrow */}
+      <path d="M 182 96 L 222 96" stroke={C.accent} strokeWidth="2.2" />
+      <polygon points="228,96 218,90 218,102" fill={C.accent} />
+
+      {/* Right: Studio Probability Dial */}
+      <g transform="translate(238, 22)">
+        <rect x="0" y="0" width="176" height="148" rx="12" fill={C.paper} stroke={C.green} strokeWidth="1.8" />
+        <text x="88" y="24" textAnchor="middle" fill={C.green} fontSize="10.5" fontFamily={FONT} fontWeight="600">PlacePredict Gauge</text>
+        {/* Semi-circle gauge */}
+        <path d="M 38 98 A 50 50 0 0 1 138 98" fill="none" stroke={C.line} strokeWidth="10" strokeLinecap="round" />
+        <path d="M 38 98 A 50 50 0 0 1 124 62" fill="none" stroke={C.green} strokeWidth="10" strokeLinecap="round" />
+        <text x="88" y="96" textAnchor="middle" fill={C.ink} fontSize="17" fontFamily={MONO} fontWeight="600">87%</text>
+        <text x="88" y="122" textAnchor="middle" fill={C.ink} fontSize="10" fontFamily={FONT} fontWeight="600">Likely Placed</text>
+        <text x="88" y="137" textAnchor="middle" fill={C.muted} fontSize="9" fontFamily={FONT}>Estimate, not destiny</text>
+      </g>
+    </SvgFrame>
+  );
+}
+
+function ScenePpSalaryTrap() {
+  return (
+    <SvgFrame label="Paycheck slip stamped dropped as cheating beside a clean pre-interview folder">
+      {/* Left: Paycheck Trap */}
+      <rect x="20" y="20" width="184" height="156" rx="12" fill={C.accentSoft} stroke={C.accent} strokeWidth="1.8" strokeDasharray="5 3" />
+      <text x="112" y="42" textAnchor="middle" fill={C.accent} fontSize="11" fontFamily={FONT} fontWeight="600">The Salary Trap</text>
+      <rect x="40" y="54" width="144" height="58" rx="8" fill={C.paper} stroke={C.accent} strokeWidth="1.5" />
+      <text x="112" y="76" textAnchor="middle" fill={C.ink} fontSize="11" fontFamily={MONO} fontWeight="600">Paycheck: ₹3,00,000</text>
+      <text x="112" y="94" textAnchor="middle" fill={C.muted} fontSize="9.5" fontFamily={FONT}>67 blanks = 100% Not Placed</text>
+      <rect x="64" y="124" width="96" height="24" rx="6" fill={C.accent} />
+      <text x="112" y="140" textAnchor="middle" fill="#FFFFFF" fontSize="10" fontFamily={FONT} fontWeight="600">DROPPED</text>
+      <text x="112" y="166" textAnchor="middle" fill={C.accent} fontSize="9.5" fontFamily={FONT}>Peeking at the future</text>
+
+      <text x="220" y="102" textAnchor="middle" fill={C.muted} fontSize="12" fontFamily={FONT} fontWeight="600">vs</text>
+
+      {/* Right: Clean Clues */}
+      <rect x="236" y="20" width="184" height="156" rx="12" fill={C.paper} stroke={C.green} strokeWidth="1.8" />
+      <text x="328" y="42" textAnchor="middle" fill={C.green} fontSize="11" fontFamily={FONT} fontWeight="600">Honest Clues Only</text>
+      {["Marks (10th, 12th, Deg)", "Test & MBA Scores", "Work Exp & Stream"].map((t, i) => (
+        <g key={t}>
+          <rect x="252" y={56 + i * 30} width="152" height="23" rx="6" fill={C.greenSoft} />
+          <text x="328" y={71 + i * 30} textAnchor="middle" fill={C.ink} fontSize="9.8" fontFamily={FONT} fontWeight="500">{t}</text>
+        </g>
+      ))}
+      <text x="328" y="164" textAnchor="middle" fill={C.green} fontSize="9.5" fontFamily={FONT} fontWeight="600">Zero leakage · 0 blanks</text>
+    </SvgFrame>
+  );
+}
+
+function ScenePpDetectiveEda() {
+  return (
+    <SvgFrame label="Detective comparison showing Placed students averaging 72 percent in 10th vs 58 percent Not Placed">
+      {/* Left: Marks gap */}
+      <rect x="20" y="18" width="192" height="160" rx="12" fill={C.paper} stroke={C.ink} strokeWidth="1.8" />
+      <text x="116" y="38" textAnchor="middle" fill={C.ink} fontSize="10.5" fontFamily={FONT} fontWeight="600">Average 10th Marks</text>
+      {/* Two bars */}
+      <rect x="52" y="96" width="46" height="52" rx="6" fill={C.fill} stroke={C.muted} strokeWidth="1.6" />
+      <text x="75" y="90" textAnchor="middle" fill={C.muted} fontSize="11" fontFamily={MONO} fontWeight="600">58%</text>
+      <text x="75" y="164" textAnchor="middle" fill={C.muted} fontSize="9.5" fontFamily={FONT}>Not Placed</text>
+
+      <rect x="130" y="64" width="46" height="84" rx="6" fill={C.greenSoft} stroke={C.green} strokeWidth="1.8" />
+      <text x="153" y="58" textAnchor="middle" fill={C.green} fontSize="11" fontFamily={MONO} fontWeight="600">72%</text>
+      <text x="153" y="164" textAnchor="middle" fill={C.green} fontSize="9.5" fontFamily={FONT} fontWeight="600">Placed (+14)</text>
+
+      {/* Right: Specialisation doors */}
+      <rect x="228" y="18" width="192" height="160" rx="12" fill={C.paper} stroke={C.ink} strokeWidth="1.8" />
+      <text x="324" y="38" textAnchor="middle" fill={C.ink} fontSize="10.5" fontFamily={FONT} fontWeight="600">Placement by Track</text>
+      <rect x="252" y="58" width="144" height="38" rx="8" fill={C.accentSoft} stroke={C.accent} strokeWidth="1.6" />
+      <text x="266" y="81" fill={C.ink} fontSize="10.5" fontFamily={FONT} fontWeight="600">Mkt&amp;Fin</text>
+      <text x="384" y="81" textAnchor="end" fill={C.accent} fontSize="11" fontFamily={MONO} fontWeight="600">79.2%</text>
+
+      <rect x="252" y="108" width="144" height="38" rx="8" fill={C.fill} stroke={C.line} strokeWidth="1.5" />
+      <text x="266" y="131" fill={C.ink} fontSize="10.5" fontFamily={FONT} fontWeight="600">Mkt&amp;HR</text>
+      <text x="384" y="131" textAnchor="end" fill={C.muted} fontSize="11" fontFamily={MONO} fontWeight="600">55.8%</text>
+      <text x="324" y="166" textAnchor="middle" fill={C.muted} fontSize="9" fontFamily={FONT}>Association, not causation</text>
+    </SvgFrame>
+  );
+}
+
+function ScenePpSortingRoom() {
+  return (
+    <SvgFrame label="Leak-proof sorting room with a balance scale for numbers, light switches for text, and a curtain hiding 43 test students">
+      {/* Train Side (172) */}
+      <rect x="18" y="20" width="276" height="156" rx="12" fill={C.paper} stroke={C.green} strokeWidth="1.8" />
+      <text x="156" y="40" textAnchor="middle" fill={C.green} fontSize="10.5" fontFamily={FONT} fontWeight="600">
+        172 Training Students (Fit Here Only)
+      </text>
+      {/* Balance Scale box */}
+      <rect x="32" y="54" width="116" height="84" rx="9" fill={C.blueSoft} stroke={C.blue} strokeWidth="1.5" />
+      <text x="90" y="76" textAnchor="middle" fill={C.blue} fontSize="10" fontFamily={FONT} fontWeight="600">Balance Scale</text>
+      <text x="90" y="96" textAnchor="middle" fill={C.ink} fontSize="9.5" fontFamily={MONO}>5 percentages</text>
+      <text x="90" y="114" textAnchor="middle" fill={C.muted} fontSize="9" fontFamily={FONT}>StandardScaler</text>
+      {/* Light Switches box */}
+      <rect x="162" y="54" width="118" height="84" rx="9" fill={C.amberSoft} stroke={C.amber} strokeWidth="1.5" />
+      <text x="221" y="76" textAnchor="middle" fill={C.amber} fontSize="10" fontFamily={FONT} fontWeight="600">0/1 Switches</text>
+      <text x="221" y="96" textAnchor="middle" fill={C.ink} fontSize="9.5" fontFamily={MONO}>7 text labels</text>
+      <text x="221" y="114" textAnchor="middle" fill={C.muted} fontSize="9" fontFamily={FONT}>OneHotEncoder</text>
+      <text x="156" y="160" textAnchor="middle" fill={C.muted} fontSize="9.5" fontFamily={FONT}>Sealed inside one Scikit-Learn Pipeline</text>
+
+      {/* Blackout Curtain + 43 Test Students */}
+      <line x1="306" y1="16" x2="306" y2="180" stroke={C.accent} strokeWidth="2.4" strokeDasharray="5 4" />
+      <rect x="318" y="20" width="104" height="156" rx="12" fill={C.fill} stroke={C.accent} strokeWidth="1.8" />
+      <text x="370" y="52" textAnchor="middle" fill={C.accent} fontSize="10.5" fontFamily={FONT} fontWeight="600">Sealed Vault</text>
+      <text x="370" y="92" textAnchor="middle" fill={C.ink} fontSize="22" fontFamily={MONO} fontWeight="600">43</text>
+      <text x="370" y="112" textAnchor="middle" fill={C.muted} fontSize="9.5" fontFamily={FONT}>test students</text>
+      <text x="370" y="148" textAnchor="middle" fill={C.accent} fontSize="9.5" fontFamily={FONT} fontWeight="600">No peeking</text>
+    </SvgFrame>
+  );
+}
+
+function ScenePpThreeJudges() {
+  const judges = [
+    { x: 20, title: "Scorekeeper", sub: "Logistic Reg", score: "89.3% F1", note: "93.8% AUC", col: C.blue, win: false },
+    { x: 158, title: "1 Flowchart", sub: "Decision Tree", score: "79.2% F1", note: "Depth 4", col: C.muted, win: false },
+    { x: 296, title: "100 Voters", sub: "Random Forest", score: "91.8% F1", note: "Winner", col: C.accent, win: true },
+  ];
+  return (
+    <SvgFrame label="Three judging desks comparing Logistic Regression, Decision Tree, and winning 100-tree Random Forest">
+      {judges.map((j) => (
+        <g key={j.title}>
+          <rect
+            x={j.x}
+            y={j.win ? 18 : 30}
+            width="124"
+            height={j.win ? 158 : 146}
+            rx="12"
+            fill={j.win ? C.accentSoft : C.paper}
+            stroke={j.col}
+            strokeWidth={j.win ? 2.2 : 1.6}
+          />
+          {j.win && (
+            <>
+              <rect x={j.x + 28} y="8" width="68" height="20" rx="5" fill={C.accent} />
+              <text x={j.x + 62} y="21" textAnchor="middle" fill="#FFFFFF" fontSize="9.5" fontFamily={FONT} fontWeight="600">Best F1</text>
+            </>
+          )}
+          <text x={j.x + 62} y="56" textAnchor="middle" fill={C.ink} fontSize="11.5" fontFamily={FONT} fontWeight="600">{j.title}</text>
+          <text x={j.x + 62} y="73" textAnchor="middle" fill={C.muted} fontSize="9.5" fontFamily={FONT}>{j.sub}</text>
+          <text x={j.x + 62} y="114" textAnchor="middle" fill={j.win ? C.accent : C.ink} fontSize="16" fontFamily={MONO} fontWeight="600">{j.score}</text>
+          <text x={j.x + 62} y="152" textAnchor="middle" fill={j.win ? C.accent : C.muted} fontSize="10" fontFamily={FONT} fontWeight="600">{j.note}</text>
+        </g>
+      ))}
+    </SvgFrame>
+  );
+}
+
+function ScenePpScorecardCv() {
+  return (
+    <SvgFrame label="Holdout scorecard showing 38 right and 5 wrong next to 5 shuffled cross-validation exams">
+      {/* Left: 4-Room Scorecard */}
+      <rect x="20" y="18" width="194" height="160" rx="12" fill={C.paper} stroke={C.ink} strokeWidth="1.8" />
+      <text x="117" y="38" textAnchor="middle" fill={C.ink} fontSize="10.5" fontFamily={FONT} fontWeight="600">43 Test Students (38 Right)</text>
+      <rect x="34" y="50" width="76" height="52" rx="8" fill={C.greenSoft} stroke={C.green} strokeWidth="1.5" />
+      <text x="72" y="75" textAnchor="middle" fill={C.green} fontSize="16" fontFamily={MONO} fontWeight="600">10</text>
+      <text x="72" y="92" textAnchor="middle" fill={C.ink} fontSize="8.8" fontFamily={FONT}>Not Pl. right</text>
+
+      <rect x="122" y="50" width="76" height="52" rx="8" fill={C.amberSoft} stroke={C.amber} strokeWidth="1.5" />
+      <text x="160" y="75" textAnchor="middle" fill={C.amber} fontSize="16" fontFamily={MONO} fontWeight="600">3</text>
+      <text x="160" y="92" textAnchor="middle" fill={C.ink} fontSize="8.8" fontFamily={FONT}>False hope</text>
+
+      <rect x="34" y="112" width="76" height="52" rx="8" fill={C.accentSoft} stroke={C.accent} strokeWidth="1.5" />
+      <text x="72" y="137" textAnchor="middle" fill={C.accent} fontSize="16" fontFamily={MONO} fontWeight="600">2</text>
+      <text x="72" y="154" textAnchor="middle" fill={C.ink} fontSize="8.8" fontFamily={FONT}>Missed</text>
+
+      <rect x="122" y="112" width="76" height="52" rx="8" fill={C.greenSoft} stroke={C.green} strokeWidth="1.5" />
+      <text x="160" y="137" textAnchor="middle" fill={C.green} fontSize="16" fontFamily={MONO} fontWeight="600">28</text>
+      <text x="160" y="154" textAnchor="middle" fill={C.ink} fontSize="8.8" fontFamily={FONT}>Placed right</text>
+
+      {/* Right: 5 Surprise Exams */}
+      <rect x="230" y="18" width="190" height="160" rx="12" fill={C.paper} stroke={C.green} strokeWidth="1.8" />
+      <text x="325" y="38" textAnchor="middle" fill={C.green} fontSize="10.5" fontFamily={FONT} fontWeight="600">5 Surprise Exams (CV)</text>
+      {["F1: 93.8%", "F2: 90.9%", "F3: 92.1%", "F4: 87.1%", "F5: 92.1%"].map((txt, i) => (
+        <g key={txt}>
+          <rect x="248" y={48 + i * 21} width="154" height="16" rx="4" fill={C.fill} />
+          <rect x="248" y={48 + i * 21} width={[142, 134, 138, 124, 138][i]} height="16" rx="4" fill={C.greenSoft} stroke={C.green} strokeWidth="1" />
+          <text x="325" y={60 + i * 21} textAnchor="middle" fill={C.ink} fontSize="9.2" fontFamily={MONO}>{txt}</text>
+        </g>
+      ))}
+      <text x="325" y="168" textAnchor="middle" fill={C.green} fontSize="9.8" fontFamily={FONT} fontWeight="600">Steady 91.2% ± 2.2% F1</text>
+    </SvgFrame>
+  );
+}
+
+function ScenePpMixingBoard() {
+  const faders = [
+    { x: 64, lbl: "10th %", val: "25%", knobY: 50, col: C.accent },
+    { x: 140, lbl: "Degree %", val: "19%", knobY: 66, col: C.accent },
+    { x: 216, lbl: "12th %", val: "15%", knobY: 78, col: C.accent },
+    { x: 292, lbl: "MBA %", val: "10%", knobY: 98, col: C.blue },
+    { x: 368, lbl: "WorkEx", val: "6%", knobY: 114, col: C.muted },
+  ];
+  return (
+    <SvgFrame label="Studio mixing board showing 10th, Degree, and 12th faders turned highest">
+      <rect x="22" y="18" width="396" height="160" rx="14" fill={C.paper} stroke={C.ink} strokeWidth="1.8" />
+      <text x="220" y="38" textAnchor="middle" fill={C.ink} fontSize="10.5" fontFamily={FONT} fontWeight="600">
+        Top 3 Academic Marks = 59.3% of Forest Splits
+      </text>
+      {faders.map((f) => (
+        <g key={f.lbl}>
+          <line x1={f.x} y1="50" x2={f.x} y2="132" stroke={C.line} strokeWidth="4" strokeLinecap="round" />
+          <line x1={f.x} y1={f.knobY} x2={f.x} y2="132" stroke={f.col} strokeWidth="4" strokeLinecap="round" />
+          <rect x={f.x - 14} y={f.knobY - 7} width="28" height="14" rx="4" fill={C.paper} stroke={f.col} strokeWidth="2" />
+          <text x={f.x} y="150" textAnchor="middle" fill={C.ink} fontSize="9.5" fontFamily={FONT} fontWeight="600">{f.lbl}</text>
+          <text x={f.x} y="164" textAnchor="middle" fill={f.col} fontSize="9.5" fontFamily={MONO} fontWeight="600">{f.val}</text>
+        </g>
+      ))}
+    </SvgFrame>
+  );
+}
+
+function ScenePpFairnessScales() {
+  return (
+    <SvgFrame label="Comparison of model with and without gender next to an educational demo only stamp">
+      <rect x="22" y="22" width="180" height="152" rx="12" fill={C.paper} stroke={C.ink} strokeWidth="1.8" />
+      <text x="112" y="44" textAnchor="middle" fill={C.ink} fontSize="11" fontFamily={FONT} fontWeight="600">Exploratory Check</text>
+      <rect x="36" y="56" width="152" height="36" rx="8" fill={C.fill} stroke={C.line} strokeWidth="1.4" />
+      <text x="112" y="72" textAnchor="middle" fill={C.ink} fontSize="10" fontFamily={FONT} fontWeight="600">With gender: 91.8% F1</text>
+      <text x="112" y="85" textAnchor="middle" fill={C.muted} fontSize="9" fontFamily={MONO}>Recall 93.3% · AUC 92.6%</text>
+
+      <rect x="36" y="102" width="152" height="36" rx="8" fill={C.blueSoft} stroke={C.blue} strokeWidth="1.4" />
+      <text x="112" y="118" textAnchor="middle" fill={C.blue} fontSize="10" fontFamily={FONT} fontWeight="600">No gender: 88.9% F1</text>
+      <text x="112" y="131" textAnchor="middle" fill={C.muted} fontSize="9" fontFamily={MONO}>Recall 93.3% · AUC 91.7%</text>
+
+      <text x="112" y="160" textAnchor="middle" fill={C.muted} fontSize="9" fontFamily={FONT}>Marks drive almost all signal</text>
+
+      {/* Right: Responsible AI Stamp */}
+      <rect x="224" y="22" width="194" height="152" rx="12" fill={C.accentSoft} stroke={C.accent} strokeWidth="1.8" />
+      <circle cx="321" cy="78" r="32" fill={C.paper} stroke={C.accent} strokeWidth="2" strokeDasharray="4 3" />
+      <text x="321" y="75" textAnchor="middle" fill={C.accent} fontSize="10" fontFamily={FONT} fontWeight="600">STUDY</text>
+      <text x="321" y="89" textAnchor="middle" fill={C.accent} fontSize="10" fontFamily={FONT} fontWeight="600">DEMO</text>
+      <text x="321" y="134" textAnchor="middle" fill={C.ink} fontSize="10.5" fontFamily={FONT} fontWeight="600">Not a fairness certificate</text>
+      <text x="321" y="150" textAnchor="middle" fill={C.muted} fontSize="9.5" fontFamily={FONT}>Never use for real hiring</text>
+    </SvgFrame>
+  );
+}
+
+function ScenePpSuitcaseApp() {
+  return (
+    <SvgFrame label="A single joblib suitcase carrying preprocessing and Random Forest straight into the live Streamlit browser app">
+      {/* Suitcase (.pkl) */}
+      <g transform="translate(26, 36)">
+        <rect x="44" y="0" width="44" height="14" rx="5" fill="none" stroke={C.ink} strokeWidth="2" />
+        <rect x="0" y="14" width="132" height="114" rx="12" fill={C.amberSoft} stroke={C.amber} strokeWidth="2" />
+        <text x="66" y="42" textAnchor="middle" fill={C.ink} fontSize="10.5" fontFamily={MONO} fontWeight="600">model.pkl</text>
+        <rect x="14" y="54" width="104" height="22" rx="5" fill={C.paper} stroke={C.ink} strokeWidth="1.2" />
+        <text x="66" y="69" textAnchor="middle" fill={C.ink} fontSize="9" fontFamily={FONT}>Scaler + Encoder</text>
+        <rect x="14" y="84" width="104" height="22" rx="5" fill={C.paper} stroke={C.ink} strokeWidth="1.2" />
+        <text x="66" y="99" textAnchor="middle" fill={C.ink} fontSize="9" fontFamily={FONT}>100-Tree Forest</text>
+      </g>
+
+      {/* Arrow */}
+      <path d="M 168 96 L 210 96" stroke={C.accent} strokeWidth="2.2" />
+      <polygon points="216,96 206,90 206,102" fill={C.accent} />
+      <text x="190" y="84" textAnchor="middle" fill={C.accent} fontSize="9" fontFamily={MONO}>cached</text>
+
+      {/* Streamlit Browser Window */}
+      <g transform="translate(226, 24)">
+        <rect x="0" y="0" width="190" height="144" rx="12" fill={C.paper} stroke={C.ink} strokeWidth="1.8" />
+        <rect x="0" y="0" width="190" height="26" rx="12" fill={C.fill} stroke={C.line} strokeWidth="1" />
+        <circle cx="16" cy="13" r="3.5" fill={C.accent} />
+        <circle cx="28" cy="13" r="3.5" fill={C.amber} />
+        <circle cx="40" cy="13" r="3.5" fill={C.green} />
+        <text x="114" y="16" textAnchor="middle" fill={C.muted} fontSize="8.5" fontFamily={MONO}>placepredicter.streamlit.app</text>
+
+        <text x="95" y="52" textAnchor="middle" fill={C.ink} fontSize="11" fontFamily={FONT} fontWeight="600">PlacePredict Live</text>
+        <rect x="20" y="64" width="150" height="36" rx="8" fill={C.greenSoft} stroke={C.green} strokeWidth="1.5" />
+        <text x="95" y="86" textAnchor="middle" fill={C.green} fontSize="13" fontFamily={MONO} fontWeight="600">94.0% Placed</text>
+        <text x="95" y="122" textAnchor="middle" fill={C.muted} fontSize="9.5" fontFamily={FONT}>Zero train/serve skew</text>
+      </g>
+    </SvgFrame>
+  );
+}
+
+function ScenePpVivaPodium() {
+  const cards = [
+    { x: 24, title: "01 · No Cheating", sub: "Dropped salary", col: C.green },
+    { x: 158, title: "02 · Verified", sub: "5-Fold CV 91.2% F1", col: C.blue },
+    { x: 292, title: "03 · Honest", sub: "215 rows · Demo only", col: C.accent },
+  ];
+  return (
+    <SvgFrame label="Three calm viva defense cue cards ready for examiner questions">
+      <text x="220" y="34" textAnchor="middle" fill={C.ink} fontSize="12" fontFamily={FONT} fontWeight="600">
+        Your 3-Card Viva Defense Kit
+      </text>
+      {cards.map((c) => (
+        <g key={c.title}>
+          <rect x={c.x} y="52" width="124" height="96" rx="12" fill={C.paper} stroke={c.col} strokeWidth="2" />
+          <circle cx={c.x + 62} cy="80" r="14" fill={c.col === C.green ? C.greenSoft : c.col === C.blue ? C.blueSoft : C.accentSoft} stroke={c.col} strokeWidth="1.6" />
+          <polyline points={`${c.x + 56},80 ${c.x + 60},84 ${c.x + 69},75`} fill="none" stroke={c.col} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          <text x={c.x + 62} y="114" textAnchor="middle" fill={C.ink} fontSize="10.5" fontFamily={FONT} fontWeight="600">{c.title}</text>
+          <text x={c.x + 62} y="132" textAnchor="middle" fill={C.muted} fontSize="9.5" fontFamily={FONT}>{c.sub}</text>
+        </g>
+      ))}
+      <text x="220" y="174" textAnchor="middle" fill={C.muted} fontSize="10" fontFamily={FONT}>
+        Demo Strong (80/80/75) vs Weak (45/45/50) live on Streamlit
+      </text>
+    </SvgFrame>
+  );
+}
+
 const LESSON_SCENE_MAP = {
   "u0-l1": SceneGymLockers,
   "u0-l2": SceneGoogleDocVsCopier,
@@ -1228,6 +1542,16 @@ const LESSON_SCENE_MAP = {
   "u10-l1": SceneCoffeeVsMaze,
   "u10-l2": SceneGpsTolls,
   "u10-l3": SceneMountainCabins,
+  "pp-u1-l1": ScenePpCrystalBall,
+  "pp-u1-l2": ScenePpSalaryTrap,
+  "pp-u2-l1": ScenePpDetectiveEda,
+  "pp-u2-l2": ScenePpSortingRoom,
+  "pp-u3-l1": ScenePpThreeJudges,
+  "pp-u3-l2": ScenePpScorecardCv,
+  "pp-u4-l1": ScenePpMixingBoard,
+  "pp-u4-l2": ScenePpFairnessScales,
+  "pp-u5-l1": ScenePpSuitcaseApp,
+  "pp-u5-l2": ScenePpVivaPodium,
 };
 
 const VIZ_SCENE_FALLBACK = {
@@ -1251,6 +1575,7 @@ const VIZ_SCENE_FALLBACK = {
   promptlab: SceneAiRecipeGate,
   sepmlab: SceneDinnerOven,
   mllab: SceneStudyVsCram,
+  placepredictlab: ScenePpCrystalBall,
 };
 
 export function hasStoryIllustration(lessonId, vizId) {

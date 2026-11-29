@@ -2,7 +2,7 @@ import React, { useState, useRef } from "react";
 import { motion } from "framer-motion";
 import {
   BookOpen, Check, Crown, Gift, Play, Trophy,
-  Lock, ArrowRight, Terminal, ChevronDown,
+  Lock, ArrowRight, Terminal, ChevronDown, ExternalLink,
 } from "lucide-react";
 import { DSA_SECTIONS, CPP_BASICS_SECTION, SUBJECT_PATHS } from "../../data/dsaCurriculum.js";
 import { SEM3_CURRICULUM } from "../../data/sem3Curriculum.js";
@@ -46,6 +46,16 @@ const LESSON_STORY_HOOKS = {
   "u10-l1": "Spilled coffee spreads in neat rings; a maze explorer picks one hallway and commits until hitting a dead end.",
   "u10-l2": "GPS routing with toll roads — plus why one shady road that pays you to drive on it breaks normal maps.",
   "u10-l3": "Wiring Wi-Fi across five neighborhoods using the cheapest cables possible without building useless loops.",
+  "pp-u1-l1": "Turning 215 real student report cards into an honest placement probability — with zero psychic crystal-ball claims.",
+  "pp-u1-l2": "Why predicting if someone got hired by peeking at their starting paycheck is hilarious data-leakage cheating.",
+  "pp-u2-l1": "Playing detective on 215 student folders: a 14-point gap in 10th marks and a 79% vs 56% track split.",
+  "pp-u2-l2": "Putting 5 percentages on a balance scale, turning 7 text fields into 0/1 switches, and hiding 43 test students behind a curtain.",
+  "pp-u3-l1": "One picky scorekeeper, one solo flowchart, and a 100-tree voting committee walk into a placement room.",
+  "pp-u3-l2": "Only 5 wrong out of 43 test students — then proving it was not luck with 5 surprise exams (91.2% mean F1).",
+  "pp-u4-l1": "Opening the Random Forest mixing board: three academic marks control 59.3% of every split.",
+  "pp-u4-l2": "Running an honest gender ablation test and knowing why 215 historical rows can never certify hiring fairness.",
+  "pp-u5-l1": "Packing scaling, encoding, and 100 trees into one .pkl suitcase that powers placepredicter.streamlit.app.",
+  "pp-u5-l2": "Crisp 20-second answers to Sir Karan's toughest viva questions plus the Strong vs Weak live demo script.",
 };
 
 const VIZ_STORY_HOOKS = {
@@ -69,6 +79,7 @@ const VIZ_STORY_HOOKS = {
   promptlab: "Give AI a clear recipe and a safety checklist so it stops improvising wild answers.",
   sepmlab: "Why chopping onions faster will not serve dinner sooner if the roast still needs an hour.",
   mllab: "Teaching a computer to spot real patterns instead of memorizing last year's practice test.",
+  placepredictlab: "90-minute walkthrough of Group 09's campus placement ML project — from salary leakage to live Streamlit app.",
 };
 
 export function LearningPath({
@@ -216,7 +227,14 @@ export function LearningPath({
 
   const trackValue = showAllDsa ? "all" : dsaSection;
   const sem3Stats = sem3Course ? statsForSec(sem3Course) : null;
-  const sem3LabId = subject === "ai" ? "promptlab" : subject === "sepm" ? "sepmlab" : "mllab";
+  const sem3LabId =
+    subject === "ai"
+      ? "promptlab"
+      : subject === "sepm"
+      ? "sepmlab"
+      : subject === "placepredict"
+      ? "placepredictlab"
+      : "mllab";
 
   const visibleSections = sem3Course
     ? [
@@ -274,6 +292,16 @@ export function LearningPath({
 
           {sem3Course && (
             <div className="flex items-center gap-2 shrink-0">
+              {sem3Course.liveUrl && (
+                <a
+                  href={sem3Course.liveUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] h-9 px-3 text-xs font-medium text-[var(--accent-primary-ink)] transition-colors"
+                >
+                  Live app <ExternalLink size={14} strokeWidth={1.5} aria-hidden="true" />
+                </a>
+              )}
               <DuoBtn
                 variant="ghost"
                 size="sm"
