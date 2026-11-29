@@ -1,5 +1,5 @@
-// AlgoLingo v10 Service Worker — full offline shell & network-first updates
-const CACHE = "algolingo-v10";
+// AlgoLingo v13 Service Worker — instant cache-first for hashed assets, network-first for HTML shell
+const CACHE = "algolingo-v13";
 const PRECACHE = [
   "/",
   "/index.html",
@@ -34,12 +34,15 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  // HTML navigation: network-first with offline cache fallback so deploys update immediately
   if (req.mode === "navigate") {
     e.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
+          }
           return res;
         })
         .catch(() => caches.match(req).then((r) => r || caches.match("/index.html") || caches.match("/")))
@@ -47,15 +50,36 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  e.respondWith(
-    fetch(req)
-      .then((res) => {
-        if (res && res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
-        }
-        return res;
+  // Hashed Vite assets (/assets/*): immutable cache-first for instant loads & lazy chunks
+  if (url.pathname.startsWith("/assets/")) {
+    e.respondWith(
+      caches.match(req).then((cached) => {
+        if (cached) return cached;
+        return fetch(req).then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
+          }
+          return res;
+        });
       })
-      .catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  // Other same-origin static files (icons, manifest): stale-while-revalidate
+  e.respondWith(
+    caches.match(req).then((cached) => {
+      const networkFetch = fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => cached);
+      return cached || networkFetch;
+    })
   );
 });

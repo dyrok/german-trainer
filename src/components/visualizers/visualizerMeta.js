@@ -1,0 +1,25 @@
+export const VISUALIZER_COUNT = 21;
+
+export const VISUALIZER_LABELS = {
+  cppglance: "Coding symbols decoded",
+  complexity: "How fast does work grow",
+  search: "Phonebook halving vs page-by-page",
+  sorting: "Tidying messy cards",
+  stackqueue: "Plate stacks vs coffee lines",
+  linkedlist: "Scavenger-hunt chains",
+  twopointer: "Two friends closing in",
+  slidingwindow: "The moving picture frame",
+  prefixsuffix: "Car odometer shortcuts",
+  kadane: "Ditching a bad streak",
+  advll: "Conga lines and roundabouts",
+  treebst: "Sorted family trees",
+  balanced: "Self-leveling trees",
+  heap: "ER triage priority board",
+  hashing: "Magic coat-check hooks",
+  graphrep: "Giant map grid vs address book",
+  graphalgo: "Coffee ripples and GPS routes",
+  promptlab: "Clear AI recipes & safety gates",
+  sepmlab: "Dinner-party bottlenecks",
+  mllab: "Pattern learning vs cramming",
+  placepredictlab: "PlacePredict live ML studio",
+};

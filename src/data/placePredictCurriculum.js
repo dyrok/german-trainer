@@ -87,14 +87,14 @@ export const PLACEPREDICT_COURSE = {
             zeroPrereqTag: "Real-life story",
             cards: [
               mkStory(
-                "A data estimate, not a psychic crystal ball",
+                "Estimating placement odds from 215 real seniors",
                 "byte",
                 [
-                  "Every placement season, friends sit around a canteen table guessing who will land an offer first based on marks, internships, and test scores.",
-                  "PlacePredict turns that canteen guessing game into a repeatable math model trained on 215 real student records from the Kaggle Campus Recruitment dataset.",
-                  "Feed in 12 facts known BEFORE interviews — and it outputs a Yes/No guess plus an estimated probability, with an honest warning that data is never destiny.",
+                  "Every batch argues over the same question: do 10th and 12th marks still matter during placements, or is it mostly your degree and work experience?",
+                  "Instead of guessing off rumors, PlacePredict studies 215 real student records from the Kaggle Campus Recruitment dataset and learns how 12 pre-interview facts relate to getting placed.",
+                  "Feed in a student's profile and it outputs a Placed / Not Placed prediction plus an estimated probability — clearly labeled as an educational pattern estimate, never a guarantee.",
                 ],
-                "12 pre-interview clues go in, and an estimated placement chance comes out."
+                "12 pre-interview clues go in, and an estimated placement probability comes out."
               ),
               mkSteps(
                 "How the problem is framed",
@@ -170,14 +170,14 @@ export const PLACEPREDICT_COURSE = {
             zeroPrereqTag: "Real-life story",
             cards: [
               mkStory(
-                "Predicting who got hired by peeking at their paycheck",
+                "Predicting who got hired by checking if they have a paycheck",
                 "rex",
                 [
-                  "Imagine bragging that your crystal ball predicts with 100% accuracy who won a job — because you secretly checked whether they have a monthly paycheck.",
-                  "In this dataset, exactly 67 rows have a blank salary, and every single one of those 67 students is Not Placed. All 148 Placed students have a salary filled in.",
-                  "Even filling blanks with the median would not save you — salary only exists AFTER placement happens. Keeping it is textbook Target Leakage, so PlacePredict drops salary and sl_no completely.",
+                  "Imagine claiming your AI predicts who passed an exam with 100% accuracy — because you fed it a column called 'received_diploma'. That is Data Leakage.",
+                  "In this dataset, 67 students have a blank salary, and all 67 of them are Not Placed. Every Placed student has a salary filled in.",
+                  "Leave salary in (or fill its blanks with 0) and the model cheats by checking 'is salary blank?'. PlacePredict drops both salary and sl_no before training so the model actually has to learn.",
                 ],
-                "Salary is a post-placement clue — peeking at it is cheating from the future."
+                "Dropping salary and sl_no forces the model to learn from 12 real pre-interview clues."
               ),
               mkSteps(
                 "How PlacePredict kills leakage on line one",
@@ -328,14 +328,14 @@ export const PLACEPREDICT_COURSE = {
             zeroPrereqTag: "Real-life story",
             cards: [
               mkStory(
-                "Playing detective with 215 folders before writing a model",
+                "What actually separates the 148 Placed seniors from the 67 Not Placed",
                 "nova",
                 [
-                  "Good detectives inspect the clues before blaming anyone. Opening the 215 folders shows a clear skew right away: 148 students got placed (68.8%) while 67 did not (31.2%).",
-                  "Stack the Placed folders on one desk and Not Placed on another and one clue jumps off the page: Placed students averaged 71.7% in 10th grade versus 57.5% — a 14-point gap, followed by strong gaps in 12th and Degree marks.",
-                  "Even MBA specialisations split visibly (79.2% placed in Mkt&Fin vs 55.8% in Mkt&HR) — though smart data scientists always remind examiners that patterns in one small batch do not prove causation.",
+                  "Before training any model, look at the raw numbers: 148 seniors got placed (68.8%) and 67 did not (31.2%). That 69/31 split means a dumb model that always guesses Placed would still score 69% accuracy.",
+                  "Comparing averages exposes the biggest gap immediately: Placed seniors averaged 71.7% in 10th vs 57.5% for Not Placed (+14.2 points), followed by 12th (+11.5 pts) and Degree (+7.6 pts).",
+                  "Specialisation also splits sharply — Mkt&Fin placed 79.2% vs Mkt&HR's 55.8% — though in one 215-student batch, that is correlation, not proof of causation.",
                 ],
-                "Big score gaps in 10th, 12th, and Degree marks — while MBA and test averages sit much closer."
+                "Placed seniors averaged +14 points higher in 10th, and Mkt&Fin placed 79.2% vs 55.8%."
               ),
               mkSteps(
                 "Key numbers to remember for your presentation",
@@ -412,14 +412,14 @@ export const PLACEPREDICT_COURSE = {
             zeroPrereqTag: "Real-life story",
             cards: [
               mkStory(
-                "A sorting room with a balance scale, light switches, and a blackout curtain",
+                "Lock away 43 test students first, then clean numbers and text",
                 "byte",
                 [
-                  "Computers cannot multiply the word 'Commerce' by 2. So every text category (board, stream, degree type, work experience, specialisation, gender) gets flipped into neat 0/1 light switches via OneHotEncoder.",
-                  "Meanwhile, our 5 percentage columns step onto a balance scale (StandardScaler) so Logistic Regression treats every numeric clue on a fair footing.",
-                  "Most importantly, we lock 43 test students behind a blackout curtain FIRST (stratified 80:20 split), and put the scaler + switches inside a Scikit-Learn Pipeline so they learn averages ONLY from the 172 training students.",
+                  "ML models only understand numbers — they cannot multiply the word 'Commerce' or 'Mkt&Fin'. So OneHotEncoder converts the 7 text columns into 0/1 flags, while StandardScaler puts the 5 percentage columns on a uniform scale.",
+                  "Here is the classic trap: if you run StandardScaler on all 215 rows before splitting, test-set averages leak into your training stats.",
+                  "PlacePredict splits off 43 test students FIRST (80:20 stratified, random_state=42), then seals preprocessing + classifier inside one Pipeline fitted strictly on the 172 training rows.",
                 ],
-                "Split first, scale numbers + flip category switches inside one sealed Pipeline."
+                "Split 172 train / 43 test first, then scale numbers and one-hot encode text inside one Pipeline."
               ),
               mkSteps(
                 "The 4-step leak-proof recipe",
@@ -586,14 +586,14 @@ export const PLACEPREDICT_COURSE = {
             zeroPrereqTag: "Real-life story",
             cards: [
               mkStory(
-                "One cautious scorekeeper, one strict flowchart, and a 100-voter committee",
+                "Same 172 training students, three different algorithms head-to-head",
                 "rex",
                 [
-                  "To avoid betting everything on one guess, PlacePredict hires three totally different judges on the exact same 172 training students — all using class_weight='balanced' so the smaller Not Placed group gets an equal voice.",
-                  "Judge 1 (Logistic Regression) computes a smooth weighted score and is super picky (96.2% Precision, 93.8% ROC AUC) but misses a few placed students (83.3% Recall). Judge 2 (Decision Tree, max_depth=4) asks 4 yes/no flowchart questions and finishes last at 79.2% F1.",
-                  "Judge 3 (Random Forest) averages 100 diverse trees voting together — smoothing out individual quirks to win the bake-off with 91.8% F1, 88.4% Accuracy, and 93.3% Recall.",
+                  "Rather than blindly picking one algorithm, PlacePredict tests three distinct models on the exact same 172 training rows — all using class_weight='balanced' so the smaller Not Placed class gets equal weight.",
+                  "Logistic Regression builds one smooth weighted formula (96.2% precision, 89.3% F1, 93.8% ROC AUC). A single Decision Tree (max_depth=4) asks 4 sequential yes/no splits and lags at 79.2% F1.",
+                  "Random Forest lets 100 trees vote together — smoothing out single-tree mistakes to win on our target metric with 91.8% F1, 88.4% accuracy, and 93.3% recall.",
                 ],
-                "100 trees voting together outscore one lone Decision Tree by +12.6 F1 points."
+                "Random Forest (100 trees voting) wins at 91.8% F1, ahead of Logistic (89.3%) and Decision Tree (79.2%)."
               ),
               mkSteps(
                 "Compare the exact scoreboard cleanly",
@@ -673,14 +673,14 @@ export const PLACEPREDICT_COURSE = {
             zeroPrereqTag: "Real-life story",
             cards: [
               mkStory(
-                "Checking where the 5 mistakes happened — then giving 5 surprise tests",
+                "38 right out of 43 — then proven across 5 shuffled test folds",
                 "nova",
                 [
-                  "Out of 43 unseen test students, Random Forest got 38 right (28 Placed caught + 10 Not Placed caught) and made just 5 mistakes: 3 False Positives ('false hope') and 2 False Negatives ('missed talent').",
-                  "A sharp examiner will immediately ask: '43 students is tiny — what if you just got lucky on that one random split?'",
-                  "That is why the Improved Submission runs 5-Fold Stratified Cross-Validation — shuffling all 215 students into 5 different exams! Random Forest holds rock-steady at 91.2% mean F1 (±2.2%) and 93.0% mean ROC AUC.",
+                  "On the 43 unseen test students, Random Forest got 38 right (28 Placed caught, 10 Not Placed caught) and made 5 errors: 3 False Positives (false hope) and 2 False Negatives (missed placed students).",
+                  "Any sharp examiner will ask: '43 test students is tiny — what if you just got a lucky split?'",
+                  "So PlacePredict runs 5-Fold Stratified Cross-Validation, rotating the 20% test slice across all 215 students five times. F1 holds steady at 91.2% (±2.2%), proving the holdout score was not a fluke.",
                 ],
-                "38 right, 5 wrong on holdout — and steady 91.2% F1 across all 5 cross-validation exams."
+                "Holdout CM [[10, 3], [2, 28]] plus 5 rotating test folds averaging 91.2% ± 2.2% F1."
               ),
               mkSteps(
                 "Decode the 4 numbers + 5-fold CV",
@@ -830,14 +830,14 @@ export const PLACEPREDICT_COURSE = {
             zeroPrereqTag: "Real-life story",
             cards: [
               mkStory(
-                "A studio mixing board where three academic faders dominate the mix",
+                "Three school marks drive 59.3% of the entire Random Forest",
                 "byte",
                 [
-                  "Ever wonder what those 100 decision trees actually whisper about behind closed doors? Scikit-Learn lets us inspect the mixing board via feature_importances_.",
-                  "Three volume faders tower over everything else: 10th % (25.2%), Degree % (18.7%), and 12th % (15.4%) — together accounting for 59.3% of the model's split power.",
-                  "MBA % (10.1%), employability test (7.2%), work experience (~5.8% combined), and specialisation (~4.2% combined) play supporting harmony. And remember: high importance tells us what the trees split on, NOT that marks alone cause hiring.",
+                  "Pulling feature_importances_ out of our 100-tree Random Forest reveals exactly which columns did the heavy lifting across all 21 encoded features.",
+                  "10th % leads at 25.2%, followed by Degree % (18.7%) and 12th % (15.4%) — meaning those three marks alone account for 59.3% of the model's split power.",
+                  "MBA % (10.1%), employability test (7.2%), work experience (~5.8%), and specialisation (~4.2%) contribute the rest. Remember: split importance shows what the trees used, NOT causal proof.",
                 ],
-                "Three academic marks account for 59.3% of the Random Forest's split importance."
+                "10th (25.2%), Degree (18.7%), and 12th (15.4%) together account for 59.3% of split importance."
               ),
               mkSteps(
                 "How PlacePredict extracts readable feature names",
@@ -909,14 +909,14 @@ export const PLACEPREDICT_COURSE = {
             zeroPrereqTag: "Real-life story",
             cards: [
               mkStory(
-                "Just because a column nudges test accuracy does not mean it belongs in real hiring",
+                "What happens when we drop the gender column completely",
                 "nova",
                 [
-                  "Historical datasets quietly soak up past human habits — including bias. Because the Kaggle CSV includes a `gender` column, Group 09 ran an honest ablation experiment: train the exact same Random Forest WITH gender vs WITHOUT gender.",
-                  "With gender, holdout F1 is 91.8% (88.4% Acc). Dropping gender keeps Recall identical at 93.3% and ROC AUC nearly identical at 91.7%, while F1 dips slightly to 88.9% (83.7% Acc — just 2 extra mistakes on 43 rows).",
-                  "Here is the grown-up ML insight: removing a sensitive column does NOT automatically certify fairness (other columns can still act as proxies), and a 215-row student demo must NEVER make real employment decisions.",
+                  "Because the Kaggle CSV includes a gender column, Group 09 ran a direct ablation experiment: train the exact same Random Forest WITH gender vs WITHOUT gender.",
+                  "Removing gender keeps Recall identical at 93.3% and ROC AUC nearly unchanged (92.6% → 91.7%), while F1 moves slightly from 91.8% to 88.9% (just 2 extra errors on 43 rows).",
+                  "Key lesson: dropping one sensitive column does NOT certify fairness (proxies can still exist), and a 215-row historical student model must never make real hiring decisions.",
                 ],
-                "Testing with vs without gender sparks honest discussion — not a fake fairness badge."
+                "With vs without gender keeps Recall locked at 93.3% — exploratory audit only, never for real hiring."
               ),
               mkSteps(
                 "Four responsible-AI points to nail in any review",
@@ -1060,14 +1060,14 @@ export const PLACEPREDICT_COURSE = {
             zeroPrereqTag: "Real-life story",
             cards: [
               mkStory(
-                "Packing the scale, switches, and 100 judges into one suitcase",
+                "Saving the whole Pipeline into one .pkl file so the live app matches training",
                 "byte",
                 [
-                  "Imagine training a brilliant chef in one kitchen, then flying them to a live restaurant without their measuring cups or spice labels. That bug — called train/serve skew — breaks tons of student ML apps.",
-                  "PlacePredict prevents it by packing the ENTIRE Pipeline (StandardScaler + OneHotEncoder + 100-tree Random Forest) into one joblib suitcase: models/placepredict_model.pkl.",
-                  "In app.py, @st.cache_resource unpacks that suitcase once, st.form collects all 12 validated inputs (0–100%), and one click serves an instant probability bar at placepredicter.streamlit.app.",
+                  "A super common bug in student ML projects is train/serve skew: you scale numbers during training, then feed raw unscaled form inputs into the web app and get garbage predictions.",
+                  "PlacePredict avoids it by saving the ENTIRE Pipeline (StandardScaler + OneHotEncoder + 100-tree Random Forest) into one file: models/placepredict_model.pkl via joblib.",
+                  "In app.py, @st.cache_resource loads that 535 KB file once, st.form validates all 12 inputs between 0 and 100, and one click displays the live probability at placepredicter.streamlit.app.",
                 ],
-                "One .pkl file carries preprocessing + model straight into the live Streamlit form."
+                "models/placepredict_model.pkl carries preprocessing + Random Forest straight into Streamlit."
               ),
               mkSteps(
                 "How app.py stays fast and crash-proof",
@@ -1151,14 +1151,14 @@ export const PLACEPREDICT_COURSE = {
             zeroPrereqTag: "Real-life story",
             cards: [
               mkStory(
-                "How to turn every tough viva curveball into an easy home run",
+                "Live Strong vs Weak demo + the 4 questions Sir Karan will ask",
                 "rex",
                 [
-                  "Examiners rarely try to trick you — they test whether you actually understood the choices behind your code instead of just hitting Run All.",
-                  "Your live demo tells a crisp contrast in 30 seconds on placepredicter.streamlit.app: test a Strong profile (10th 80, 12th 80, Degree 75, WorkEx Yes, Test 85) and watch probability soar, then flip to a Weak profile (45, 45, 50, No, 50) and watch it drop.",
-                  "Pair that demo with calm, honest answers on Salary Leakage, why Random Forest beat Logistic on F1 (91.8% vs 89.3%), 5-Fold CV stability (91.2% ± 2.2%), and why 215 rows cannot replace real human interviews.",
+                  "In a live viva demo, showing two contrasting profiles side by side proves your model works faster than ten slides: enter Strong (10th 80, 12th 80, Degree 75, WorkEx Yes, Test 85) and watch probability jump, then switch to Weak (45, 45, 50, No, 50) and watch it drop.",
+                  "Then stay calm for the 4 classic examiner questions: Why drop salary? Why pick Random Forest when Logistic had 93.8% ROC AUC? Isn't 43 test rows tiny? What is missing from the dataset?",
+                  "Answer with exact numbers — zero leakage, 91.8% F1 selection, 5-fold CV 91.2% ± 2.2% F1, and honest small-data limits — and the viva is yours.",
                 ],
-                "Three pillars nail the viva: No Salary Leak, 5-Fold CV Verified, Honest About Limits."
+                "Watch Strong (80/80/75/Yes/85) vs Weak (45/45/50/No/50) flip the live prediction cleanly."
               ),
               mkSteps(
                 "Your 5-question viva cheat sheet",

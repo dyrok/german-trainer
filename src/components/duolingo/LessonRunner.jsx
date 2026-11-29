@@ -131,7 +131,7 @@ function DraggableBankToken({ tok, disabled, trayRef, onTapAdd, onDropInTray }) 
 /**
  * Declarative diagram renderer for Stage 1 concept cards.
  */
-function ScratchVisual({ visual }) {
+const ScratchVisual = React.memo(function ScratchVisual({ visual }) {
   if (!visual) return null;
 
   if (visual.type === "boxes") {
@@ -274,7 +274,7 @@ function ScratchVisual({ visual }) {
   }
 
   return null;
-}
+});
 
 /**
  * 3-Stage Lesson Runner: Concept Cards -> Visual Lab -> Active Recall Quiz -> Summary.
@@ -404,36 +404,39 @@ export function LessonRunner({
     }
   }
 
-  useEffect(() => {
-    function onKey(e) {
-      if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
-      if (e.key === "Escape") {
-        e.stopImmediatePropagation();
-        requestExit();
-        return;
-      }
-      if (stage === "quiz" && cur && !outOfHearts && !reviewBridge && !showExitConfirm) {
-        if (!feedback && (cur.type === "mcq" || cur.type === "predict" || cur.type === "fillblank" || cur.type === "glance")) {
-          const n = parseInt(e.key, 10);
-          if (n >= 1 && n <= (cur.options || []).length) {
-            e.preventDefault();
-            playSfx && playSfx("tap");
-            setPicked(cur.options[n - 1]);
-          }
-        } else if (!feedback && cur.type === "truefalse") {
-          if (e.key === "1") { e.preventDefault(); playSfx && playSfx("tap"); setPicked(true); }
-          if (e.key === "2") { e.preventDefault(); playSfx && playSfx("tap"); setPicked(false); }
-        }
-        if (e.key === "Enter") {
+  const keyHandlerRef = useRef(null);
+  keyHandlerRef.current = (e) => {
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
+    if (e.key === "Escape") {
+      e.stopImmediatePropagation();
+      requestExit();
+      return;
+    }
+    if (stage === "quiz" && cur && !outOfHearts && !reviewBridge && !showExitConfirm) {
+      if (!feedback && (cur.type === "mcq" || cur.type === "predict" || cur.type === "fillblank" || cur.type === "glance")) {
+        const n = parseInt(e.key, 10);
+        if (n >= 1 && n <= (cur.options || []).length) {
           e.preventDefault();
-          if (feedback) handleContinue();
-          else if (canCheck()) handleCheck();
+          playSfx && playSfx("tap");
+          setPicked(cur.options[n - 1]);
         }
+      } else if (!feedback && cur.type === "truefalse") {
+        if (e.key === "1") { e.preventDefault(); playSfx && playSfx("tap"); setPicked(true); }
+        if (e.key === "2") { e.preventDefault(); playSfx && playSfx("tap"); setPicked(false); }
+      }
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (feedback) handleContinue();
+        else if (canCheck()) handleCheck();
       }
     }
+  };
+
+  useEffect(() => {
+    const onKey = (e) => keyHandlerRef.current && keyHandlerRef.current(e);
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  });
+  }, []);
 
   const canCheck = () => {
     if (!cur || feedback || outOfHearts || reviewBridge) return false;
@@ -642,7 +645,7 @@ export function LessonRunner({
   }
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-main)] flex flex-col">
+    <div className="min-h-app bg-[var(--bg-canvas)] text-[var(--text-main)] flex flex-col">
       {/* Exit Confirmation Modal */}
       <AppleSheetModal
         isOpen={showExitConfirm}
@@ -671,9 +674,9 @@ export function LessonRunner({
         </div>
       </AppleSheetModal>
 
-      {/* Top Studio Progress Header */}
-      <header ref={headerRef} className="sticky top-0 z-30 bg-[var(--bg-surface)] border-b border-[var(--border-soft)] h-14 flex items-center pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto w-full max-w-3xl px-4 flex items-center gap-3">
+      {/* Top Studio Progress Header (Safe-Area Aware for iOS Dynamic Island) */}
+      <header ref={headerRef} className="sticky top-0 z-30 bg-[var(--bg-surface)] border-b border-[var(--border-soft)] pt-safe">
+        <div className="mx-auto w-full max-w-3xl h-14 px-3 sm:px-4 flex items-center gap-2.5 sm:gap-3">
           <button
             type="button"
             onClick={requestExit}
@@ -702,7 +705,7 @@ export function LessonRunner({
         </div>
       </header>
 
-      <main className="flex-1 mx-auto w-full max-w-3xl px-4 py-6 pb-36">
+      <main className="flex-1 mx-auto w-full max-w-3xl px-3.5 sm:px-4 py-4 sm:py-6 pb-36">
         {stage === "teach" && currentCard ? (
           <motion.div
             key={`teach-${teachIdx}`}
@@ -747,10 +750,10 @@ export function LessonRunner({
               </button>
             </div>
 
-            <div className="studio-card p-6 space-y-6">
-              <div className="flex items-center gap-4">
-                <AlgoMascot character={currentCard.character || "byte"} mood="happy" size={52} className="shrink-0" />
-                <h1 className="font-studio text-2xl sm:text-3xl font-medium text-[var(--text-main)] leading-tight">
+            <div className="studio-card p-4 sm:p-6 space-y-4 sm:space-y-6">
+              <div className="flex items-center gap-3 sm:gap-4">
+                <AlgoMascot character={currentCard.character || "byte"} mood="happy" size={48} className="shrink-0" />
+                <h1 className="font-studio text-xl sm:text-3xl font-medium text-[var(--text-main)] leading-tight">
                   {currentCard.title || currentCard.heading}
                 </h1>
               </div>
@@ -764,7 +767,7 @@ export function LessonRunner({
                       </p>
                     ))}
                   </div>
-                  {hasStoryIllustration(lesson.id, lesson.vizId) ? (
+                  {hasStoryIllustration(lesson.id, lesson.vizId, true) ? (
                     <StoryIllustration
                       lessonId={lesson.id}
                       vizId={lesson.vizId}
@@ -1538,10 +1541,11 @@ export function LessonRunner({
       <AnimatePresence>
         {stage === "quiz" && !outOfHearts && !reviewBridge && cur && (
           <motion.footer
-            key={feedback ? `fb-${feedback.ok}` : "action"}
+            key={feedback ? `fb-${feedback.ok}-${doneCount}` : "action"}
             initial={{ y: 12, opacity: 0.96 }}
             animate={{ y: 0, opacity: 1, transition: APPLE_SPRING_SNAPPY }}
-            className={`fixed bottom-0 left-0 right-0 z-30 border-t pb-[env(safe-area-inset-bottom)] transition-colors ${
+            style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom, 0px))" }}
+            className={`fixed bottom-0 left-0 right-0 z-30 border-t transition-colors ${
               feedback
                 ? feedback.ok
                   ? "bg-[var(--bg-surface)] border-[var(--sem-positive-border)]"
@@ -1549,18 +1553,18 @@ export function LessonRunner({
                 : "bg-[var(--bg-surface)] border-[var(--border-soft)]"
             }`}
           >
-            <div className="mx-auto max-w-3xl px-4 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className={`mx-auto max-w-3xl px-3.5 sm:px-4 py-3.5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 ${feedback && !feedback.ok ? "animate-micro-shake" : ""}`}>
               {feedback ? (
                 <>
                   <div className="flex items-start gap-3">
                     <div
-                      className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                      className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 animate-micro-pop ${
                         feedback.ok
                           ? "bg-[var(--sem-positive-soft)] text-[var(--sem-positive)]"
                           : "bg-[var(--sem-negative-soft)] text-[var(--sem-negative)]"
                       }`}
                     >
-                      {feedback.ok ? <Check size={18} strokeWidth={1.5} /> : <X size={18} strokeWidth={1.5} />}
+                      {feedback.ok ? <Check size={18} strokeWidth={1.8} className="animate-micro-icon-in" /> : <X size={18} strokeWidth={1.8} className="animate-micro-icon-in" />}
                     </div>
                     <div className="text-sm space-y-1">
                       <div className={`font-medium text-base ${feedback.ok ? "text-[var(--sem-positive)]" : "text-[var(--sem-negative)]"}`}>

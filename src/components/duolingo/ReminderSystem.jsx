@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { Bell, BellRing, CheckCircle2, Clock, Flame, Send, X } from "lucide-react";
 import { DuoBtn } from "./Mascot.jsx";
 import { AppleSheetModal } from "./ApplePrimitives.jsx";
@@ -47,9 +47,13 @@ export async function fireBrowserReminder(title, body) {
 }
 
 export function useReminderScheduler({ reminders, studiedToday, onSaveReminders, onInAppNudge }) {
+  const cbRef = useRef({ onSaveReminders, onInAppNudge });
+  cbRef.current = { onSaveReminders, onInAppNudge };
+
   useEffect(() => {
     if (!reminders?.enabled || studiedToday) return;
     const tick = async () => {
+      if (typeof document !== "undefined" && document.hidden) return;
       const now = new Date();
       const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
       if (reminders.lastSentDay === today) return;
@@ -57,14 +61,14 @@ export function useReminderScheduler({ reminders, studiedToday, onSaveReminders,
       const curMin = now.getHours() * 60 + now.getMinutes();
       const targetMin = hh * 60 + mm;
       if (curMin >= targetMin) {
-        onSaveReminders && onSaveReminders({ ...reminders, lastSentDay: today });
+        cbRef.current.onSaveReminders && cbRef.current.onSaveReminders({ ...reminders, lastSentDay: today });
         playDuoSfx("hint");
         const res = await fireBrowserReminder(
           "AlgoLingo study reminder",
           "Finish one short lesson today to keep your streak active"
         );
-        if (onInAppNudge) {
-          onInAppNudge(
+        if (cbRef.current.onInAppNudge) {
+          cbRef.current.onInAppNudge(
             res.delivered === "os"
               ? "Study notification sent"
               : "Daily reminder: finish one short lesson today"
@@ -75,7 +79,7 @@ export function useReminderScheduler({ reminders, studiedToday, onSaveReminders,
     tick();
     const id = setInterval(tick, 30000);
     return () => clearInterval(id);
-  }, [reminders, studiedToday, onSaveReminders, onInAppNudge]);
+  }, [reminders?.enabled, reminders?.time, reminders?.lastSentDay, studiedToday]);
 }
 
 /**

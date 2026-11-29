@@ -110,8 +110,8 @@ export function AppleSheetModal({
             animate={{ opacity: 1, y: 0, transition: APPLE_SPRING_GENTLE }}
             exit={{ opacity: 0, y: 8, transition: { duration: 0.14, ease: STUDIO_EASE } }}
             onClick={(e) => e.stopPropagation()}
-            style={{ overscrollBehavior: "contain" }}
-            className={`w-full ${maxWidth} rounded-t-2xl sm:rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-[0_8px_24px_rgba(25,24,22,0.08)] dark:shadow-none overflow-hidden flex flex-col max-h-[90vh] focus:outline-none`}
+            style={{ overscrollBehavior: "contain", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+            className={`w-full ${maxWidth} rounded-t-2xl sm:rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-[0_8px_24px_rgba(25,24,22,0.08)] dark:shadow-none overflow-hidden flex flex-col max-h-[90dvh] focus:outline-none`}
           >
             {/* Mobile drawer grab handle */}
             <div
@@ -140,11 +140,16 @@ export function AppleSegmentedControl({
   onChange,
   layoutId = "apple-seg",
   size = "sm",
+  fullWidthMobile = false,
   className = "",
 }) {
   return (
     <div
-      className={`no-scrollbar inline-flex max-w-full overflow-x-auto flex-nowrap items-center gap-0.5 sm:gap-1 rounded-xl bg-[var(--bg-subtle)] p-1 border border-[var(--border-soft)] ${className}`}
+      className={`no-scrollbar ${
+        fullWidthMobile
+          ? "flex w-full sm:w-auto sm:inline-flex"
+          : "inline-flex max-w-full"
+      } overflow-x-auto flex-nowrap items-center gap-1 rounded-xl bg-[var(--bg-subtle)] p-1 border border-[var(--border-soft)] ${className}`}
     >
       {items.map((item) => {
         const active = value === item.id;
@@ -153,9 +158,11 @@ export function AppleSegmentedControl({
             key={item.id}
             type="button"
             onClick={() => onChange && onChange(item.id)}
-            className={`relative shrink-0 whitespace-nowrap rounded-lg font-medium transition-colors ${
-              size === "md" ? "h-9 px-3 text-sm" : "h-8 px-2 sm:px-3 text-xs"
+            className={`relative whitespace-nowrap rounded-lg font-medium transition-all duration-150 active:scale-[0.97] ${
+              fullWidthMobile ? "flex-1 sm:flex-initial justify-center" : "shrink-0"
             } ${
+              size === "md" ? "h-10 sm:h-9 px-3 text-sm" : "h-9 sm:h-8 px-2.5 sm:px-3 text-xs"
+            } inline-flex items-center ${
               active
                 ? "text-[var(--text-main)]"
                 : "text-[var(--text-muted)] hover:text-[var(--text-main)]"
@@ -169,10 +176,10 @@ export function AppleSegmentedControl({
                 aria-hidden="true"
               />
             )}
-            <span className="relative z-10 inline-flex items-center gap-1.5">
-              <span>{item.label}</span>
+            <span className="relative z-10 inline-flex items-center justify-center gap-1.5">
+              <span>{item.shortLabel ? <><span className="sm:hidden">{item.shortLabel}</span><span className="hidden sm:inline">{item.label}</span></> : item.label}</span>
               {item.badge != null && (
-                <span className="text-[11px] font-mono text-[var(--text-muted)] tabular-nums">{item.badge}</span>
+                <span className="text-[10.5px] sm:text-[11px] font-mono text-[var(--text-muted)] tabular-nums">{item.badge}</span>
               )}
             </span>
           </button>
@@ -183,14 +190,15 @@ export function AppleSegmentedControl({
 }
 
 /**
- * Quiet studio toast banner with polite live region.
+ * Quiet studio toast banner with polite live region and iOS Dynamic Island safe-area clearance.
  */
 export function AppleToast({ message, onDismiss }) {
   return (
     <div
       role="status"
       aria-live="polite"
-      className="fixed top-4 left-1/2 -translate-x-1/2 z-[65] pointer-events-none px-4 w-full max-w-md flex justify-center"
+      style={{ top: "calc(0.75rem + env(safe-area-inset-top, 0px))" }}
+      className="fixed left-1/2 -translate-x-1/2 z-[65] pointer-events-none px-4 w-full max-w-md flex justify-center"
     >
       <AnimatePresence>
         {message && (

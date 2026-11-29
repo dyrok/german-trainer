@@ -53,9 +53,9 @@ export function DuoOnboarding({ initialProfile, onComplete, playSfx }) {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-main)] flex flex-col">
-      <header className="sticky top-0 z-20 bg-[var(--bg-surface)] border-b border-[var(--border-soft)] h-14 flex items-center">
-        <div className="mx-auto w-full max-w-xl px-4 flex items-center gap-4">
+    <div className="min-h-app bg-[var(--bg-canvas)] text-[var(--text-main)] flex flex-col pb-safe">
+      <header className="sticky top-0 z-20 bg-[var(--bg-surface)] border-b border-[var(--border-soft)] pt-safe">
+        <div className="mx-auto w-full max-w-xl h-14 px-4 flex items-center gap-4">
           {step > 0 ? (
             <button
               type="button"

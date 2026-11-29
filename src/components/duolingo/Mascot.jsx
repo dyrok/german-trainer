@@ -1,7 +1,5 @@
 import React from "react";
-import { motion } from "framer-motion";
 import { Flame, Gem, Heart, Infinity as InfinityIcon } from "lucide-react";
-import { APPLE_SPRING, APPLE_SPRING_SNAPPY } from "../../utils/appleMotion.js";
 
 export const CHARACTERS = ["byte", "nova", "rex"];
 
@@ -9,7 +7,7 @@ export const CHARACTERS = ["byte", "nova", "rex"];
  * Minimal flat geometric studio tokens (Braun / Teenage Engineering keycap-module family).
  * Supports moods: idle | happy | cheer | think | oops
  */
-export function AlgoMascot({ mood = "idle", size = 56, character = "byte", className = "" }) {
+export const AlgoMascot = React.memo(function AlgoMascot({ mood = "idle", size = 56, character = "byte", className = "" }) {
   const isHappy = mood === "happy" || mood === "cheer";
   const isCheer = mood === "cheer";
   const isThink = mood === "think";
@@ -24,10 +22,11 @@ export function AlgoMascot({ mood = "idle", size = 56, character = "byte", class
 
   return (
     <svg
+      key={mood}
       width={size}
       height={size}
       viewBox="0 0 80 80"
-      className={`shrink-0 select-none ${className}`}
+      className={`shrink-0 select-none animate-micro-mood ${className}`}
       role="img"
       aria-label={`${cfg.label} (${mood})`}
     >
@@ -95,13 +94,13 @@ export function AlgoMascot({ mood = "idle", size = 56, character = "byte", class
       )}
     </svg>
   );
-}
+});
 
 /**
  * Geometric vector avatar tokens replacing system emojis in Profile and Shop.
  * Gracefully maps legacy saved emoji values to clean studio glyphs.
  */
-export function StudioAvatarToken({ value = "byte", size = 40, className = "" }) {
+export const StudioAvatarToken = React.memo(function StudioAvatarToken({ value = "byte", size = 40, className = "" }) {
   const legacyMap = {
     "🦉": "byte",
     "🚀": "nova",
@@ -132,7 +131,7 @@ export function StudioAvatarToken({ value = "byte", size = 40, className = "" })
       <rect x="23" y="52" width="34" height="5" rx="2.5" fill="#191816" />
     </svg>
   );
-}
+});
 
 const BTN_VARIANTS = {
   green:
@@ -162,7 +161,7 @@ const BTN_SIZES = {
 /**
  * Primary and secondary studio action button on the 4px grid with subtle 0.98 press scale.
  */
-export function DuoBtn({
+export const DuoBtn = React.memo(function DuoBtn({
   variant = "green",
   size = "md",
   full = false,
@@ -174,21 +173,19 @@ export function DuoBtn({
   children,
 }) {
   return (
-    <motion.button
+    <button
       type={type}
       title={title}
       disabled={disabled}
       onClick={onClick}
-      whileTap={disabled ? undefined : { scale: 0.98 }}
-      transition={APPLE_SPRING_SNAPPY}
-      className={`inline-flex items-center justify-center gap-2 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:bg-[var(--bg-subtle)] disabled:text-[var(--text-muted)] disabled:opacity-60 disabled:border-[var(--border-soft)] ${
+      className={`duo-btn inline-flex items-center justify-center gap-2 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:bg-[var(--bg-subtle)] disabled:text-[var(--text-muted)] disabled:opacity-60 disabled:border-[var(--border-soft)] ${
         BTN_VARIANTS[variant] || BTN_VARIANTS.green
       } ${BTN_SIZES[size] || BTN_SIZES.md} ${full ? "w-full" : ""} ${className}`}
     >
       {children}
-    </motion.button>
+    </button>
   );
-}
+});
 
 const BAR_COLORS = {
   green: "bg-[var(--accent-primary)]",
@@ -200,9 +197,15 @@ const BAR_COLORS = {
 };
 
 /**
- * Transform-composited progress indicator (animates scaleX, never layout width).
+ * Transform-composited progress indicator (animates scaleX on GPU, never layout width).
  */
-export function DuoProgressBar({ value = 0, max = 100, color = "green", height = "h-1.5", className = "" }) {
+export const DuoProgressBar = React.memo(function DuoProgressBar({
+  value = 0,
+  max = 100,
+  color = "green",
+  height = "h-1.5",
+  className = "",
+}) {
   const ratio = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
   const fillCls = BAR_COLORS[color] || BAR_COLORS.green;
   return (
@@ -213,67 +216,58 @@ export function DuoProgressBar({ value = 0, max = 100, color = "green", height =
       aria-valuemin={0}
       aria-valuemax={max}
     >
-      <motion.div
-        initial={false}
-        animate={{ scaleX: ratio }}
-        transition={APPLE_SPRING}
-        style={{ transformOrigin: "left center" }}
-        className={`h-full w-full rounded-full ${fillCls}`}
+      <div
+        style={{ transform: `scaleX(${ratio})`, transformOrigin: "left center" }}
+        className={`h-full w-full rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${fillCls}`}
       />
     </div>
   );
-}
+});
 
-export function StreakPill({ count = 0, activeToday = false, onClick }) {
+export const StreakPill = React.memo(function StreakPill({ count = 0, activeToday = false, onClick }) {
   return (
-    <motion.button
+    <button
       type="button"
-      whileTap={{ scale: 0.98 }}
-      transition={APPLE_SPRING_SNAPPY}
       onClick={onClick}
       aria-label={`Streak: ${count} days${activeToday ? ", secured today" : ""}`}
       title={activeToday ? "Streak active today" : "Complete one lesson or review today to keep your streak"}
-      className={`inline-flex items-center gap-1.5 rounded-lg h-9 px-2 text-xs font-mono font-medium transition-colors shrink-0 ${
+      className={`duo-btn inline-flex items-center gap-1.5 rounded-lg h-9 px-2 text-xs font-mono font-medium shrink-0 ${
         activeToday
           ? "text-[var(--accent-primary-ink)] bg-[var(--accent-primary-soft)]"
           : "text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)]"
       }`}
     >
       <Flame size={16} strokeWidth={1.5} aria-hidden="true" />
-      <span className="tabular-nums">{count}</span>
-    </motion.button>
+      <span key={count} className="tabular-nums inline-block animate-micro-pop">{count}</span>
+    </button>
   );
-}
+});
 
-export function GemsPill({ coins = 0, onClick }) {
+export const GemsPill = React.memo(function GemsPill({ coins = 0, onClick }) {
   return (
-    <motion.button
+    <button
       type="button"
-      whileTap={{ scale: 0.98 }}
-      transition={APPLE_SPRING_SNAPPY}
       onClick={onClick}
       aria-label={`Gems: ${coins}`}
       title="Gems balance"
-      className="inline-flex items-center gap-1.5 rounded-lg h-9 px-2 text-xs font-mono font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)] transition-colors shrink-0"
+      className="duo-btn inline-flex items-center gap-1.5 rounded-lg h-9 px-2 text-xs font-mono font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)] shrink-0"
     >
       <Gem size={16} strokeWidth={1.5} aria-hidden="true" />
-      <span className="tabular-nums">{coins}</span>
-    </motion.button>
+      <span key={coins} className="tabular-nums inline-block animate-micro-pop">{coins}</span>
+    </button>
   );
-}
+});
 
-export function HeartsPill({ hearts, onClick }) {
+export const HeartsPill = React.memo(function HeartsPill({ hearts, onClick }) {
   const unlimited = !!(hearts && hearts.unlimited);
   const count = hearts ? hearts.count : 5;
   return (
-    <motion.button
+    <button
       type="button"
-      whileTap={{ scale: 0.98 }}
-      transition={APPLE_SPRING_SNAPPY}
       onClick={onClick}
       aria-label={unlimited ? "Unlimited hearts active" : `${count} of 5 hearts remaining`}
       title={unlimited ? "Unlimited hearts (Exam mode)" : `${count} hearts remaining`}
-      className={`inline-flex items-center gap-1.5 rounded-lg h-9 px-2 text-xs font-mono font-medium transition-colors shrink-0 ${
+      className={`duo-btn inline-flex items-center gap-1.5 rounded-lg h-9 px-2 text-xs font-mono font-medium shrink-0 ${
         unlimited
           ? "text-[var(--sem-positive)] bg-[var(--sem-positive-soft)]"
           : count <= 1
@@ -282,7 +276,7 @@ export function HeartsPill({ hearts, onClick }) {
       }`}
     >
       <Heart size={16} strokeWidth={1.5} aria-hidden="true" className={count <= 1 && !unlimited ? "text-[var(--sem-negative)]" : ""} />
-      {unlimited ? <InfinityIcon size={16} strokeWidth={1.5} aria-hidden="true" /> : <span className="tabular-nums">{count}</span>}
-    </motion.button>
+      {unlimited ? <InfinityIcon size={16} strokeWidth={1.5} aria-hidden="true" /> : <span key={count} className="tabular-nums inline-block animate-micro-pop">{count}</span>}
+    </button>
   );
-}
+});

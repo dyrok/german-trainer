@@ -1,15 +1,14 @@
-import React, { useState, useRef } from "react";
-import { motion } from "framer-motion";
+import React, { useState, useRef, useMemo } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   BookOpen, Check, Crown, Gift, Play, Trophy,
-  Lock, ArrowRight, Terminal, ChevronDown, ExternalLink,
+  Lock, ArrowRight, Terminal, ChevronDown, ExternalLink, Loader2,
 } from "lucide-react";
 import { DSA_SECTIONS, CPP_BASICS_SECTION, SUBJECT_PATHS } from "../../data/dsaCurriculum.js";
-import { SEM3_CURRICULUM } from "../../data/sem3Curriculum.js";
 import { DuoBtn, DuoProgressBar } from "./Mascot.jsx";
 import { AppleSegmentedControl } from "./ApplePrimitives.jsx";
-import { StoryIllustration } from "./StoryIllustrations.jsx";
-import { VIEW_VARIANTS } from "../../utils/appleMotion.js";
+import { StoryIllustration, hasStoryIllustration } from "./StoryIllustrations.jsx";
+import { STUDIO_EASE, VIEW_VARIANTS } from "../../utils/appleMotion.js";
 
 const SUBJECT_TITLES = {
   dsa: { eyebrow: "Zero jargon · Real-life stories first", title: "Data Structures & Algorithms" },
@@ -41,21 +40,21 @@ const LESSON_STORY_HOOKS = {
   "u8-l2": "Replacing a departing manager without causing office chaos: promote the closest qualified person from the right team.",
   "u8-l3": "A hanging baby mobile that swings heavy branches back up whenever one side starts tilting too far.",
   "u8-l4": "An ER triage board where the biggest emergency always stays at the top without sorting the whole waiting room.",
-  "u9-l1": "Coat-check hooks numbered by math — and what the attendant does when two jackets want hook #4.",
+  "u9-l1": "Coat-check hooks numbered by remainder math — and what happens when ticket 14 hits busy hook #2 and probes to #3.",
   "u9-l2": "A giant spreadsheet of every city pair on Earth versus a tidy address book listing only actual roads.",
   "u10-l1": "Spilled coffee spreads in neat rings; a maze explorer picks one hallway and commits until hitting a dead end.",
   "u10-l2": "GPS routing with toll roads — plus why one shady road that pays you to drive on it breaks normal maps.",
   "u10-l3": "Wiring Wi-Fi across five neighborhoods using the cheapest cables possible without building useless loops.",
-  "pp-u1-l1": "Turning 215 real student report cards into an honest placement probability — with zero psychic crystal-ball claims.",
-  "pp-u1-l2": "Why predicting if someone got hired by peeking at their starting paycheck is hilarious data-leakage cheating.",
-  "pp-u2-l1": "Playing detective on 215 student folders: a 14-point gap in 10th marks and a 79% vs 56% track split.",
-  "pp-u2-l2": "Putting 5 percentages on a balance scale, turning 7 text fields into 0/1 switches, and hiding 43 test students behind a curtain.",
-  "pp-u3-l1": "One picky scorekeeper, one solo flowchart, and a 100-tree voting committee walk into a placement room.",
-  "pp-u3-l2": "Only 5 wrong out of 43 test students — then proving it was not luck with 5 surprise exams (91.2% mean F1).",
-  "pp-u4-l1": "Opening the Random Forest mixing board: three academic marks control 59.3% of every split.",
-  "pp-u4-l2": "Running an honest gender ablation test and knowing why 215 historical rows can never certify hiring fairness.",
-  "pp-u5-l1": "Packing scaling, encoding, and 100 trees into one .pkl suitcase that powers placepredicter.streamlit.app.",
-  "pp-u5-l2": "Crisp 20-second answers to Sir Karan's toughest viva questions plus the Strong vs Weak live demo script.",
+  "pp-u1-l1": "Estimating placement odds from 215 real seniors using 12 pre-interview facts — never claiming destiny.",
+  "pp-u1-l2": "All 67 blank salaries belong to Not Placed students. Drop salary and sl_no so the model cannot cheat.",
+  "pp-u2-l1": "148 Placed (68.8%) vs 67 Not Placed (31.2%), a +14.2-point 10th-marks gap, and Mkt&Fin 79.2% vs Mkt&HR 55.8%.",
+  "pp-u2-l2": "Lock away 43 test students first, then fit StandardScaler and OneHotEncoder inside one Pipeline on 172 train rows.",
+  "pp-u3-l1": "Head-to-head on the exact same 172 rows: Random Forest (91.8% F1) beats Logistic (89.3%) and Decision Tree (79.2%).",
+  "pp-u3-l2": "38 right out of 43 test students, then 5-Fold Stratified Cross-Validation holding steady at 91.2% ± 2.2% F1.",
+  "pp-u4-l1": "10th (25.2%), Degree (18.7%), and 12th (15.4%) marks drive 59.3% of Random Forest splits — importance is not causation.",
+  "pp-u4-l2": "Dropping gender keeps Recall locked at 93.3% (F1 88.9%) — exploratory check only, never for real hiring.",
+  "pp-u5-l1": "Saving preprocessing + 100 trees inside one placepredict_model.pkl so placepredicter.streamlit.app has zero skew.",
+  "pp-u5-l2": "Live Strong (80/80/75/Yes/85) vs Weak (45/45/50/No/50) demo plus crisp answers to Sir Karan's 4 toughest questions.",
 };
 
 const VIZ_STORY_HOOKS = {
@@ -82,8 +81,12 @@ const VIZ_STORY_HOOKS = {
   placepredictlab: "90-minute walkthrough of Group 09's campus placement ML project — from salary leakage to live Streamlit app.",
 };
 
-export function LearningPath({
+const ALL_DSA_SECTIONS = [CPP_BASICS_SECTION, ...DSA_SECTIONS];
+
+export const LearningPath = React.memo(function LearningPath({
   subject,
+  sem3Course = null,
+  sem3Loading = false,
   dsaSection = "dsa1",
   onChangeDsaSection,
   completedLessons = {},
@@ -102,7 +105,81 @@ export function LearningPath({
   const [lockedChestNotice, setLockedChestNotice] = useState(null);
   const currentRef = useRef(null);
 
-  const sem3Course = SEM3_CURRICULUM[subject] || null;
+  const dsaStats = useMemo(() => {
+    const countSec = (sec) => {
+      let total = 0;
+      let done = 0;
+      for (const u of sec.units) {
+        for (const l of u.lessons) {
+          total++;
+          if (completedLessons[l.id]) done++;
+        }
+      }
+      return { done, total };
+    };
+    const s0 = countSec(CPP_BASICS_SECTION);
+    const s1 = countSec(DSA_SECTIONS[0]);
+    const s2 = countSec(DSA_SECTIONS[1]);
+    return {
+      s0,
+      s1,
+      s2,
+      totalDone: s0.done + s1.done + s2.done,
+      totalLessons: s0.total + s1.total + s2.total,
+    };
+  }, [completedLessons]);
+
+  const sem3Stats = useMemo(() => {
+    if (!sem3Course) return null;
+    let total = 0;
+    let done = 0;
+    for (const u of sem3Course.units) {
+      for (const l of u.lessons) {
+        total++;
+        if (completedLessons[l.id]) done++;
+      }
+    }
+    return { done, total };
+  }, [sem3Course, completedLessons]);
+
+  const visibleSections = useMemo(() => {
+    if (sem3Course) {
+      return [
+        {
+          id: sem3Course.id,
+          title: sem3Course.title,
+          badge: `${sem3Course.badge} · ${sem3Course.credits}`,
+          langTag: sem3Course.langTag,
+          units: sem3Course.units,
+        },
+      ];
+    }
+    if (showAllDsa) return ALL_DSA_SECTIONS;
+    const activeSecObj = dsaSection === "basics" ? CPP_BASICS_SECTION : dsaSection === "dsa2" ? DSA_SECTIONS[1] : DSA_SECTIONS[0];
+    return [activeSecObj];
+  }, [sem3Course, showAllDsa, dsaSection]);
+
+  const { firstNextLesson, firstNextUnit } = useMemo(() => {
+    for (const sec of visibleSections) {
+      for (const u of sec.units) {
+        for (const l of u.lessons) {
+          if (!completedLessons[l.id]) {
+            return { firstNextLesson: l, firstNextUnit: u };
+          }
+        }
+      }
+    }
+    return { firstNextLesson: null, firstNextUnit: null };
+  }, [visibleSections, completedLessons]);
+
+  if (sem3Loading) {
+    return (
+      <div className="studio-card p-8 flex items-center justify-center gap-3 text-sm text-[var(--text-muted)]">
+        <Loader2 size={18} strokeWidth={1.5} className="animate-spin text-[var(--accent-primary)]" />
+        <span>Loading course curriculum…</span>
+      </div>
+    );
+  }
 
   // Quick-target subjects (German A1, React, Aptitude)
   if (subject !== "dsa" && !sem3Course) {
@@ -207,26 +284,9 @@ export function LearningPath({
   }
 
   // Unified stepped course data (Sem 3 or C++ DSA 1 & 2)
-  const allDsaSections = [CPP_BASICS_SECTION, ...DSA_SECTIONS];
-  const statsForSec = (sec) => {
-    const all = sec.units.flatMap((u) => u.lessons);
-    const done = all.filter((l) => !!completedLessons[l.id]).length;
-    return { done, total: all.length };
-  };
-
-  const sec0 = CPP_BASICS_SECTION;
-  const sec1 = DSA_SECTIONS[0];
-  const sec2 = DSA_SECTIONS[1];
-  const s0Stats = statsForSec(sec0);
-  const s1Stats = statsForSec(sec1);
-  const s2Stats = statsForSec(sec2);
-
-  const activeSecObj = dsaSection === "basics" ? sec0 : dsaSection === "dsa2" ? sec2 : sec1;
-  const totalAllDone = s0Stats.done + s1Stats.done + s2Stats.done;
-  const totalAllLessons = s0Stats.total + s1Stats.total + s2Stats.total;
+  const { s0: s0Stats, s1: s1Stats, s2: s2Stats, totalDone: totalAllDone, totalLessons: totalAllLessons } = dsaStats;
 
   const trackValue = showAllDsa ? "all" : dsaSection;
-  const sem3Stats = sem3Course ? statsForSec(sem3Course) : null;
   const sem3LabId =
     subject === "ai"
       ? "promptlab"
@@ -236,32 +296,6 @@ export function LearningPath({
       ? "placepredictlab"
       : "mllab";
 
-  const visibleSections = sem3Course
-    ? [
-        {
-          id: sem3Course.id,
-          title: sem3Course.title,
-          badge: `${sem3Course.badge} · ${sem3Course.credits}`,
-          langTag: sem3Course.langTag,
-          units: sem3Course.units,
-        },
-      ]
-    : showAllDsa
-    ? allDsaSections
-    : allDsaSections.filter((s) => s.id === activeSecObj.id);
-
-  let firstNextLesson = null;
-  let firstNextUnit = null;
-  for (const sec of visibleSections) {
-    for (const u of sec.units) {
-      for (const l of u.lessons) {
-        if (!completedLessons[l.id] && !firstNextLesson) {
-          firstNextLesson = l;
-          firstNextUnit = u;
-        }
-      }
-    }
-  }
   const firstNextLessonId = firstNextLesson?.id || null;
 
   const courseDoneCount = sem3Course ? sem3Stats.done : totalAllDone;
@@ -272,18 +306,18 @@ export function LearningPath({
     : "";
 
   return (
-    <div className="space-y-8 pb-12">
+    <div className="space-y-5 sm:space-y-8 pb-8 sm:pb-12">
       {/* Quiet Studio Course Header */}
-      <header className="space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+      <header className="space-y-3 sm:space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3 sm:gap-4">
           <div className="min-w-0 space-y-1">
-            <div className="text-xs font-mono text-[var(--text-muted)]">
+            <div className="text-[11px] sm:text-xs font-mono text-[var(--text-muted)]">
               {sem3Course ? `${sem3Course.credits} · Real-life examples first` : "Zero jargon · Stories before code"}
             </div>
-            <h1 className="font-studio text-3xl font-medium text-[var(--text-main)] leading-tight">
+            <h1 className="font-studio text-2xl sm:text-3xl font-medium text-[var(--text-main)] leading-tight">
               {sem3Course ? sem3Course.title : "Data Structures & Algorithms"}
             </h1>
-            <p className="text-sm text-[var(--text-secondary)] max-w-[60ch]">
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)] max-w-[60ch] leading-relaxed">
               {sem3Course
                 ? sem3Course.subtitle
                 : "One short story, one moving picture, and one quick check at a time — zero textbook overload."}
@@ -291,13 +325,13 @@ export function LearningPath({
           </div>
 
           {sem3Course && (
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
               {sem3Course.liveUrl && (
                 <a
                   href={sem3Course.liveUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] h-9 px-3 text-xs font-medium text-[var(--accent-primary-ink)] transition-colors"
+                  className="duo-btn flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] h-9 px-3 text-xs font-medium text-[var(--accent-primary-ink)]"
                 >
                   Live app <ExternalLink size={14} strokeWidth={1.5} aria-hidden="true" />
                 </a>
@@ -305,6 +339,7 @@ export function LearningPath({
               <DuoBtn
                 variant="ghost"
                 size="sm"
+                className="flex-1 sm:flex-initial"
                 onClick={() => {
                   playSfx && playSfx("tap");
                   onOpenTarget && onOpenTarget("viz:" + sem3LabId);
@@ -317,10 +352,11 @@ export function LearningPath({
         </div>
 
         {/* Track Switcher + Progress */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3 pt-0.5">
           {!sem3Course ? (
             <AppleSegmentedControl
               layoutId="dsa-track-seg"
+              fullWidthMobile
               value={trackValue}
               onChange={(val) => {
                 playSfx && playSfx("whoosh");
@@ -332,17 +368,17 @@ export function LearningPath({
                 }
               }}
               items={[
-                { id: "basics", label: "Start here", badge: `${s0Stats.done}/${s0Stats.total}` },
+                { id: "basics", label: "Start here", shortLabel: "Start", badge: `${s0Stats.done}/${s0Stats.total}` },
                 { id: "dsa1", label: "Part 1", badge: `${s1Stats.done}/${s1Stats.total}` },
                 { id: "dsa2", label: "Part 2", badge: `${s2Stats.done}/${s2Stats.total}` },
                 { id: "all", label: "All", badge: `${totalAllDone}/${totalAllLessons}` },
               ]}
             />
           ) : (
-            <div />
+            <div className="hidden sm:block" />
           )}
 
-          <div className="flex items-center gap-3 min-w-[160px] flex-1 sm:flex-initial sm:w-52">
+          <div className="flex items-center gap-2.5 w-full sm:w-52">
             <DuoProgressBar value={courseDoneCount} max={courseTotalCount} color="green" height="h-1.5" className="flex-1" />
             <span className="text-xs font-mono text-[var(--text-muted)] tabular-nums shrink-0">
               {courseDoneCount}/{courseTotalCount}
@@ -353,9 +389,9 @@ export function LearningPath({
 
       {/* MOMENT 1: Up Next Interactive Studio Stage */}
       {firstNextLesson && firstNextUnit && (
-        <section aria-label="Up next lesson" className="studio-card p-5 sm:p-6">
-          <div className="grid gap-6 md:grid-cols-12 items-center">
-            <div className="md:col-span-6 space-y-4">
+        <section aria-label="Up next lesson" className="studio-card p-4 sm:p-6">
+          <div className="grid gap-4 sm:gap-6 md:grid-cols-12 items-center">
+            <div className="md:col-span-6 space-y-3 sm:space-y-4">
               <div className="flex items-center gap-2">
                 <span className="studio-keycap studio-keycap-accent h-6 px-2 text-[11px] font-medium">
                   Up next
@@ -366,24 +402,25 @@ export function LearningPath({
               </div>
 
               <div className="space-y-1.5">
-                <h2 className="font-studio text-2xl font-medium text-[var(--text-main)] leading-snug">
+                <h2 className="font-studio text-xl sm:text-2xl font-medium text-[var(--text-main)] leading-snug">
                   {firstNextLesson.title}
                 </h2>
-                <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
                   {nextStoryHook}
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3 pt-1">
+              <div className="flex items-center gap-2.5 sm:gap-3 pt-0.5">
                 <DuoBtn
                   variant="primary"
                   size="md"
+                  className="flex-1 sm:flex-initial"
                   onClick={() => {
                     playSfx && playSfx("whoosh");
                     onStartLesson(firstNextLesson, firstNextUnit);
                   }}
                 >
-                  Start story <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" />
+                  Start story <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" className="micro-arrow" />
                 </DuoBtn>
                 <button
                   type="button"
@@ -391,15 +428,29 @@ export function LearningPath({
                     playSfx && playSfx("tap");
                     onOpenGuidebook(firstNextUnit);
                   }}
-                  className="inline-flex items-center gap-2 h-10 px-3 rounded-lg text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)] transition-colors"
+                  className="duo-btn inline-flex items-center justify-center gap-1.5 h-10 px-3 rounded-lg text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-main)] hover:bg-[var(--bg-subtle)] shrink-0"
                 >
-                  <BookOpen size={16} strokeWidth={1.5} aria-hidden="true" /> Unit notes
+                  <BookOpen size={16} strokeWidth={1.5} aria-hidden="true" /> Notes
                 </button>
               </div>
             </div>
 
             <div className="md:col-span-6">
-              <StoryIllustration lessonId={firstNextLesson.id} vizId={firstNextLesson.vizId} compact />
+              {hasStoryIllustration(firstNextLesson.id, firstNextLesson.vizId, true) ? (
+                <StoryIllustration lessonId={firstNextLesson.id} vizId={firstNextLesson.vizId} compact />
+              ) : (
+                <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] p-4 space-y-2.5 min-h-[144px] flex flex-col justify-between">
+                  <div className="text-[11px] font-mono text-[var(--accent-primary-ink)]">
+                    {firstNextUnit.co ? `${firstNextUnit.co} · Interactive lesson` : "Interactive lesson"}
+                  </div>
+                  <div className="text-sm font-medium text-[var(--text-main)] leading-snug">
+                    {firstNextLesson.keyIdea?.summary || firstNextLesson.subtitle}
+                  </div>
+                  <div className="text-xs font-mono text-[var(--text-muted)]">
+                    Story · Live visual · Active check
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </section>
@@ -467,7 +518,7 @@ export function LearningPath({
                         size={16}
                         strokeWidth={1.5}
                         aria-hidden="true"
-                        className={`shrink-0 text-[var(--text-muted)] transition-transform ${isUnitOpen ? "rotate-180" : ""}`}
+                        className={`shrink-0 text-[var(--text-muted)] transition-transform duration-200 ${isUnitOpen ? "rotate-180" : ""}`}
                       />
                     </button>
 
@@ -478,15 +529,22 @@ export function LearningPath({
                         onOpenGuidebook(unit);
                       }}
                       aria-label={`Open guidebook for ${unit.title}`}
-                      className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] h-8 px-2.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-main)] hover:border-[var(--border-strong)] transition-colors shrink-0"
+                      className="duo-btn hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] h-8 px-2.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-main)] hover:border-[var(--border-strong)] shrink-0"
                     >
                       <BookOpen size={14} strokeWidth={1.5} aria-hidden="true" /> Notes
                     </button>
                   </div>
 
-                  {/* Stepped Vertical Lesson Rail (Shown when unit is expanded) */}
+                  {/* Stepped Vertical Lesson Rail (Animated accordion expand/collapse) */}
+                  <AnimatePresence initial={false}>
                   {isUnitOpen && (
-                  <div className="border-l border-[var(--border-soft)] ml-4 pl-4 space-y-2">
+                  <motion.div
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: "auto", opacity: 1, transition: { duration: 0.24, ease: STUDIO_EASE } }}
+                    exit={{ height: 0, opacity: 0, transition: { duration: 0.16, ease: STUDIO_EASE } }}
+                    className="overflow-hidden"
+                  >
+                  <div className="border-l border-[var(--border-soft)] ml-3 sm:ml-4 pl-3 sm:pl-4 space-y-2 py-0.5">
                     {unit.lessons.map((lesson, idx) => {
                       const isDone = !!completedLessons[lesson.id];
                       const isCurrent = lesson.id === firstNextLessonId;
@@ -564,7 +622,7 @@ export function LearningPath({
 
                           <div
                             ref={isCurrent ? currentRef : undefined}
-                            className={`rounded-xl border transition-colors bg-[var(--bg-surface)] ${
+                            className={`studio-interactive rounded-xl border bg-[var(--bg-surface)] ${
                               isCurrent
                                 ? "border-[var(--accent-primary-border)]"
                                 : isSelected
@@ -653,7 +711,7 @@ export function LearningPath({
                                     }}
                                   >
                                     {isDone ? "Review · +10 XP" : `Start · +${lesson.xp} XP`}
-                                    <ArrowRight size={14} strokeWidth={1.5} aria-hidden="true" />
+                                    <ArrowRight size={14} strokeWidth={1.5} aria-hidden="true" className="micro-arrow" />
                                   </DuoBtn>
                                 ) : (
                                   <span className="text-xs font-mono text-[var(--text-muted)] tabular-nums">
@@ -667,7 +725,9 @@ export function LearningPath({
                       );
                     })}
                   </div>
+                  </motion.div>
                   )}
+                  </AnimatePresence>
                 </section>
               );
             })}
@@ -676,4 +736,4 @@ export function LearningPath({
       </motion.div>
     </div>
   );
-}
+});

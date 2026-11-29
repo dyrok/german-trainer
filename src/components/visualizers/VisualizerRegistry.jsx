@@ -1,20 +1,34 @@
-import React, { useState } from "react";
+import React, { useState, lazy, Suspense } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Binary, Target, Layers, Network, LineChart, ArrowLeftRight, SlidersHorizontal,
   Sigma, TrendingUp, Link2, GitBranch, Scale, Triangle, Hash, Share2, Route,
-  Eye, Lightbulb, ChevronDown, Code2,
+  Eye, Lightbulb, ChevronDown, Code2, Loader2,
 } from "lucide-react";
 import { AppleSegmentedControl } from "../duolingo/ApplePrimitives.jsx";
 import { APPLE_SPRING_SNAPPY } from "../../utils/appleMotion.js";
-import { CppGlanceViz } from "./CppGlanceVisualizer.jsx";
-import { SortingViz, SearchViz, StackQueueViz, LinkedListViz, ComplexityViz } from "./Dsa1Visualizers.jsx";
-import { TwoPointerViz, SlidingWindowViz, PrefixSuffixViz, KadaneViz } from "./ArrayOptVisualizers.jsx";
-import { AdvLinkedListViz } from "./AdvLinkedListViz.jsx";
-import { TreeTraversalBSTViz, BalancedTreeViz, HeapViz } from "./TreeHeapVisualizers.jsx";
-import { HashingViz, GraphRepViz, GraphAlgoViz } from "./HashGraphVisualizers.jsx";
-import { PromptWorkflowViz, SepmProjectViz, MlFundamentalsViz } from "./Sem3Visualizers.jsx";
-import { PlacePredictViz } from "./PlacePredictVisualizer.jsx";
+
+const CppGlanceViz = lazy(() => import("./CppGlanceVisualizer.jsx").then((m) => ({ default: m.CppGlanceViz })));
+const SortingViz = lazy(() => import("./Dsa1Visualizers.jsx").then((m) => ({ default: m.SortingViz })));
+const SearchViz = lazy(() => import("./Dsa1Visualizers.jsx").then((m) => ({ default: m.SearchViz })));
+const StackQueueViz = lazy(() => import("./Dsa1Visualizers.jsx").then((m) => ({ default: m.StackQueueViz })));
+const LinkedListViz = lazy(() => import("./Dsa1Visualizers.jsx").then((m) => ({ default: m.LinkedListViz })));
+const ComplexityViz = lazy(() => import("./Dsa1Visualizers.jsx").then((m) => ({ default: m.ComplexityViz })));
+const TwoPointerViz = lazy(() => import("./ArrayOptVisualizers.jsx").then((m) => ({ default: m.TwoPointerViz })));
+const SlidingWindowViz = lazy(() => import("./ArrayOptVisualizers.jsx").then((m) => ({ default: m.SlidingWindowViz })));
+const PrefixSuffixViz = lazy(() => import("./ArrayOptVisualizers.jsx").then((m) => ({ default: m.PrefixSuffixViz })));
+const KadaneViz = lazy(() => import("./ArrayOptVisualizers.jsx").then((m) => ({ default: m.KadaneViz })));
+const AdvLinkedListViz = lazy(() => import("./AdvLinkedListViz.jsx").then((m) => ({ default: m.AdvLinkedListViz })));
+const TreeTraversalBSTViz = lazy(() => import("./TreeHeapVisualizers.jsx").then((m) => ({ default: m.TreeTraversalBSTViz })));
+const BalancedTreeViz = lazy(() => import("./TreeHeapVisualizers.jsx").then((m) => ({ default: m.BalancedTreeViz })));
+const HeapViz = lazy(() => import("./TreeHeapVisualizers.jsx").then((m) => ({ default: m.HeapViz })));
+const HashingViz = lazy(() => import("./HashGraphVisualizers.jsx").then((m) => ({ default: m.HashingViz })));
+const GraphRepViz = lazy(() => import("./HashGraphVisualizers.jsx").then((m) => ({ default: m.GraphRepViz })));
+const GraphAlgoViz = lazy(() => import("./HashGraphVisualizers.jsx").then((m) => ({ default: m.GraphAlgoViz })));
+const PromptWorkflowViz = lazy(() => import("./Sem3Visualizers.jsx").then((m) => ({ default: m.PromptWorkflowViz })));
+const SepmProjectViz = lazy(() => import("./Sem3Visualizers.jsx").then((m) => ({ default: m.SepmProjectViz })));
+const MlFundamentalsViz = lazy(() => import("./Sem3Visualizers.jsx").then((m) => ({ default: m.MlFundamentalsViz })));
+const PlacePredictViz = lazy(() => import("./PlacePredictVisualizer.jsx").then((m) => ({ default: m.PlacePredictViz })));
 
 export const VISUALIZERS = {
   cppglance: {
@@ -351,7 +365,16 @@ export function RenderVisualizer({ vizId, preset }) {
         </div>
       )}
 
-      <Comp initialMode={preset} />
+      <Suspense
+        fallback={
+          <div className="studio-card p-8 flex items-center justify-center gap-2 text-xs text-[var(--text-muted)]">
+            <Loader2 size={16} strokeWidth={1.5} className="animate-spin text-[var(--accent-primary)]" />
+            <span>Loading interactive lab…</span>
+          </div>
+        }
+      >
+        <Comp initialMode={preset} />
+      </Suspense>
     </div>
   );
 }

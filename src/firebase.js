@@ -1,8 +1,5 @@
-// Firebase: anonymous-auth + Firestore for the cross-device sync, leaderboard, and
-// admin panel. Everything here fails soft so the app stays fully usable offline.
-import { initializeApp } from "firebase/app";
-import { getAuth, signInAnonymously } from "firebase/auth";
-import { getFirestore, doc, getDoc, setDoc, collection, getDocs, query, orderBy, limit } from "firebase/firestore";
+// Firebase: lazy-loaded anonymous-auth + Firestore for cross-device sync, leaderboard,
+// and admin panel. Never blocks initial page load; fails soft offline.
 
 const firebaseConfig = {
   apiKey: "AIzaSyD6f2fSJU3wl2bt60xAGmS2yXJp_T92yR8",
@@ -15,38 +12,85 @@ const firebaseConfig = {
 
 export const ADMIN_EMAIL = "dyrokg@gmail.com";
 
-let db = null, authReady = null;
+let initPromise = null;
+
+async function ensureFirebase() {
+  if (initPromise) return initPromise;
+  initPromise = (async () => {
+    try {
+      const [appMod, authMod, fsMod] = await Promise.all([
+        import("firebase/app"),
+        import("firebase/auth"),
+        import("firebase/firestore/lite"),
+      ]);
+      const app = appMod.initializeApp(firebaseConfig);
+      const db = fsMod.getFirestore(app);
+      const authReady = authMod.signInAnonymously(authMod.getAuth(app)).catch(() => {});
+      return { db, authReady, fsMod };
+    } catch {
+      return null;
+    }
+  })();
+  return initPromise;
+}
+
 export function initFirebase() {
-  if (db) return;
-  try {
-    const app = initializeApp(firebaseConfig);
-    db = getFirestore(app);
-    authReady = signInAnonymously(getAuth(app)).catch(() => {});
-  } catch { db = null; }
+  // Intentionally lazy: SDK chunks only download on first cloud sync / leaderboard call.
 }
 
 // Firestore doc id from an email (lowercased; '/' is the only forbidden char in ids).
-export function emailKey(email) { return String(email || "").trim().toLowerCase().replace(/\//g, "_"); }
+export function emailKey(email) {
+  return String(email || "").trim().toLowerCase().replace(/\//g, "_");
+}
 
 export async function cloudSave(key, payload) {
-  if (!db || !key) return false;
-  try { await authReady; await setDoc(doc(db, "players", key), payload, { merge: true }); return true; }
-  catch { return false; }
+  if (!key) return false;
+  const ctx = await ensureFirebase();
+  if (!ctx) return false;
+  try {
+    await ctx.authReady;
+    await ctx.fsMod.setDoc(ctx.fsMod.doc(ctx.db, "players", key), payload, { merge: true });
+    return true;
+  } catch {
+    return false;
+  }
 }
+
 export async function cloudLoad(key) {
-  if (!db || !key) return null;
-  try { await authReady; const s = await getDoc(doc(db, "players", key)); return s.exists() ? s.data() : null; }
-  catch { return null; }
+  if (!key) return null;
+  const ctx = await ensureFirebase();
+  if (!ctx) return null;
+  try {
+    await ctx.authReady;
+    const s = await ctx.fsMod.getDoc(ctx.fsMod.doc(ctx.db, "players", key));
+    return s.exists() ? s.data() : null;
+  } catch {
+    return null;
+  }
 }
+
 export async function cloudLeaderboard(n = 100) {
-  if (!db) return [];
-  try { await authReady; const snap = await getDocs(query(collection(db, "players"), orderBy("xp", "desc"), limit(n)));
-    return snap.docs.map((d) => ({ id: d.id, ...d.data() })); }
-  catch { return []; }
+  const ctx = await ensureFirebase();
+  if (!ctx) return [];
+  try {
+    await ctx.authReady;
+    const { getDocs, query, collection, orderBy, limit } = ctx.fsMod;
+    const snap = await getDocs(query(collection(ctx.db, "players"), orderBy("xp", "desc"), limit(n)));
+    return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  } catch {
+    return [];
+  }
 }
+
 export async function cloudAllPlayers() {
-  if (!db) return [];
-  try { await authReady; const snap = await getDocs(collection(db, "players"));
-    return snap.docs.map((d) => ({ id: d.id, ...d.data() })); }
-  catch { return []; }
+  const ctx = await ensureFirebase();
+  if (!ctx) return [];
+  try {
+    await ctx.authReady;
+    const { getDocs, collection } = ctx.fsMod;
+    const snap = await getDocs(collection(ctx.db, "players"));
+    return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  } catch {
+    return [];
+  }
 }

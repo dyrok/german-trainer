@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense, memo, startTransition } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, MotionConfig, motion, Reorder, useMotionValue, useTransform } from "framer-motion";
+import { AnimatePresence, MotionConfig, motion, useMotionValue, useTransform } from "framer-motion";
 import {
   Brain, Target, Settings, ArrowLeft, Check, X, Plus, Globe, Trophy,
   ChevronRight, ChevronLeft, Hash, Calendar, Clock, Users, MessageSquare, Smile,
@@ -13,36 +13,18 @@ import {
   Volume2, VolumeX, Bell, Lock, Gem, Zap, Star, Tag, Award, Terminal,
 } from "lucide-react";
 import { initFirebase, emailKey, cloudSave, cloudLoad, cloudLeaderboard, cloudAllPlayers, ADMIN_EMAIL } from "./firebase.js";
-import katex from "katex";
+import { getKatexSync, loadKatex } from "./utils/lazyKatex.js";
 import {
   DECKS, VERBS, TF, PASSAGES, EN2DE,
   REACT_QUIZ, LETTER_IDX, REACT_MODULE_CARDS, REACT_PROF_CARDS,
   DSA_QUIZ, DSA_MODULE_CARDS, DSA_PROF_CARDS, DSA2_QUIZ, DSA2_MODULE_CARDS,
   GLOSSARY, APTITUDE_QUIZ, APTITUDE_MODULE_CARDS, APTITUDE_PROBLEMS, APTITUDE_FORMULAS,
 } from "./data.js";
-import { DSA_SECTIONS, CPP_BASICS_SECTION, findDsaLesson, buildMixedCppBlitzLesson } from "./data/dsaCurriculum.js";
-import {
-  SEM3_CURRICULUM,
-  AI_QUIZ,
-  SEPM_QUIZ,
-  ML_QUIZ,
-  AI_MODULE_CARDS,
-  SEPM_MODULE_CARDS,
-  ML_MODULE_CARDS,
-  buildSem3MixedBlitz,
-} from "./data/sem3Curriculum.js";
-import {
-  PLACEPREDICT_QUIZ,
-  PLACEPREDICT_MODULE_CARDS,
-} from "./data/placePredictCurriculum.js";
-import { CODING_PROBLEMS } from "./data/codingProblems.js";
-import { RenderVisualizer, VisualLabsGallery, VISUALIZERS, VISUALIZER_LIST } from "./components/visualizers/VisualizerRegistry.jsx";
+import { DSA_SECTIONS, CPP_BASICS_SECTION, buildMixedCppBlitzLesson } from "./data/dsaCurriculum.js";
+import { isSem3Subject, getSem3Sync, loadSem3Data } from "./data/sem3Loader.js";
+import { VISUALIZER_COUNT, VISUALIZER_LABELS } from "./components/visualizers/visualizerMeta.js";
 import { AlgoMascot, StudioAvatarToken, DuoBtn, DuoProgressBar, HeartsPill, StreakPill, GemsPill } from "./components/duolingo/Mascot.jsx";
-import { DuoOnboarding } from "./components/duolingo/DuoOnboarding.jsx";
-import { InstallAppModal, isStandaloneMode } from "./components/duolingo/InstallAppModal.jsx";
-import { UnitGuidebook } from "./components/duolingo/UnitGuidebook.jsx";
 import { LearningPath } from "./components/duolingo/LearningPath.jsx";
-import { LessonRunner } from "./components/duolingo/LessonRunner.jsx";
 import { loadReminders, saveReminders, useReminderScheduler, StreakNudgeBanner, ReminderModal } from "./components/duolingo/ReminderSystem.jsx";
 import {
   AppleSegmentedControl,
@@ -51,7 +33,64 @@ import {
 } from "./components/duolingo/ApplePrimitives.jsx";
 import { APPLE_SPRING_SNAPPY, VIEW_VARIANTS } from "./utils/appleMotion.js";
 import { playDuoSfx as playSfx, setSoundEnabled } from "./utils/duoAudio.js";
-import { CodingPracticeArena } from "./components/practice/CodingPracticeArena.jsx";
+
+// Route / tab / modal code-split chunks (never parsed on initial Learn load)
+const LessonRunner = lazy(() =>
+  import("./components/duolingo/LessonRunner.jsx").then((m) => ({ default: m.LessonRunner }))
+);
+const CodingPracticeArena = lazy(() => import("./components/practice/CodingPracticeArena.jsx"));
+const DuoOnboarding = lazy(() =>
+  import("./components/duolingo/DuoOnboarding.jsx").then((m) => ({ default: m.DuoOnboarding }))
+);
+const UnitGuidebook = lazy(() =>
+  import("./components/duolingo/UnitGuidebook.jsx").then((m) => ({ default: m.UnitGuidebook }))
+);
+const InstallAppModal = lazy(() =>
+  import("./components/duolingo/InstallAppModal.jsx").then((m) => ({ default: m.InstallAppModal }))
+);
+const RenderVisualizer = lazy(() =>
+  import("./components/visualizers/VisualizerRegistry.jsx").then((m) => ({ default: m.RenderVisualizer }))
+);
+const VisualLabsGallery = lazy(() =>
+  import("./components/visualizers/VisualizerRegistry.jsx").then((m) => ({ default: m.VisualLabsGallery }))
+);
+
+function isStandaloneMode() {
+  if (typeof window === "undefined") return false;
+  return (
+    window.matchMedia?.("(display-mode: standalone)")?.matches ||
+    window.navigator?.standalone === true
+  );
+}
+
+const LazyFallback = (
+  <div className="studio-card p-8 flex items-center justify-center gap-2 text-xs text-[var(--text-muted)]">
+    <Loader2 size={16} strokeWidth={1.5} className="animate-spin text-[var(--accent-primary)]" />
+    <span>Loading…</span>
+  </div>
+);
+
+const DSA1_LESSONS = DSA_SECTIONS[0].units.flatMap((u) => u.lessons);
+const DSA2_LESSONS = DSA_SECTIONS[1].units.flatMap((u) => u.lessons);
+
+const Tile = memo(function Tile({ label, sub, icon: Icon, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="studio-interactive w-full text-left rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] px-4 py-3 hover:border-[var(--border-strong)] flex items-center gap-3 group"
+    >
+      <span className="studio-keycap w-9 h-9 shrink-0">
+        <Icon size={16} strokeWidth={1.5} className="text-[var(--text-muted)] group-hover:text-[var(--accent-primary-ink)] transition-colors" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="font-medium text-[var(--text-main)] text-sm truncate">{label}</div>
+        <div className="text-xs text-[var(--text-muted)] truncate mt-0.5">{sub}</div>
+      </div>
+      <ChevronRight size={16} strokeWidth={1.5} className="micro-arrow text-[var(--text-muted)] shrink-0 opacity-60 group-hover:opacity-100" />
+    </button>
+  );
+});
 
 /* ═══════════════════════════ PURE HELPERS ═══════════════════════════ */
 
@@ -180,12 +219,45 @@ async function loadData() {
   if (hasSandboxStore()) { try { const r = await window.storage.get(KEY, false); if (r) return JSON.parse(r.value); } catch {} }
   return null;
 }
-async function persist(d) {
+let pendingPersistData = null;
+let pendingPersistTimer = null;
+
+function flushPersistNow() {
+  if (!pendingPersistData) return;
+  const d = pendingPersistData;
+  pendingPersistData = null;
+  if (pendingPersistTimer) {
+    clearTimeout(pendingPersistTimer);
+    pendingPersistTimer = null;
+  }
   const json = JSON.stringify(d);
   if (hasLocalStore()) { try { window.localStorage.setItem(KEY, json); } catch {} }
-  if (hasSandboxStore()) { try { await window.storage.set(KEY, json, false); } catch {} }
+  if (hasSandboxStore()) { try { window.storage.set(KEY, json, false); } catch {} }
 }
+
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", flushPersistNow);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) flushPersistNow();
+  });
+}
+
+function persist(d) {
+  pendingPersistData = d;
+  if (pendingPersistTimer) return;
+  pendingPersistTimer = setTimeout(() => {
+    pendingPersistTimer = null;
+    if (typeof window !== "undefined" && typeof window.requestIdleCallback === "function") {
+      window.requestIdleCallback(() => flushPersistNow(), { timeout: 600 });
+    } else {
+      flushPersistNow();
+    }
+  }, 160);
+}
+
 async function clearData() {
+  pendingPersistData = null;
+  if (pendingPersistTimer) { clearTimeout(pendingPersistTimer); pendingPersistTimer = null; }
   if (hasLocalStore()) { try { window.localStorage.removeItem(KEY); } catch {} }
   if (hasSandboxStore()) { try { await window.storage.delete(KEY, false); } catch {} }
 }
@@ -222,16 +294,17 @@ function seedDsaCards() {
   return [...basics, ...modules, ...prof, ...dsa2q, ...dsa2m];
 }
 
-function seedSem3Cards() {
+function seedSem3CardsFrom(mod) {
+  if (!mod) return [];
   return [
-    ...AI_MODULE_CARDS.map(([deck, q, a], i) => newCard(q, a, deck, null, "sai" + i, "ai")),
-    ...SEPM_MODULE_CARDS.map(([deck, q, a], i) => newCard(q, a, deck, null, "ssep" + i, "sepm")),
-    ...ML_MODULE_CARDS.map(([deck, q, a], i) => newCard(q, a, deck, null, "sml" + i, "ml")),
-    ...PLACEPREDICT_MODULE_CARDS.map(([deck, q, a], i) => newCard(q, a, deck, null, "spp" + i, "placepredict")),
+    ...mod.AI_MODULE_CARDS.map(([deck, q, a], i) => newCard(q, a, deck, null, "sai" + i, "ai")),
+    ...mod.SEPM_MODULE_CARDS.map(([deck, q, a], i) => newCard(q, a, deck, null, "ssep" + i, "sepm")),
+    ...mod.ML_MODULE_CARDS.map(([deck, q, a], i) => newCard(q, a, deck, null, "sml" + i, "ml")),
+    ...mod.PLACEPREDICT_MODULE_CARDS.map(([deck, q, a], i) => newCard(q, a, deck, null, "spp" + i, "placepredict")),
   ];
 }
 
-function seedAll() { return [...seedCards(), ...seedReactCards(), ...seedDsaCards(), ...seedSem3Cards()]; }
+function seedAll() { return [...seedCards(), ...seedReactCards(), ...seedDsaCards(), ...seedSem3CardsFrom(getSem3Sync())]; }
 
 function defaultGame() {
   return {
@@ -326,7 +399,7 @@ function migrate(d) {
   if (!d) return freshData();
   let cards = (d.cards || []).map((c) => (c.subject ? c : { ...c, subject: "german" }));
   const have = new Set(cards.map((c) => c.id));
-  const missing = [...seedReactCards(), ...seedDsaCards(), ...seedSem3Cards()].filter((rc) => !have.has(rc.id));
+  const missing = [...seedReactCards(), ...seedDsaCards(), ...seedSem3CardsFrom(getSem3Sync())].filter((rc) => !have.has(rc.id));
   if (missing.length) cards = [...cards, ...missing];
   cards = cards.filter((c) => c.subject !== "aptitude");
   const dg = defaultGame();
@@ -368,10 +441,10 @@ function makeReactQuiz(n = 15) { return makeBankQuiz(REACT_QUIZ, "React", n); }
 function makeDsaQuiz(n = 15) { return makeBankQuiz([...DSA_QUIZ, ...DSA2_QUIZ], "DSA (1 & 2)", n); }
 function makeDsa2Quiz(n = 15) { return makeBankQuiz(DSA2_QUIZ, "DSA 2", n); }
 function makeAptitudeQuiz(n = 15) { return makeBankQuiz(APTITUDE_QUIZ, "Aptitude", n); }
-function makeAiQuiz(n = 15) { return makeBankQuiz(AI_QUIZ, "AI & Prompt Eng", n); }
-function makeSepmQuiz(n = 15) { return makeBankQuiz(SEPM_QUIZ, "SEPM", n); }
-function makeMlQuiz(n = 15) { return makeBankQuiz(ML_QUIZ, "Machine Learning", n); }
-function makePlacePredictQuiz(n = 15) { return makeBankQuiz(PLACEPREDICT_QUIZ, "PlacePredict", n); }
+function makeAiQuiz(n = 15) { return makeBankQuiz(getSem3Sync()?.AI_QUIZ || [], "AI & Prompt Eng", n); }
+function makeSepmQuiz(n = 15) { return makeBankQuiz(getSem3Sync()?.SEPM_QUIZ || [], "SEPM", n); }
+function makeMlQuiz(n = 15) { return makeBankQuiz(getSem3Sync()?.ML_QUIZ || [], "Machine Learning", n); }
+function makePlacePredictQuiz(n = 15) { return makeBankQuiz(getSem3Sync()?.PLACEPREDICT_QUIZ || [], "PlacePredict", n); }
 
 const SUBJECTS = {
   dsa: { id: "dsa", label: "C++ DSA (1 & 2)", sub: "C++17 & STL · Visual", icon: Binary, badge: "C++" },
@@ -659,9 +732,19 @@ function normalizeMath(s) {
   return String(s || "").replace(/(?<!\\)\\\[|(?<!\\)\\\]/g, "$$$$").replace(/(?<!\\)\\\(|(?<!\\)\\\)/g, "$$");
 }
 function Latex({ tex, block }) {
+  const [k, setK] = useState(getKatexSync);
+  useEffect(() => {
+    if (k) return;
+    let alive = true;
+    loadKatex().then((mod) => { if (alive && mod) setK(mod); });
+    return () => { alive = false; };
+  }, [k]);
+  if (!k) {
+    return <span className={block ? "block my-1 overflow-x-auto font-mono text-xs" : "font-mono"}>{String(tex)}</span>;
+  }
   const t = String(tex).replace(/(?<!\\)[#%]/g, (c) => "\\" + c);
   let html = "";
-  try { html = katex.renderToString(t, { displayMode: !!block, throwOnError: false }); } catch { html = String(tex); }
+  try { html = k.renderToString(t, { displayMode: !!block, throwOnError: false }); } catch { html = String(tex); }
   return <span className={block ? "block my-1 overflow-x-auto" : ""} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 function mdInline(text, kp) {
@@ -823,13 +906,13 @@ function subjectCourse(subject, userCards = []) {
   } else if (subject === "react") {
     REACT_MODULE_CARDS.forEach(([c, q, a]) => add(c, `${q} — ${a}`));
   } else if (subject === "ai") {
-    AI_MODULE_CARDS.forEach(([c, q, a]) => add(c, `${q} — ${a}`));
+    (getSem3Sync()?.AI_MODULE_CARDS || []).forEach(([c, q, a]) => add(c, `${q} — ${a}`));
   } else if (subject === "sepm") {
-    SEPM_MODULE_CARDS.forEach(([c, q, a]) => add(c, `${q} — ${a}`));
+    (getSem3Sync()?.SEPM_MODULE_CARDS || []).forEach(([c, q, a]) => add(c, `${q} — ${a}`));
   } else if (subject === "ml") {
-    ML_MODULE_CARDS.forEach(([c, q, a]) => add(c, `${q} — ${a}`));
+    (getSem3Sync()?.ML_MODULE_CARDS || []).forEach(([c, q, a]) => add(c, `${q} — ${a}`));
   } else if (subject === "placepredict") {
-    PLACEPREDICT_MODULE_CARDS.forEach(([c, q, a]) => add(c, `${q} — ${a}`));
+    (getSem3Sync()?.PLACEPREDICT_MODULE_CARDS || []).forEach(([c, q, a]) => add(c, `${q} — ${a}`));
   }
   userCards.forEach((c) => add(c.deck || "General", `${c.front} — ${c.back}`));
   return byCh;
@@ -1472,14 +1555,25 @@ function Glossary() {
   );
 }
 
-function searchEverything(allCards, query) {
+let cachedCodingProblems = null;
+function loadCodingProblemsList() {
+  if (cachedCodingProblems) return Promise.resolve(cachedCodingProblems);
+  return import("./data/codingProblems.js")
+    .then((m) => {
+      cachedCodingProblems = m.CODING_PROBLEMS || [];
+      return cachedCodingProblems;
+    })
+    .catch(() => []);
+}
+
+function searchEverything(allCards, query, codingProblems = cachedCodingProblems || []) {
   const q = query.toLowerCase().trim();
   if (!q) return { cards: [], glossary: [], problems: [] };
   const words = q.split(/\s+/).filter(Boolean);
   const score = (text) => { const t = (text || "").toLowerCase(); let s = t.includes(q) ? 10 : 0; words.forEach((w) => { if (t.includes(w)) s += 2; }); return s; };
   const cards = allCards.map((c) => ({ c, s: score(c.front + " " + c.back + " " + c.deck) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 24);
   const glossary = GLOSSARY.map(([t, d]) => ({ t, d, s: score(t + " " + d) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 10);
-  const problems = CODING_PROBLEMS.map((p) => ({ p, s: score(p.title + " " + p.topic + " " + p.pattern) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 10);
+  const problems = codingProblems.map((p) => ({ p, s: score(p.title + " " + p.topic + " " + p.pattern) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 10);
   return { cards, glossary, problems };
 }
 
@@ -1607,7 +1701,7 @@ function Browse({ cards, settings, onDelete, onEdit, onSettings, onReset, onRese
       </div>
       <div className="divide-y divide-[var(--border-soft)] border border-[var(--border-soft)] rounded-xl bg-[var(--bg-surface)] max-h-72 overflow-auto">
         {filtered.map((c) => (
-          <div key={c.id} className="px-4 py-3">
+          <div key={c.id} className="cv-row px-4 py-3">
             {editingId === c.id ? (
               <div className="space-y-2">
                 <input aria-label="Edit card front" value={draft.front} onChange={(e) => setDraft((d) => ({ ...d, front: e.target.value }))} className="w-full h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] text-[var(--text-main)] px-3 text-sm" />
@@ -1847,7 +1941,7 @@ function Tutor({ subjectLabel, actions }) {
     ? ["Explain useEffect with a real-life analogy", "Make me a gentle quiz on React hooks"]
     : ["Quiz me on today's material", "Explain a tricky concept with a funny real-life example"];
   return (
-    <div className="studio-card flex flex-col" style={{ height: "64vh" }}>
+    <div className="studio-card flex flex-col h-[calc(100dvh-16.5rem)] min-h-[380px] sm:h-[64vh]">
       <div className="flex items-center gap-2 border-b border-[var(--border-soft)] px-3 py-2.5 shrink-0">
         <select value={active.id} onChange={(e) => setActiveId(e.target.value)} className="flex-1 h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] text-[var(--text-main)] px-3 text-xs font-medium truncate">
           {threads.map((t) => <option key={t.id} value={t.id}>{t.title || "New chat"}</option>)}
@@ -2105,6 +2199,9 @@ function AppInner() {
   const [reminders, setReminders] = useState(loadReminders);
   const [reminderModalOpen, setReminderModalOpen] = useState(false);
   const [showRailDetails, setShowRailDetails] = useState(false);
+  const [sem3Mod, setSem3Mod] = useState(getSem3Sync);
+  const [searchProblems, setSearchProblems] = useState(() => cachedCodingProblems || []);
+  const sem3SeededRef = useRef(false);
   const [railOrder, setRailOrder] = useState(() => {
     try {
       const raw = window.localStorage.getItem("algolingo_rail_order_v1");
@@ -2147,6 +2244,16 @@ function AppInner() {
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
+    try {
+      const color = dark ? "#19191b" : "#ffffff";
+      let meta = document.querySelector('meta[name="theme-color"]:not([media])');
+      if (!meta) {
+        meta = document.createElement("meta");
+        meta.name = "theme-color";
+        document.head.appendChild(meta);
+      }
+      meta.content = color;
+    } catch {}
     return () => document.documentElement.classList.remove("dark");
   }, [dark]);
 
@@ -2171,14 +2278,17 @@ function AppInner() {
     })();
   }, []);
 
-  function commit(updater) {
+  const commit = useCallback((updater) => {
     setData((prev) => {
       const next = typeof updater === "function" ? updater(prev) : updater;
       persist(next);
       return next;
     });
-  }
-  function showFlash(msg) { setFlash(msg); setTimeout(() => setFlash(""), 2600); }
+  }, []);
+  const showFlash = useCallback((msg) => {
+    setFlash(msg);
+    setTimeout(() => setFlash(""), 2600);
+  }, []);
   function setProfile(name, email) { commit((d) => ({ ...d, profile: { name: name.trim(), email: email.trim().toLowerCase() } })); cloudLoaded.current = false; showFlash("Signed in"); }
   function signOut() { try { window.localStorage.removeItem("gt_cloud_ts"); } catch {} clearOnboarded(); cloudLoaded.current = false; setTab("learn"); setSubview(null); setSession(null); setLessonView(null); commit(() => freshData()); setOnboarded(false); }
   function buyItem(item) {
@@ -2293,6 +2403,52 @@ function AppInner() {
     if (subview?.startsWith("viz:") && !g.flags?.viz) gameEvent("flag", { flag: "viz" });
   }, [tab, subview]);
 
+  const currentSubject = data?.subject || "dsa";
+  useEffect(() => {
+    if (sem3Mod) return;
+    if (!isSem3Subject(currentSubject) && !courseMenuOpen) return;
+    let alive = true;
+    const run = () => {
+      loadSem3Data().then((mod) => {
+        if (alive && mod) startTransition(() => setSem3Mod(mod));
+      });
+    };
+    if (isSem3Subject(currentSubject)) {
+      run();
+      return () => { alive = false; };
+    }
+    // Opening dropdown: prefetch after dropdown animation finishes so open frame stays 60fps
+    const t = setTimeout(run, 220);
+    return () => { alive = false; clearTimeout(t); };
+  }, [currentSubject, courseMenuOpen, sem3Mod]);
+
+  // Lazily merge Sem 3 flashcards once the Sem 3 chunk loads (non-blocking transition)
+  useEffect(() => {
+    if (!sem3Mod || !data || sem3SeededRef.current) return;
+    sem3SeededRef.current = true;
+    startTransition(() => {
+      setData((prev) => {
+        if (!prev) return prev;
+        const have = new Set((prev.cards || []).map((c) => c.id));
+        const missing = seedSem3CardsFrom(sem3Mod).filter((rc) => !have.has(rc.id));
+        if (!missing.length) return prev;
+        const next = { ...prev, cards: [...prev.cards, ...missing] };
+        persist(next);
+        return next;
+      });
+    });
+  }, [sem3Mod, data]);
+
+  // Load Code 100 problem list on demand only when searching in Review
+  useEffect(() => {
+    if (tab !== "review" || !search.trim() || searchProblems.length > 0) return;
+    let alive = true;
+    loadCodingProblemsList().then((list) => {
+      if (alive && list.length) setSearchProblems(list);
+    });
+    return () => { alive = false; };
+  }, [tab, search, searchProblems.length]);
+
   useEffect(() => { initFirebase(); }, []);
   const cloudLoaded = useRef(false);
   useEffect(() => {
@@ -2319,43 +2475,123 @@ function AppInner() {
     return () => clearTimeout(t);
   }, [data]);
 
+  const subject = data?.subject || "dsa";
+  const settings = data?.settings || { newPerDay: 20, dark: false };
+  const dailyNewDone = data?.daily?.newDone || 0;
+  const completedLessons = data?.completedLessons;
+  const codingSolved = data?.codingSolved;
+  const gameHistory = data?.game?.history;
+  const dsaSectionVal = data?.dsaSection || "dsa1";
+  const sem3Course = sem3Mod?.SEM3_CURRICULUM?.[subject] || null;
+  const sem3Loading = isSem3Subject(subject) && !sem3Mod;
+
+  const cardStats = useMemo(() => {
+    const all = data?.cards || [];
+    const subjectCards = all.filter((c) => (c.subject || "german") === subject);
+    const dCounts = {};
+    const dToStudy = {};
+    const nowTs = Date.now();
+    let revDue = 0;
+    let newCount = 0;
+    let soonest = null;
+    for (const c of subjectCards) {
+      dCounts[c.deck] = (dCounts[c.deck] || 0) + 1;
+      if (c.state === "new") {
+        newCount++;
+        dToStudy[c.deck] = (dToStudy[c.deck] || 0) + 1;
+      } else if (c.due <= nowTs) {
+        revDue++;
+        dToStudy[c.deck] = (dToStudy[c.deck] || 0) + 1;
+      } else if (!soonest || c.due < soonest.due) {
+        soonest = c;
+      }
+    }
+    const newAv = Math.min(Math.max(0, settings.newPerDay - dailyNewDone), newCount);
+    return {
+      cards: subjectCards,
+      deckCounts: dCounts,
+      subjectDecks: Object.keys(dCounts).sort(),
+      deckToStudy: dToStudy,
+      reviewDue: revDue,
+      newAvail: newAv,
+      dueTotal: revDue + newAv,
+      upcoming: soonest,
+    };
+  }, [data?.cards, subject, settings.newPerDay, dailyNewDone]);
+
+  const { dsa1Done, dsa2Done, codingDoneCount } = useMemo(() => {
+    const cl = completedLessons || {};
+    let d1 = 0;
+    for (const l of DSA1_LESSONS) if (cl[l.id]) d1++;
+    let d2 = 0;
+    for (const l of DSA2_LESSONS) if (cl[l.id]) d2++;
+    return {
+      dsa1Done: d1,
+      dsa2Done: d2,
+      codingDoneCount: Object.keys(codingSolved || {}).length,
+    };
+  }, [completedLessons, codingSolved]);
+
+  const last7Days = useMemo(() => {
+    const hist = gameHistory || {};
+    return Array.from({ length: 7 }, (_, i) => {
+      const dt = new Date(Date.now() - (6 - i) * 86400000);
+      const iso = dt.toISOString().slice(0, 10);
+      const wd = ["S", "M", "T", "W", "T", "F", "S"][dt.getDay()];
+      return { iso, wd, count: hist[iso] || 0, isToday: i === 6 };
+    });
+  }, [gameHistory]);
+
+  const handleChangeDsaSection = useCallback((sec) => commit((d) => ({ ...d, dsaSection: sec })), [commit]);
+  const handleStartLesson = useCallback((lesson, unit) => setLessonView({ lesson, unit }), []);
+  const handleOpenGuidebook = useCallback((unit) => setGuidebookUnit(unit), []);
+  const handleOpenTarget = useCallback((target) => setSubview(target), []);
+  const handleOpenCode100 = useCallback(() => { playSfx("tap"); setTab("practice"); setDsaPracticeTab("code100"); }, []);
+  const handleOpenLabs = useCallback(() => {
+    playSfx("tap");
+    if (subject === "dsa") {
+      setTab("practice");
+      setDsaPracticeTab("labs");
+    } else {
+      setSubview("alllabs");
+    }
+  }, [subject]);
+  const handleToggleBookmark = useCallback((pid) => commit((d) => {
+    const next = { ...(d.codingBookmarked || {}) };
+    if (next[pid]) delete next[pid]; else next[pid] = true;
+    return { ...d, codingBookmarked: next };
+  }), [commit]);
+  const handleAskAI = useCallback((ctx) => setChatPrompt(ctx), []);
+
   if (!data) return <div className="min-h-screen bg-[var(--bg-canvas)] flex items-center justify-center"><Loader2 className="animate-spin text-[var(--accent-primary)]" size={28} /></div>;
   if (!onboarded) {
     return (
-      <DuoOnboarding
-        initialProfile={data.profile}
-        playSfx={(data.game?.sound ?? true) ? playSfx : null}
-        onComplete={({ dsaSection: sec, dailyGoalXp: goalXp, reminderEnabled, name, email }) => {
-          markOnboarded();
-          if (reminderEnabled) {
-            updateReminders({ ...reminders, enabled: true });
-          }
-          commit((d) => ({
-            ...d,
-            subject: "dsa",
-            dsaSection: sec || "dsa1",
-            profile: email ? { name, email } : d.profile?.email ? d.profile : { name, email: "" },
-            game: { ...(d.game || defaultGame()), dailyGoalXp: goalXp || 50 },
-          }));
-          cloudLoaded.current = false;
-          setOnboarded(true);
-        }}
-      />
+      <Suspense fallback={<div className="min-h-screen bg-[var(--bg-canvas)] flex items-center justify-center"><Loader2 className="animate-spin text-[var(--accent-primary)]" size={28} /></div>}>
+        <DuoOnboarding
+          initialProfile={data.profile}
+          playSfx={(data.game?.sound ?? true) ? playSfx : null}
+          onComplete={({ dsaSection: sec, dailyGoalXp: goalXp, reminderEnabled, name, email }) => {
+            markOnboarded();
+            if (reminderEnabled) {
+              updateReminders({ ...reminders, enabled: true });
+            }
+            commit((d) => ({
+              ...d,
+              subject: "dsa",
+              dsaSection: sec || "dsa1",
+              profile: email ? { name, email } : d.profile?.email ? d.profile : { name, email: "" },
+              game: { ...(d.game || defaultGame()), dailyGoalXp: goalXp || 50 },
+            }));
+            cloudLoaded.current = false;
+            setOnboarded(true);
+          }}
+        />
+      </Suspense>
     );
   }
 
-  const { settings } = data;
-  const subject = data.subject || "dsa";
   const subjMeta = SUBJECTS[subject] || SUBJECTS.dsa;
-  const cards = data.cards.filter((c) => (c.subject || "german") === subject);
-  const deckCounts = cards.reduce((m, c) => { m[c.deck] = (m[c.deck] || 0) + 1; return m; }, {});
-  const subjectDecks = Object.keys(deckCounts).sort();
-  const now = Date.now();
-  const deckToStudy = cards.reduce((m, c) => { if (c.state === "new" || c.due <= now) m[c.deck] = (m[c.deck] || 0) + 1; return m; }, {});
-  const reviewDue = cards.filter((c) => c.state !== "new" && c.due <= now).length;
-  const newAvail = Math.min(Math.max(0, settings.newPerDay - data.daily.newDone), cards.filter((c) => c.state === "new").length);
-  const dueTotal = reviewDue + newAvail;
-  const upcoming = cards.filter((c) => c.due > now).sort((a, b) => a.due - b.due)[0];
+  const { cards, deckCounts, subjectDecks, deckToStudy, reviewDue, newAvail, dueTotal, upcoming } = cardStats;
   const rawStreak = data.streak || { count: 0, lastDay: null };
   const streakAlive = rawStreak.lastDay === todayStr() || rawStreak.lastDay === yesterdayStr();
   const streakCount = streakAlive ? rawStreak.count : 0;
@@ -2402,35 +2638,37 @@ function AppInner() {
       <>
         {celebrationOverlay}
         {chatOverlay}
-        <LessonRunner
-          lesson={lessonView.lesson}
-          unit={lessonView.unit}
-          hearts={hearts}
-          coins={game.coins}
-          dailyGoalXp={game.dailyGoalXp || 50}
-          dailyXp={game.daily?.day === todayStr() ? (game.daily.dailyXp || 0) : 0}
-          streakCount={streakCount}
-          onLoseHeart={loseHeart}
-          onRefillFree={refillHeartsFree}
-          onRefillCoins={refillHeartsCoins}
-          onEnableUnlimited={() => commit((d) => ({ ...d, hearts: { ...regenHearts(d.hearts), unlimited: true } }))}
-          onAskAI={(ctx) => setChatPrompt(ctx)}
-          playSfx={game.sound ? playSfx : null}
-          onExit={() => setLessonView(null)}
-          onComplete={(lesson, earnedXp, acc) => {
-            commit((d) => ({
-              ...d,
-              streak: bumpStreak(d.streak),
-              completedLessons: {
-                ...(d.completedLessons || {}),
-                [lesson.id]: { bestAccuracy: Math.max(acc, d.completedLessons?.[lesson.id]?.bestAccuracy || 0), completedAt: todayStr() },
-              },
-            }));
-            gameEvent("lessonDone", { xp: earnedXp });
-            setLessonView(null);
-            showFlash(`+${earnedXp} XP · ${lesson.title} complete`);
-          }}
-        />
+        <Suspense fallback={<div className="min-h-screen bg-[var(--bg-canvas)] flex items-center justify-center"><Loader2 className="animate-spin text-[var(--accent-primary)]" size={28} /></div>}>
+          <LessonRunner
+            lesson={lessonView.lesson}
+            unit={lessonView.unit}
+            hearts={hearts}
+            coins={game.coins}
+            dailyGoalXp={game.dailyGoalXp || 50}
+            dailyXp={game.daily?.day === todayStr() ? (game.daily.dailyXp || 0) : 0}
+            streakCount={streakCount}
+            onLoseHeart={loseHeart}
+            onRefillFree={refillHeartsFree}
+            onRefillCoins={refillHeartsCoins}
+            onEnableUnlimited={() => commit((d) => ({ ...d, hearts: { ...regenHearts(d.hearts), unlimited: true } }))}
+            onAskAI={(ctx) => setChatPrompt(ctx)}
+            playSfx={game.sound ? playSfx : null}
+            onExit={() => setLessonView(null)}
+            onComplete={(lesson, earnedXp, acc) => {
+              commit((d) => ({
+                ...d,
+                streak: bumpStreak(d.streak),
+                completedLessons: {
+                  ...(d.completedLessons || {}),
+                  [lesson.id]: { bestAccuracy: Math.max(acc, d.completedLessons?.[lesson.id]?.bestAccuracy || 0), completedAt: todayStr() },
+                },
+              }));
+              gameEvent("lessonDone", { xp: earnedXp });
+              setLessonView(null);
+              showFlash(`+${earnedXp} XP · ${lesson.title} complete`);
+            }}
+          />
+        </Suspense>
       </>
     );
   }
@@ -2443,9 +2681,14 @@ function AppInner() {
     return (
       <>
         {celebrationOverlay}
-        <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-main)] px-4 py-6">
-          <div className="mx-auto max-w-xl">
-            <button type="button" onClick={() => setSession(null)} className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--text-main)] mb-5"><ArrowLeft size={17} /> Save &amp; exit</button>
+        <div className="min-h-app bg-[var(--bg-canvas)] text-[var(--text-main)] pb-safe">
+          <header className="sticky top-0 z-30 bg-[var(--bg-surface)] border-b border-[var(--border-soft)] pt-safe">
+            <div className="mx-auto max-w-xl h-14 px-3.5 sm:px-4 flex items-center justify-between">
+              <button type="button" onClick={() => setSession(null)} className="duo-btn inline-flex items-center gap-2 text-sm font-medium text-[var(--text-muted)] hover:text-[var(--text-main)]"><ArrowLeft size={16} strokeWidth={1.5} /> Save &amp; exit</button>
+              <span className="text-xs font-mono text-[var(--text-muted)] truncate max-w-[48%]">{subjMeta.label}</span>
+            </div>
+          </header>
+          <div className="mx-auto max-w-xl px-3.5 sm:px-4 py-4 sm:py-6">
             <SRSSession
               cards={sessionCards} maxNew={newAvail} cram={session.cram} studyAll={session.studyAll}
               initialQueue={resuming ? savedSession.queue : null} initialDone={resuming ? (savedSession.done || 0) : 0}
@@ -2487,7 +2730,7 @@ function AppInner() {
     else if (subview === "sepmmcq") { title = "SEPM Syllabus Quiz (Mod I–V)"; content = <Exam make={() => makeSepmQuiz(15)} subjectLabel="SEPM" onAddMissed={addMissed} onGame={gameEvent} />; }
     else if (subview === "mlmcq") { title = "ML Fundamentals Quiz (Mod I–IX)"; content = <Exam make={() => makeMlQuiz(15)} subjectLabel="Machine Learning" onAddMissed={addMissed} onGame={gameEvent} />; }
     else if (subview === "placepredictmcq") { title = "PlacePredict Viva & Mastery Quiz"; content = <Exam make={() => makePlacePredictQuiz(15)} subjectLabel="PlacePredict" onAddMissed={addMissed} onGame={gameEvent} />; }
-    else if (subview === "alllabs") { title = `${VISUALIZER_LIST.length} Interactive Visual Labs`; content = <VisualLabsGallery onOpenViz={(vid) => setSubview("viz:" + vid)} />; }
+    else if (subview === "alllabs") { title = `${VISUALIZER_COUNT} Interactive Visual Labs`; content = <Suspense fallback={LazyFallback}><VisualLabsGallery onOpenViz={(vid) => setSubview("viz:" + vid)} /></Suspense>; }
     else if (subview === "aptquiz") { title = "Aptitude Quiz"; content = <Exam make={() => makeAptitudeQuiz(15)} subjectLabel="Aptitude" onAddMissed={addMissed} onGame={gameEvent} />; }
     else if (subview === "aptsolve") { title = "Solve Problems"; content = <SolveSet problems={APTITUDE_PROBLEMS} onGame={gameEvent} solved={data.aptSolved || {}} onSolved={(k) => commit((d) => ({ ...d, aptSolved: { ...(d.aptSolved || {}), [k]: 1 } }))} />; }
     else if (subview === "aptformulas") { title = "Formula Sheet"; content = <FormulaSheet />; }
@@ -2497,9 +2740,8 @@ function AppInner() {
     else if (subview === "glossary") { title = "DSA Glossary"; content = <Glossary />; }
     else if (subview.startsWith("viz:")) {
       const vid = subview.slice(4);
-      const vmeta = VISUALIZERS[vid];
-      title = vmeta ? vmeta.label : "Visual Lab";
-      content = <RenderVisualizer vizId={vid} />;
+      title = VISUALIZER_LABELS[vid] || "Visual Lab";
+      content = <Suspense fallback={LazyFallback}><RenderVisualizer vizId={vid} /></Suspense>;
     }
     else if (subview === "aiquiz") { title = "AI Quiz Generator"; content = <AIQuizMaker subjectLabel={subjMeta.label} onAddMissed={addMissed} onGame={gameEvent} />; }
     else if (subview === "timed") { title = "Timed Sprint"; content = <TimedQuiz subject={subject} subjectLabel={subjMeta.label} onAddMissed={addMissed} onGame={gameEvent} />; }
@@ -2537,13 +2779,18 @@ function AppInner() {
       <>
         {celebrationOverlay}
         {chatOverlay}
-        <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-main)] px-4 py-6">
-          <div className="mx-auto max-w-3xl">
-            <div className="flex items-center justify-between mb-6">
-              <button type="button" onClick={() => setSubview(null)} className="inline-flex items-center gap-2 text-sm font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors"><ArrowLeft size={16} strokeWidth={1.5} /> Back</button>
-              <button type="button" onClick={toggleDark} aria-label="Toggle dark mode" className="w-9 h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors">{dark ? <Sun size={16} strokeWidth={1.5} /> : <Moon size={16} strokeWidth={1.5} />}</button>
+        <div className="min-h-app bg-[var(--bg-canvas)] text-[var(--text-main)] pb-safe">
+          <header className="sticky top-0 z-30 bg-[var(--bg-surface)] border-b border-[var(--border-soft)] pt-safe">
+            <div className="mx-auto max-w-3xl h-14 px-3.5 sm:px-4 flex items-center justify-between gap-3">
+              <button type="button" onClick={() => setSubview(null)} className="duo-btn inline-flex items-center gap-2 text-sm font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] shrink-0"><ArrowLeft size={16} strokeWidth={1.5} /> Back</button>
+              <span className="font-studio text-sm sm:text-base font-medium text-[var(--text-main)] truncate">{title}</span>
+              <button type="button" onClick={toggleDark} aria-label="Toggle dark mode" className="duo-btn w-9 h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] shrink-0">
+                {dark ? <Sun key="sub-sun" size={16} strokeWidth={1.5} className="animate-micro-icon-in" /> : <Moon key="sub-moon" size={16} strokeWidth={1.5} className="animate-micro-icon-in" />}
+              </button>
             </div>
-            <h2 className="font-studio text-2xl font-medium text-[var(--text-main)] mb-5">{title}</h2>
+          </header>
+          <div className="mx-auto max-w-3xl px-3.5 sm:px-4 py-4 sm:py-6">
+            <h2 className="font-studio text-xl sm:text-2xl font-medium text-[var(--text-main)] mb-4 sm:mb-5">{title}</h2>
             {content}
           </div>
         </div>
@@ -2552,11 +2799,8 @@ function AppInner() {
   }
 
   // ── Path/Practice Statistics for Right Rail ──
-  const dsa1Lessons = DSA_SECTIONS[0].units.flatMap((u) => u.lessons);
-  const dsa2Lessons = DSA_SECTIONS[1].units.flatMap((u) => u.lessons);
-  const dsa1Done = dsa1Lessons.filter((l) => !!data.completedLessons?.[l.id]).length;
-  const dsa2Done = dsa2Lessons.filter((l) => !!data.completedLessons?.[l.id]).length;
-  const codingDoneCount = Object.keys(data.codingSolved || {}).length;
+  const dsa1Lessons = DSA1_LESSONS;
+  const dsa2Lessons = DSA2_LESSONS;
 
   const quests = [
     { label: "Review 20 cards", cur: game.daily.reviewed, target: 20 },
@@ -2574,7 +2818,6 @@ function AppInner() {
     { id: "manage", icon: Settings, label: "Manage", badge: null },
   ];
 
-  const sem3Course = SEM3_CURRICULUM[subject] || null;
   const sem3LabId =
     subject === "ai"
       ? "promptlab"
@@ -2583,49 +2826,6 @@ function AppInner() {
       : subject === "placepredict"
       ? "placepredictlab"
       : "mllab";
-
-  const nextActiveLesson = (() => {
-    if (sem3Course) {
-      for (const u of sem3Course.units) {
-        for (const l of u.lessons) {
-          if (l.kind !== "boss" && !data.completedLessons?.[l.id]) {
-            return { lesson: l, unit: u };
-          }
-        }
-      }
-      const fu = sem3Course.units[0];
-      return fu?.lessons?.[0] ? { lesson: fu.lessons[0], unit: fu } : null;
-    }
-    const activeSec = data.dsaSection === "basics" ? CPP_BASICS_SECTION : data.dsaSection === "dsa2" ? DSA_SECTIONS[1] : DSA_SECTIONS[0];
-    for (const u of activeSec.units) {
-      for (const l of u.lessons) {
-        if (l.kind !== "boss" && !data.completedLessons?.[l.id]) {
-          return { lesson: l, unit: u };
-        }
-      }
-    }
-    const fallbackUnit = CPP_BASICS_SECTION.units[0];
-    return fallbackUnit?.lessons?.[0] ? { lesson: fallbackUnit.lessons[0], unit: fallbackUnit } : null;
-  })();
-
-  function Tile({ label, sub, icon: Icon, onClick }) {
-    return (
-      <button
-        type="button"
-        onClick={onClick}
-        className="w-full text-left rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] px-4 py-3 hover:border-[var(--border-strong)] transition-colors flex items-center gap-3 group"
-      >
-        <span className="studio-keycap w-9 h-9 shrink-0">
-          <Icon size={16} strokeWidth={1.5} className="text-[var(--text-muted)] group-hover:text-[var(--accent-primary-ink)] transition-colors" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="font-medium text-[var(--text-main)] text-sm truncate">{label}</div>
-          <div className="text-xs text-[var(--text-muted)] truncate mt-0.5">{sub}</div>
-        </div>
-        <ChevronRight size={16} strokeWidth={1.5} className="text-[var(--text-muted)] shrink-0 opacity-60 group-hover:opacity-100 transition-opacity" />
-      </button>
-    );
-  }
 
   function handleDockPointer(e) {
     const row = mobileTabsRowRef.current;
@@ -2650,12 +2850,6 @@ function AppInner() {
   const goalPct = Math.min(1, todayXp / Math.max(1, goalXp));
   const ringR = 26;
   const ringCirc = 2 * Math.PI * ringR;
-  const last7Days = Array.from({ length: 7 }, (_, i) => {
-    const dt = new Date(Date.now() - (6 - i) * 86400000);
-    const iso = dt.toISOString().slice(0, 10);
-    const wd = ["S", "M", "T", "W", "T", "F", "S"][dt.getDay()];
-    return { iso, wd, count: game.history[iso] || 0, isToday: i === 6 };
-  });
 
   const railCardMeta = {
     dailyGoal: (
@@ -2817,34 +3011,44 @@ function AppInner() {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-main)] pb-24 lg:pb-8 relative">
+    <div className="min-h-app bg-[var(--bg-canvas)] text-[var(--text-main)] pb-dock-safe lg:pb-8 relative">
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
       <AppleToast message={flash} onDismiss={() => setFlash("")} />
       {celebrationOverlay}
       {chatOverlay}
-      <InstallAppModal
-        isOpen={installModalOpen}
-        installPrompt={installPrompt}
-        onInstallSuccess={() => {
-          setInstallPrompt(null);
-          showFlash("AlgoLingo installed");
-        }}
-        onClose={() => setInstallModalOpen(false)}
-      />
-      <UnitGuidebook
-        unit={guidebookUnit}
-        onClose={() => setGuidebookUnit(null)}
-        onLaunchViz={(vid) => setSubview("viz:" + vid)}
-      />
-      <ReminderModal
-        isOpen={reminderModalOpen}
-        reminders={reminders}
-        onChange={updateReminders}
-        onTestToast={(msg) => showFlash(msg)}
-        onClose={() => setReminderModalOpen(false)}
-      />
+      {installModalOpen && (
+        <Suspense fallback={null}>
+          <InstallAppModal
+            isOpen={installModalOpen}
+            installPrompt={installPrompt}
+            onInstallSuccess={() => {
+              setInstallPrompt(null);
+              showFlash("AlgoLingo installed");
+            }}
+            onClose={() => setInstallModalOpen(false)}
+          />
+        </Suspense>
+      )}
+      {guidebookUnit && (
+        <Suspense fallback={null}>
+          <UnitGuidebook
+            unit={guidebookUnit}
+            onClose={() => setGuidebookUnit(null)}
+            onLaunchViz={(vid) => setSubview("viz:" + vid)}
+          />
+        </Suspense>
+      )}
+      {reminderModalOpen && (
+        <ReminderModal
+          isOpen={reminderModalOpen}
+          reminders={reminders}
+          onChange={updateReminders}
+          onTestToast={(msg) => showFlash(msg)}
+          onClose={() => setReminderModalOpen(false)}
+        />
+      )}
 
       {/* ── DESKTOP LEFT SIDEBAR (256px STUDIO RAIL) ── */}
       <aside aria-label="Primary sidebar" className="hidden lg:flex fixed left-0 top-0 bottom-0 w-64 border-r border-[var(--border-soft)] bg-[var(--bg-sidebar)] flex-col p-4 z-30">
@@ -2864,19 +3068,34 @@ function AppInner() {
                 key={id}
                 type="button"
                 onClick={() => { playSfx("tap"); setSubview(null); setSession(null); setTab(id); }}
-                className={`relative w-full h-9 flex items-center gap-2.5 rounded-lg px-3 text-sm font-medium transition-colors ${
+                className={`duo-btn relative w-full h-9 flex items-center gap-2.5 rounded-lg px-3 text-sm font-medium transition-colors ${
                   active
-                    ? "bg-[var(--bg-surface)] text-[var(--text-main)] border border-[var(--border-soft)] shadow-[0_1px_2px_rgba(25,24,22,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                    : "text-[var(--text-secondary)] border border-transparent hover:bg-[var(--bg-hover)]/60 hover:text-[var(--text-main)]"
+                    ? "text-[var(--text-main)]"
+                    : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]/60 hover:text-[var(--text-main)]"
                 }`}
               >
-                {active && <span className="absolute left-0 top-2 bottom-2 w-0.5 rounded-r bg-[var(--accent-primary)]" aria-hidden="true" />}
-                <span className="w-5 flex items-center justify-center shrink-0">
+                {active && (
+                  <motion.span
+                    layoutId="desktop-nav-pill"
+                    transition={APPLE_SPRING_SNAPPY}
+                    className="absolute inset-0 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-soft)] shadow-[0_1px_2px_rgba(25,24,22,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+                    aria-hidden="true"
+                  />
+                )}
+                {active && (
+                  <motion.span
+                    layoutId="desktop-nav-bar"
+                    transition={APPLE_SPRING_SNAPPY}
+                    className="absolute left-0 top-2 bottom-2 w-0.5 rounded-r bg-[var(--accent-primary)] z-10"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="relative z-10 w-5 flex items-center justify-center shrink-0">
                   <Icon size={16} strokeWidth={1.5} className={active ? "text-[var(--accent-primary-ink)]" : "text-[var(--text-muted)]"} />
                 </span>
-                <span className="flex-1 text-left">{label}</span>
+                <span className="relative z-10 flex-1 text-left">{label}</span>
                 {badge && (
-                  <span className="studio-keycap h-5 px-1.5 text-[11px] font-medium">
+                  <span className="relative z-10 studio-keycap h-5 px-1.5 text-[11px] font-medium">
                     {badge > 99 ? "99+" : badge}
                   </span>
                 )}
@@ -2917,8 +3136,8 @@ function AppInner() {
               >
                 {game.sound ? <Volume2 size={16} strokeWidth={1.5} /> : <VolumeX size={16} strokeWidth={1.5} />}
               </button>
-              <button type="button" onClick={toggleDark} aria-label={dark ? "Light mode" : "Dark mode"} className="w-9 h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] flex items-center justify-center text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-main)] transition-colors">
-                {dark ? <Sun size={16} strokeWidth={1.5} /> : <Moon size={16} strokeWidth={1.5} />}
+              <button type="button" onClick={toggleDark} aria-label={dark ? "Light mode" : "Dark mode"} className="duo-btn w-9 h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] flex items-center justify-center text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-main)]">
+                {dark ? <Sun key="desk-sun" size={16} strokeWidth={1.5} className="animate-micro-icon-in" /> : <Moon key="desk-moon" size={16} strokeWidth={1.5} className="animate-micro-icon-in" />}
               </button>
             </div>
           </div>
@@ -2927,9 +3146,9 @@ function AppInner() {
 
       {/* ── MAIN CONTENT WRAPPER ── */}
       <div className="lg:pl-64 overflow-x-clip relative z-10">
-        {/* Top Studio Navbar (56px) */}
-        <header className="sticky top-0 z-40 bg-[var(--bg-surface)] border-b border-[var(--border-soft)] h-14 flex items-center pt-[env(safe-area-inset-top)]">
-          <div className="mx-auto w-full max-w-[1360px] px-4 lg:px-8 flex items-center justify-between gap-3">
+        {/* Top Studio Navbar (Safe-Area Aware: outer absorbs iOS status bar, inner stays 56px) */}
+        <header className="sticky top-0 z-40 bg-[var(--bg-surface)] border-b border-[var(--border-soft)] pt-safe">
+          <div className="mx-auto w-full max-w-[1360px] h-14 px-3 sm:px-4 lg:px-8 flex items-center justify-between gap-2 sm:gap-3">
             {/* Course Switcher */}
             <div className="relative min-w-0 shrink-0">
               <button
@@ -2937,22 +3156,22 @@ function AppInner() {
                 data-testid="course-switcher"
                 aria-expanded={courseMenuOpen}
                 onClick={() => { playSfx("tap"); setCourseMenuOpen((o) => !o); setHeartsMenuOpen(false); }}
-                className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] h-9 px-2.5 text-xs sm:text-sm font-medium hover:border-[var(--border-strong)] whitespace-nowrap transition-colors"
+                className="duo-btn inline-flex items-center gap-1.5 sm:gap-2 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] h-9 px-2 sm:px-2.5 text-xs sm:text-sm font-medium hover:border-[var(--border-strong)] whitespace-nowrap"
               >
                 <span className="studio-keycap studio-keycap-accent h-6 px-1.5 text-[11px] font-medium shrink-0">{subjMeta.badge}</span>
-                <span className="min-[400px]:hidden">{subject === "dsa" ? "C++" : subjMeta.badge}</span>
-                <span className="hidden min-[400px]:inline sm:hidden">{subject === "dsa" ? "C++ DSA" : subjMeta.badge}</span>
+                <span className="min-[390px]:hidden truncate max-w-[76px]">{subject === "dsa" ? "DSA" : subject === "placepredict" ? "Project" : subjMeta.label.split(" ")[0]}</span>
+                <span className="hidden min-[390px]:inline sm:hidden truncate max-w-[96px]">{subject === "dsa" ? "C++ DSA" : subject === "placepredict" ? "PlacePredict" : subjMeta.label.split(" ")[0]}</span>
                 <span className="hidden sm:inline">{subjMeta.label}</span>
-                <ChevronDown size={14} strokeWidth={1.5} className="text-[var(--text-muted)] shrink-0" />
+                <ChevronDown size={14} strokeWidth={1.5} className={`text-[var(--text-muted)] shrink-0 transition-transform duration-200 ${courseMenuOpen ? "rotate-180" : ""}`} />
               </button>
 
               <AnimatePresence>
                 {courseMenuOpen && (
                   <motion.div
-                    initial={{ opacity: 0, y: -4 }}
-                    animate={{ opacity: 1, y: 0, transition: APPLE_SPRING_SNAPPY }}
-                    exit={{ opacity: 0, y: -4, transition: { duration: 0.12 } }}
-                    className="absolute left-0 mt-2 w-72 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-[0_8px_24px_rgba(25,24,22,0.08)] dark:shadow-none p-2 z-50 space-y-1"
+                    initial={{ opacity: 0, y: -4, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1, transition: APPLE_SPRING_SNAPPY }}
+                    exit={{ opacity: 0, y: -4, scale: 0.98, transition: { duration: 0.12 } }}
+                    className="absolute left-0 mt-2 w-72 max-w-[calc(100vw-1.5rem)] rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-[0_8px_24px_rgba(25,24,22,0.08)] dark:shadow-none p-2 z-50 space-y-1 origin-top-left"
                   >
                     {SUBJECT_LIST.map((s) => {
                       const Icon = s.icon, active = subject === s.id;
@@ -2983,24 +3202,24 @@ function AppInner() {
               </span>
               <HeartsPill hearts={hearts} onClick={() => { playSfx("tap"); setHeartsMenuOpen((o) => !o); setCourseMenuOpen(false); }} />
 
-              <button type="button" onClick={() => { playSfx("tap"); setReminderModalOpen(true); }} aria-label="Study reminders" className="relative lg:hidden w-8 h-8 sm:w-9 sm:h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] flex items-center justify-center shrink-0 text-[var(--text-muted)]">
+              <button type="button" onClick={() => { playSfx("tap"); setReminderModalOpen(true); }} aria-label="Study reminders" className="duo-btn relative lg:hidden w-8 h-8 sm:w-9 sm:h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] flex items-center justify-center shrink-0 text-[var(--text-muted)]">
                 <Bell size={16} strokeWidth={1.5} />
                 {reminders.enabled && <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[var(--accent-primary)]" />}
               </button>
-              <button type="button" onClick={() => { playSfx("tap"); toggleDark(); }} aria-label={dark ? "Light mode" : "Dark mode"} className="lg:hidden w-8 h-8 sm:w-9 sm:h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] flex items-center justify-center shrink-0 text-[var(--text-muted)]">
-                {dark ? <Sun size={16} strokeWidth={1.5} /> : <Moon size={16} strokeWidth={1.5} />}
+              <button type="button" onClick={() => { playSfx("tap"); toggleDark(); }} aria-label={dark ? "Light mode" : "Dark mode"} className="duo-btn lg:hidden w-8 h-8 sm:w-9 sm:h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] flex items-center justify-center shrink-0 text-[var(--text-muted)]">
+                {dark ? <Sun key="mob-sun" size={16} strokeWidth={1.5} className="animate-micro-icon-in" /> : <Moon key="mob-moon" size={16} strokeWidth={1.5} className="animate-micro-icon-in" />}
               </button>
-              <button type="button" onClick={() => { playSfx("tap"); setTab("manage"); }} aria-label="Manage settings" className="lg:hidden w-8 h-8 sm:w-9 sm:h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] flex items-center justify-center shrink-0 text-[var(--text-muted)]">
+              <button type="button" onClick={() => { playSfx("tap"); setTab("manage"); }} aria-label="Manage settings" className="duo-btn lg:hidden w-8 h-8 sm:w-9 sm:h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] flex items-center justify-center shrink-0 text-[var(--text-muted)]">
                 <Settings size={16} strokeWidth={1.5} />
               </button>
 
               <AnimatePresence>
                 {heartsMenuOpen && (
                   <motion.div
-                    initial={{ opacity: 0, y: -4 }}
-                    animate={{ opacity: 1, y: 0, transition: APPLE_SPRING_SNAPPY }}
-                    exit={{ opacity: 0, y: -4, transition: { duration: 0.12 } }}
-                    className="absolute right-0 top-12 w-72 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-[0_8px_24px_rgba(25,24,22,0.08)] dark:shadow-none p-4 z-50 space-y-3"
+                    initial={{ opacity: 0, y: -4, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1, transition: APPLE_SPRING_SNAPPY }}
+                    exit={{ opacity: 0, y: -4, scale: 0.98, transition: { duration: 0.12 } }}
+                    className="absolute right-0 top-12 w-72 max-w-[calc(100vw-1.5rem)] rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-[0_8px_24px_rgba(25,24,22,0.08)] dark:shadow-none p-4 z-50 space-y-3 origin-top-right"
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-medium flex items-center gap-2"><Heart size={16} strokeWidth={1.5} className="text-[var(--sem-negative)]" /> Hearts</span>
@@ -3025,7 +3244,7 @@ function AppInner() {
         </header>
 
         {/* Center + Right Studio Rail Layout (Real App Proportions) */}
-        <div className="mx-auto max-w-[1360px] px-4 lg:px-8 py-6 flex gap-8 items-start">
+        <div className="mx-auto max-w-[1360px] px-3.5 sm:px-4 lg:px-8 py-4 sm:py-6 flex gap-8 items-start">
           <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 max-w-[820px] outline-none">
               {/* ── TAB 1: LEARN ── */}
               {tab === "learn" && (
@@ -3037,12 +3256,14 @@ function AppInner() {
                 >
                   <LearningPath
                     subject={subject}
-                    dsaSection={data.dsaSection || "dsa1"}
-                    onChangeDsaSection={(sec) => commit((d) => ({ ...d, dsaSection: sec }))}
+                    sem3Course={sem3Course}
+                    sem3Loading={sem3Loading}
+                    dsaSection={dsaSectionVal}
+                    onChangeDsaSection={handleChangeDsaSection}
                     completedLessons={data.completedLessons || {}}
                     openedChests={data.openedChests || {}}
-                    onStartLesson={(lesson, unit) => setLessonView({ lesson, unit })}
-                    onOpenGuidebook={(unit) => setGuidebookUnit(unit)}
+                    onStartLesson={handleStartLesson}
+                    onOpenGuidebook={handleOpenGuidebook}
                     playSfx={game.sound ? playSfx : null}
                     onClaimChest={(chestId, unit) => {
                       if (data.openedChests?.[chestId]) return;
@@ -3057,17 +3278,9 @@ function AppInner() {
                       gameEvent("lessonDone", { xp: 15, coins: 25, sfx: "chest" });
                       showFlash("Milestone claimed · +25 gems, +15 XP");
                     }}
-                    onOpenTarget={(target) => setSubview(target)}
-                    onOpenCode100={() => { playSfx("tap"); setTab("practice"); setDsaPracticeTab("code100"); }}
-                    onOpenLabs={() => {
-                      playSfx("tap");
-                      if (subject === "dsa") {
-                        setTab("practice");
-                        setDsaPracticeTab("labs");
-                      } else {
-                        setSubview("alllabs");
-                      }
-                    }}
+                    onOpenTarget={handleOpenTarget}
+                    onOpenCode100={handleOpenCode100}
+                    onOpenLabs={handleOpenLabs}
                   />
                 </motion.div>
               )}
@@ -3088,7 +3301,7 @@ function AppInner() {
                     onChange={(id) => { playSfx("tap"); setDsaPracticeTab(id); }}
                     items={[
                       { id: "code100", label: "Code 100" },
-                      { id: "labs", label: "Visual labs", badge: VISUALIZER_LIST.length },
+                      { id: "labs", label: "Visual labs", badge: VISUALIZER_COUNT },
                       { id: "quizzes", label: "Quizzes" },
                       { id: "flashcards", label: "Flashcards" },
                       { id: "glossary", label: "Glossary", badge: GLOSSARY.length },
@@ -3102,28 +3315,30 @@ function AppInner() {
                     animate="animate"
                   >
                       {dsaPracticeTab === "code100" && (
-                        <CodingPracticeArena
-                          codingSolved={data.codingSolved || {}}
-                          codingBookmarked={data.codingBookmarked || {}}
-                          onToggleSolved={(pid) => {
-                            const already = !!data.codingSolved?.[pid];
-                            commit((d) => {
-                              const next = { ...(d.codingSolved || {}) };
-                              if (already) delete next[pid]; else next[pid] = todayStr();
-                              return { ...d, streak: already ? d.streak : bumpStreak(d.streak), codingSolved: next };
-                            });
-                            if (!already) { gameEvent("codeSolved", { xp: 30, coins: 5 }); showFlash("Marked solved · +30 XP"); }
-                          }}
-                          onToggleBookmark={(pid) => commit((d) => {
-                            const next = { ...(d.codingBookmarked || {}) };
-                            if (next[pid]) delete next[pid]; else next[pid] = true;
-                            return { ...d, codingBookmarked: next };
-                          })}
-                          onAskAI={(ctx) => setChatPrompt(ctx)}
-                        />
+                        <Suspense fallback={LazyFallback}>
+                          <CodingPracticeArena
+                            codingSolved={data.codingSolved || {}}
+                            codingBookmarked={data.codingBookmarked || {}}
+                            onToggleSolved={(pid) => {
+                              const already = !!data.codingSolved?.[pid];
+                              commit((d) => {
+                                const next = { ...(d.codingSolved || {}) };
+                                if (already) delete next[pid]; else next[pid] = todayStr();
+                                return { ...d, streak: already ? d.streak : bumpStreak(d.streak), codingSolved: next };
+                              });
+                              if (!already) { gameEvent("codeSolved", { xp: 30, coins: 5 }); showFlash("Marked solved · +30 XP"); }
+                            }}
+                            onToggleBookmark={handleToggleBookmark}
+                            onAskAI={handleAskAI}
+                          />
+                        </Suspense>
                       )}
 
-                      {dsaPracticeTab === "labs" && <VisualLabsGallery onOpenViz={(vid) => setSubview("viz:" + vid)} />}
+                      {dsaPracticeTab === "labs" && (
+                        <Suspense fallback={LazyFallback}>
+                          <VisualLabsGallery onOpenViz={(vid) => setSubview("viz:" + vid)} />
+                        </Suspense>
+                      )}
 
                       {dsaPracticeTab === "quizzes" && (
                         <div className="space-y-4">
@@ -3225,6 +3440,8 @@ function AppInner() {
                 </motion.div>
               )}
 
+              {tab === "practice" && sem3Loading && LazyFallback}
+
               {tab === "practice" && sem3Course && (
                 <motion.div key={`practice-sem3-${subject}`} variants={VIEW_VARIANTS} initial="initial" animate="animate" exit="exit" className="space-y-6">
                   <div>
@@ -3235,8 +3452,9 @@ function AppInner() {
                   <button
                     type="button"
                     onClick={() =>
+                      sem3Mod?.buildSem3MixedBlitz &&
                       setLessonView({
-                        lesson: buildSem3MixedBlitz(subject),
+                        lesson: sem3Mod.buildSem3MixedBlitz(subject),
                         unit: { id: `${subject}-blitz`, unitNum: 0, title: `${sem3Course.badge} mixed drill` },
                       })
                     }
@@ -3265,13 +3483,13 @@ function AppInner() {
                     />
                     <Tile
                       label="Syllabus MCQ quiz"
-                      sub={`${(subject === "ai" ? AI_QUIZ : subject === "sepm" ? SEPM_QUIZ : subject === "placepredict" ? PLACEPREDICT_QUIZ : ML_QUIZ).length} questions`}
+                      sub={`${((subject === "ai" ? sem3Mod?.AI_QUIZ : subject === "sepm" ? sem3Mod?.SEPM_QUIZ : subject === "placepredict" ? sem3Mod?.PLACEPREDICT_QUIZ : sem3Mod?.ML_QUIZ) || []).length} questions`}
                       icon={ListChecks}
                       onClick={() => setSubview(subject + "mcq")}
                     />
                     <Tile label="Timed sprint" sub="Exam countdown mode" icon={Clock} onClick={() => setSubview("timed")} />
                     <Tile label="AI quiz maker" sub="Custom syllabus topic" icon={Wand2} onClick={() => setSubview("aiquiz")} />
-                    <Tile label={`All ${VISUALIZER_LIST.length} visual labs`} sub="DSA, AI, SEPM, ML & PlacePredict" icon={Layers} onClick={() => setSubview("alllabs")} />
+                    <Tile label={`All ${VISUALIZER_COUNT} visual labs`} sub="DSA, AI, SEPM, ML & PlacePredict" icon={Layers} onClick={() => setSubview("alllabs")} />
                   </div>
 
                   <div className="space-y-2">
@@ -3331,7 +3549,7 @@ function AppInner() {
                   </div>
 
                   {search.trim() ? (() => {
-                    const res = searchEverything(data.cards, search);
+                    const res = searchEverything(data.cards, search, searchProblems);
                     return (
                       <div className="space-y-4">
                         {res.problems.length > 0 && (
@@ -3643,8 +3861,12 @@ function AppInner() {
         </div>
       </div>
 
-      {/* ── MOBILE BOTTOM NAVIGATION BAR ── */}
-      <nav aria-label="Mobile navigation" className="lg:hidden fixed bottom-0 left-0 right-0 z-40 apple-glass-dock pb-[env(safe-area-inset-bottom)]">
+      {/* ── MOBILE BOTTOM NAVIGATION BAR (Safe-Area Aware + Shared Sliding Pill) ── */}
+      <nav
+        aria-label="Mobile navigation"
+        style={{ paddingBottom: "max(0.35rem, env(safe-area-inset-bottom, 0px))" }}
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 apple-glass-dock"
+      >
         <div
           ref={mobileTabsRowRef}
           onPointerDown={(e) => {
@@ -3663,18 +3885,36 @@ function AppInner() {
           onPointerCancel={() => {
             dockScrubRef.current.active = false;
           }}
-          className="mx-auto max-w-xl flex px-2 py-2 gap-1 touch-pan-x"
+          className="mx-auto max-w-xl flex px-2 pt-1.5 pb-1 gap-1 touch-pan-x"
         >
           {navItems.slice(0, 5).map(({ id, icon: Icon, label, badge }) => {
             const active = tab === id;
             return (
-              <button key={id} type="button" onClick={() => { playSfx("tap"); setSubview(null); setSession(null); setTab(id); }}
-                className={`flex-1 flex flex-col items-center gap-1 py-1.5 rounded-lg relative transition-colors ${active ? "text-[var(--accent-primary-ink)] bg-[var(--accent-primary-soft)]" : "text-[var(--text-muted)] hover:text-[var(--text-main)]"}`}>
-                <div className="relative">
-                  <Icon size={18} strokeWidth={1.5} />
-                  {badge && <span className="absolute -top-1 -right-2.5 min-w-[16px] h-4 rounded-md bg-[var(--accent-primary)] text-white text-[10px] font-mono font-medium flex items-center justify-center px-1 tabular-nums">{badge > 99 ? "99+" : badge}</span>}
+              <button
+                key={id}
+                type="button"
+                onClick={() => { playSfx("tap"); setSubview(null); setSession(null); setTab(id); }}
+                className={`flex-1 min-h-[48px] flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl relative transition-colors active:scale-[0.96] ${
+                  active ? "text-[var(--accent-primary-ink)]" : "text-[var(--text-muted)] hover:text-[var(--text-main)]"
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="mobile-dock-pill"
+                    transition={APPLE_SPRING_SNAPPY}
+                    className="absolute inset-0 rounded-xl bg-[var(--accent-primary-soft)]"
+                    aria-hidden="true"
+                  />
+                )}
+                <div className={`relative z-10 transition-transform duration-200 ${active ? "scale-105" : ""}`}>
+                  <Icon size={18} strokeWidth={active ? 1.8 : 1.5} />
+                  {badge && (
+                    <span className="absolute -top-1.5 -right-3 min-w-[17px] h-[17px] rounded-full bg-[var(--accent-primary)] text-white text-[9.5px] font-mono font-medium flex items-center justify-center px-1 tabular-nums ring-2 ring-[var(--bg-surface)]">
+                      {badge > 99 ? "99+" : badge}
+                    </span>
+                  )}
                 </div>
-                <span className="text-[11px] font-medium">{label}</span>
+                <span className="relative z-10 text-[10.5px] font-medium leading-none mt-0.5">{label}</span>
               </button>
             );
           })}

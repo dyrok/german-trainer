@@ -18,9 +18,9 @@ export const FROM_SCRATCH_LESSONS = {
         title: "Gym lockers with a weird numbering habit",
         character: "byte",
         body: [
-          "Picture a hallway of gym lockers holding numbers instead of sweaty sneakers. That expandable row is what programmers dramatically call a vector.",
-          "Now grab one labeled Mason jar on your counter to keep a running total. That single jar is an integer variable.",
-          "One quirk to forgive early: computers insist on numbering the very first locker 0 instead of 1, just to keep humans humble.",
+          "Think of a row of numbered lockers storing [4, 7, 2] side by side. In C++, that resizable row is called a vector.",
+          "Next to them sits one counter jar (sum = 0) holding your running total as you walk past each locker.",
+          "One quirk to learn on day one: computers always number the first locker #0, not #1, so [4, 7, 2] live at #0, #1, and #2.",
         ],
         visual: {
           type: "boxes",
@@ -187,9 +187,9 @@ export const FROM_SCRATCH_LESSONS = {
         title: "One gym locker vs 500 wedding handshakes",
         character: "rex",
         body: [
-          "Big-O is a fancy name for one honest question: if the crowd gets 100 times bigger, how badly does my chore blow up?",
-          "Opening your own locker takes one second whether the gym has 10 members or 10,000. That dream speed is O(1).",
-          "Making every guest shake hands with every other guest at a 500-person wedding takes 250,000 handshakes. Welcome to O(n²).",
+          "Big-O answers one practical question: when the input grows 100x larger, how fast does the work explode?",
+          "Opening Locker #5 takes 1 step whether there are 10 lockers or 10,000. That constant speed is O(1).",
+          "Making every guest shake hands with every other guest at a 500-person wedding takes 124,750 handshakes (500 × 499 / 2). That quadratic explosion is O(n²).",
         ],
         visual: {
           type: "compare",
@@ -295,9 +295,9 @@ export const FROM_SCRATCH_LESSONS = {
         title: "Nobody hunts for Zebra starting on page 1",
         character: "nova",
         body: [
-          "Imagine opening a 1,000-page dictionary and checking page 1, page 2, and page 3 looking for Zebra. People would quietly back away from you.",
-          "Instead, you crack open page 500, see M, and toss the entire first 500 pages out the window in one glorious move.",
-          "Cutting a sorted list in half every turn finds one name out of a million in just 20 peeks.",
+          "Opening a 1,000-page sorted dictionary and checking page 1, page 2, and page 3 for 'Zebra' wastes hundreds of flips.",
+          "Instead, open straight to the middle (M). Since Zebra comes after M, discard pages A–M in one move.",
+          "Cutting a sorted list in half each step finds one name out of 1,000,000 in at most 20 checks.",
         ],
         visual: {
           type: "boxes",
@@ -353,9 +353,9 @@ export const FROM_SCRATCH_LESSONS = {
         title: "Two ways to tidy a messy deck of cards",
         character: "byte",
         body: [
-          "Bubble Sort organizes cards like an anxious party host — awkwardly swapping two neighbors over and over until nobody complains.",
-          "Merge Sort works smarter: split the messy deck in half again and again until every mini-pile holds just one card.",
-          "Then zip two already-neat piles back together by always grabbing whichever top card is smaller.",
+          "Bubble Sort tidies cards by swapping neighbors one pair at a time — simple on 4 cards, painfully slow on 100,000.",
+          "Merge Sort splits [7, 2, 9, 4] into halves ([2, 7] and [4, 9]) until every mini-pile is sorted.",
+          "Then it zips those tidy halves back together by always pulling whichever front card is smaller ([2, 4, 7, 9]).",
         ],
         visual: {
           type: "compare",
@@ -463,9 +463,9 @@ export const FROM_SCRATCH_LESSONS = {
         title: "A birthday scavenger hunt around the house",
         character: "nova",
         body: [
-          "A vector keeps lockers neatly bolted side by side. A Linked List scatters boxes all over the house instead.",
-          "Each clue holds two things: a little prize and a scribbled note telling you where the next clue is hiding.",
-          "The final clue points to nullptr — which is just polite robot talk for 'stop looking, you won'.",
+          "Unlike a vector's bolted row of lockers, a Linked List places each node wherever free memory exists — like clues tucked under a Pillow, behind a Toaster, and under the Couch.",
+          "Each node stores two fields: its value and a next arrow pointing to the next location.",
+          "The final Prize node points to nullptr, signaling the chain has reached its end.",
         ],
         visual: {
           type: "arrows",
@@ -742,9 +742,9 @@ export const FROM_SCRATCH_LESSONS = {
         title: "Know when to walk away from a losing streak",
         character: "byte",
         body: [
-          "Picture strolling down a boardwalk where some booths hand you cash and other booths charge annoying tolls.",
-          "If a terrible streak drags your pocket down to -$4 and the very next booth hands you +$5, why drag that -$4 debt along?",
-          "Dump any negative streak at the curb and start fresh whenever a single stop beats carrying old baggage.",
+          "Walk past booths that pay cash or charge tolls: [-2, +1, -3, +4, -1, +2, +1].",
+          "Those first three booths leave you at -$4 debt. When the next booth pays +$4, dragging -$4 along leaves $0 instead of +$4.",
+          "Kadane's rule: the instant your running total drops below zero, drop the debt and start fresh — unlocking [+4, -1, +2, +1] = +$6.",
         ],
         visual: {
           type: "boxes",
@@ -1077,9 +1077,9 @@ export const FROM_SCRATCH_LESSONS = {
         title: "Promoting someone without ruining the org chart",
         character: "byte",
         body: [
-          "Suppose a manager retires from a sorted company tree. If they had zero reports, you just clear their desk. One report? That person moves right up.",
-          "What if they managed two entire teams? You cannot leave an empty chair or scramble the left-smaller, right-bigger rule.",
-          "Smooth fix: walk one step into the right team, go all the way left to find the smallest person there, and promote them into the chair.",
+          "Suppose root node 50 is deleted from a Binary Search Tree with Left 30 and Right 70. If a node has 0 or 1 child, simply clear it or slide that single child up.",
+          "With two children, you must fill chair 50 without breaking the rule that everything left is smaller and everything right is larger.",
+          "Step once into the right branch (70), walk all the way left to find the smallest value (55), and promote 55 cleanly into the open chair.",
         ],
         visual: {
           type: "compare",
@@ -1188,9 +1188,9 @@ export const FROM_SCRATCH_LESSONS = {
         title: "Why an ER nurse never sorts the whole waiting room",
         character: "rex",
         body: [
-          "An ER triage desk does not waste time lining up every stubbed toe in exact alphabetical order. It only guarantees the most urgent patient sits right on top.",
-          "A Max-Heap does the same thing: every boss beats its two helpers, so the #1 champion always camps at slot 0.",
-          "Best twist: the whole pyramid fits inside a plain flat row of lockers — no pointer arrows needed at all.",
+          "An ER triage desk does not waste time sorting the whole waiting room alphabetically — it only guarantees the highest-priority patient (90) sits right on top.",
+          "When an urgent 95 arrives at the bottom of the board, it compares against its parent (80), swaps upward, then beats 90 to claim #1 Top in O(log n) time.",
+          "Best twist: a Max-Heap stores that whole hierarchy inside a flat array using 2*i + 1 and 2*i + 2 — zero pointer overhead.",
         ],
         visual: {
           type: "boxes",
@@ -1241,19 +1241,19 @@ export const FROM_SCRATCH_LESSONS = {
       {
         kind: "story",
         badge: "Step 1 · The real-life story",
-        title: "What happens when two coats want hook #4",
+        title: "What happens when ticket 14 hits busy hook #2",
         character: "byte",
         body: [
-          "A wizard coat-check clerk never walks down a rack of 1,000 jackets. They run quick remainder math on your ticket to jump straight to your hook.",
-          "Sometimes two totally different guests compute the exact same hook number — that traffic jam is called a Collision.",
-          "The clerk has two calm fixes: peek at the next open hook down the wall (Probing), or hang a little basket holding both coats on hook #4 (Chaining).",
+          "A hash table skips scanning 1,000 hooks by computing the slot directly with remainder math: with 4 hooks (#0–#3), ticket 14 computes 14 % 4 = 2.",
+          "When Hook #2 is already occupied, that overlap is called a Collision.",
+          "Two standard fixes solve it: Linear Probing steps +1 to the next open hook (#3), while Chaining hangs a mini-list right on Hook #2.",
         ],
         visual: {
           type: "boxes",
-          items: ["[0] 14", "[1] 8", "[2] busy", "[3] 16 (next free)"],
+          items: ["[0] open", "[1] open", "[2] taken", "[3] 14 (probed +1)"],
           highlight: [2, 3],
-          pointers: { 2: "collision", 3: "slid +1" },
-          caption: "Probing steps to the next open hook; Chaining hangs a basket on the same hook.",
+          pointers: { 2: "14 % 4 = 2", 3: "slid +1" },
+          caption: "Linear probing steps +1 to the next open hook; chaining hangs a bucket on the same hook.",
         },
       },
       {
@@ -1354,9 +1354,9 @@ export const FROM_SCRATCH_LESSONS = {
         title: "Two wildly different personalities exploring a map",
         character: "nova",
         body: [
-          "Breadth-First Search acts like spilled coffee on a tablecloth — it spreads outward evenly, checking every 1-hop neighbor before touching any 2-hop spot.",
-          "Depth-First Search acts like an over-caffeinated tourist in a corn maze — picking one hallway and sprinting until hitting a hedge before backing up.",
-          "Both follow one survival rule: stamp every room 'Been here' right away so you do not pace in circles forever.",
+          "Breadth-First Search (BFS) spreads outward like spilled coffee — checking every 1-hop neighbor before touching any 2-hop spot, which guarantees the fewest hops.",
+          "Depth-First Search (DFS) commits down one hallway all the way to a dead end before backtracking to try the next branch.",
+          "Both depend on one rule: mark every visited node immediately so cycles never trap you in an infinite loop.",
         ],
         visual: {
           type: "compare",
@@ -1410,9 +1410,9 @@ export const FROM_SCRATCH_LESSONS = {
         title: "Why one bizarre road breaks a normal GPS",
         character: "nova",
         body: [
-          "Real highways do not all take 1 minute — some are 2-minute shortcuts and some are 40-minute traffic nightmares.",
-          "Dijkstra's GPS always grabs the closest unfinished town from a priority board and locks in its best arrival time for good.",
-          "That works brilliantly until a shady negative-toll road literally pays you to drive on it. That is when patient Bellman-Ford steps in to catch infinite discount loops.",
+          "Real roads have different travel times: driving Home -> Midtown (3m) -> Beach (7m) takes 7 minutes, not 2 equal hops.",
+          "Dijkstra's algorithm always pulls the closest unfinished node from a Min-Heap and locks in its shortest time permanently.",
+          "That fails the moment a negative-weight edge (like a -$5 cashback toll) appears — because a locked node could later become cheaper. Bellman-Ford handles negative edges and catches negative cycles.",
         ],
         visual: {
           type: "compare",
@@ -1465,9 +1465,9 @@ export const FROM_SCRATCH_LESSONS = {
         title: "Wiring five cabins without wasting a foot of cable",
         character: "rex",
         body: [
-          "Five mountain cabins want high-speed fiber, and you are paying for every foot of cable out of your own pocket.",
-          "Kruskal's frugal plan: line up every possible cable from cheapest to priciest, buy the cheap ones, and politely decline any cable linking two cabins that can already talk.",
-          "Prim's plan starts at one cabin and always grabs the cheapest next bridge reaching an unconnected neighbor.",
+          "Five mountain cabins need fiber internet using the lowest total cable cost possible.",
+          "Kruskal's algorithm sorts every candidate cable cheapest-first ($2, $2, $3, $4), connects disconnected cabins, and skips the $9 cable that would only close a redundant loop — connecting all 5 cabins for $11.",
+          "Prim's algorithm reaches the same minimum cost by growing outward from one cabin, always adding the cheapest link to a new neighbor.",
         ],
         visual: {
           type: "compare",

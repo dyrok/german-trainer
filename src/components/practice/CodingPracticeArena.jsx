@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useDeferredValue, useEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Search, Check, Star, ExternalLink, Lightbulb, Layers, Code2,
@@ -11,7 +11,12 @@ import { CppBlock, detectCppStlTags } from "../duolingo/CppCode.jsx";
 import { AppleSegmentedControl } from "../duolingo/ApplePrimitives.jsx";
 import { VIEW_VARIANTS, APPLE_SPRING_SNAPPY } from "../../utils/appleMotion.js";
 
-export function CodingPracticeArena({
+// Precompute STL tags once instead of re-running regexes 100x on every render
+const PROBLEM_STL_TAGS = new Map(
+  CODING_PROBLEMS.map((p) => [p.id, detectCppStlTags(p.hint3.cpp)])
+);
+
+export const CodingPracticeArena = React.memo(function CodingPracticeArena({
   codingSolved = {},
   codingBookmarked = {},
   onToggleSolved,
@@ -23,18 +28,30 @@ export function CodingPracticeArena({
   const [difficulty, setDifficulty] = useState("All");
   const [statusFilter, setStatusFilter] = useState("all");
   const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
   const [activeId, setActiveId] = useState(null);
 
   const [hintLevel, setHintLevel] = useState(0);
   const [lang, setLang] = useState("cpp");
   const [copied, setCopied] = useState(false);
+  const [renderLimit, setRenderLimit] = useState(25);
 
-  const solvedCount = CODING_PROBLEMS.filter((p) => !!codingSolved[p.id]).length;
-  const hrSolved = CODING_PROBLEMS.filter((p) => p.platform === "hackerrank" && !!codingSolved[p.id]).length;
-  const lcSolved = CODING_PROBLEMS.filter((p) => p.platform === "leetcode" && !!codingSolved[p.id]).length;
+  const { solvedCount, hrSolved, lcSolved } = useMemo(() => {
+    let total = 0;
+    let hr = 0;
+    let lc = 0;
+    for (const p of CODING_PROBLEMS) {
+      if (codingSolved[p.id]) {
+        total++;
+        if (p.platform === "hackerrank") hr++;
+        else if (p.platform === "leetcode") lc++;
+      }
+    }
+    return { solvedCount: total, hrSolved: hr, lcSolved: lc };
+  }, [codingSolved]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = deferredQuery.trim().toLowerCase();
     return CODING_PROBLEMS.filter((p) => {
       if (platform !== "all" && p.platform !== platform) return false;
       if (category !== "All" && p.category !== category) return false;
@@ -45,7 +62,19 @@ export function CodingPracticeArena({
       if (q && !(p.title + " " + p.topic + " " + p.pattern + " #" + p.num).toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [platform, category, difficulty, statusFilter, query, codingSolved, codingBookmarked]);
+  }, [platform, category, difficulty, statusFilter, deferredQuery, codingSolved, codingBookmarked]);
+
+  // Progressively hydrate rows past the first 25 across idle animation frames so opening Code 100 never drops a frame
+  useEffect(() => {
+    if (activeId) return;
+    if (renderLimit >= filtered.length) return;
+    let raf = requestAnimationFrame(() => {
+      setRenderLimit((n) => Math.min(filtered.length, n + 25));
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [renderLimit, filtered.length, activeId]);
+
+  const visibleRows = filtered.length > renderLimit ? filtered.slice(0, renderLimit) : filtered;
 
   const openProblem = (id) => {
     setActiveId(id);
@@ -134,7 +163,7 @@ export function CodingPracticeArena({
               {p.difficulty}
             </span>
             <span className="text-xs text-[var(--text-muted)]">{p.topic}</span>
-            {detectCppStlTags(p.hint3.cpp).map((tag) => (
+            {(PROBLEM_STL_TAGS.get(p.id) || []).map((tag) => (
               <span
                 key={tag}
                 className="rounded-md border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]"
@@ -432,13 +461,13 @@ export function CodingPracticeArena({
 
       {/* Problem Rows */}
       <div className="divide-y divide-[var(--border-soft)] border border-[var(--border-soft)] rounded-2xl bg-[var(--bg-surface)] overflow-hidden">
-        {filtered.map((p) => {
+        {visibleRows.map((p) => {
           const solved = !!codingSolved[p.id];
           const star = !!codingBookmarked[p.id];
           return (
             <div
               key={p.id}
-              className="px-4 py-3 hover:bg-[var(--bg-subtle)] transition-colors flex items-center gap-3"
+              className="cv-row px-4 py-3 hover:bg-[var(--bg-subtle)] transition-colors flex items-center gap-3"
             >
               <button
                 type="button"
@@ -461,7 +490,7 @@ export function CodingPracticeArena({
                   </div>
                 </div>
                 <span className="hidden md:inline-block rounded-md border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
-                  {detectCppStlTags(p.hint3.cpp)[0]}
+                  {PROBLEM_STL_TAGS.get(p.id)?.[0]}
                 </span>
                 <span
                   className={`hidden sm:inline-block w-16 text-right text-xs font-mono ${
@@ -504,4 +533,6 @@ export function CodingPracticeArena({
       </div>
     </div>
   );
-}
+});
+
+export default CodingPracticeArena;
