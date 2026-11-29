@@ -2231,9 +2231,9 @@ function AppInner() {
   useReminderScheduler({
     reminders,
     studiedToday: !data || !onboarded || studiedTodayEarly,
-    onInAppNudge: (day) => {
-      updateReminders({ ...reminders, lastNotifiedDay: day });
-      showFlash("Daily C++ Reminder: Finish 1 short lesson to keep your streak.");
+    onSaveReminders: updateReminders,
+    onInAppNudge: (msg) => {
+      showFlash(msg || "Daily reminder: finish one short lesson to keep your streak.");
     },
   });
 

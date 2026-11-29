@@ -47,21 +47,29 @@ export async function fireBrowserReminder(title, body) {
 }
 
 export function useReminderScheduler({ reminders, studiedToday, onSaveReminders, onInAppNudge }) {
-  const cbRef = useRef({ onSaveReminders, onInAppNudge });
-  cbRef.current = { onSaveReminders, onInAppNudge };
+  const cbRef = useRef({ onSaveReminders, onInAppNudge, reminders });
+  cbRef.current = { onSaveReminders, onInAppNudge, reminders };
+  const firingRef = useRef(false);
 
   useEffect(() => {
     if (!reminders?.enabled || studiedToday) return;
     const tick = async () => {
       if (typeof document !== "undefined" && document.hidden) return;
+      if (firingRef.current) return;
       const now = new Date();
       const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-      if (reminders.lastSentDay === today) return;
+      // Read the persisted record too, so a stale in-memory copy can never re-fire today's reminder
+      const persisted = loadReminders();
+      if (reminders.lastSentDay === today || persisted.lastSentDay === today) return;
       const [hh, mm] = String(reminders.time || "19:00").split(":").map((x) => parseInt(x, 10) || 0);
       const curMin = now.getHours() * 60 + now.getMinutes();
       const targetMin = hh * 60 + mm;
       if (curMin >= targetMin) {
-        cbRef.current.onSaveReminders && cbRef.current.onSaveReminders({ ...reminders, lastSentDay: today });
+        firingRef.current = true;
+        // Persist FIRST so it fires at most once per day, even across tabs/reloads
+        const next = { ...cbRef.current.reminders, lastSentDay: today };
+        saveReminders(next);
+        cbRef.current.onSaveReminders && cbRef.current.onSaveReminders(next);
         playDuoSfx("hint");
         const res = await fireBrowserReminder(
           "AlgoLingo study reminder",
@@ -77,7 +85,7 @@ export function useReminderScheduler({ reminders, studiedToday, onSaveReminders,
       }
     };
     tick();
-    const id = setInterval(tick, 30000);
+    const id = setInterval(tick, 60000);
     return () => clearInterval(id);
   }, [reminders?.enabled, reminders?.time, reminders?.lastSentDay, studiedToday]);
 }
