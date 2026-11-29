@@ -171,9 +171,11 @@ export const DuoBtn = React.memo(function DuoBtn({
   onClick,
   title,
   children,
+  ...rest
 }) {
   return (
     <button
+      {...rest}
       type={type}
       title={title}
       disabled={disabled}

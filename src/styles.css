@@ -133,8 +133,15 @@ body {
   min-height: 100vh;
   min-height: 100dvh;
 }
+/* iOS 26/27 Home Screen web apps draw a frosted blur under the status bar that
+   reaches ~20px past env(safe-area-inset-top), so padding by the inset alone leaves
+   top bars inside the blur. The min() term is 20px whenever there is a top inset and
+   0 when there isn't (desktop, landscape, regular Safari tabs). */
+:root {
+  --safe-top: calc(env(safe-area-inset-top, 0px) + min(env(safe-area-inset-top, 0px), 1px) * 20);
+}
 .pt-safe {
-  padding-top: env(safe-area-inset-top, 0px);
+  padding-top: var(--safe-top);
 }
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -284,6 +291,34 @@ p {
 }
 .studio-interactive:active {
   transform: translateY(0) scale(0.985);
+}
+
+/* Long-press targets: no iOS link callout / text selection while holding, and a slow
+   shrink during the 420ms hold so the press visibly "charges" before the menu opens. */
+.no-callout {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.no-callout[data-pressing="true"] {
+  transform: scale(0.97);
+  transition: transform 420ms var(--ease-studio);
+}
+
+/* Gesture hints only make sense on touch screens. */
+.touch-only {
+  display: none;
+}
+@media (hover: none) and (pointer: coarse) {
+  .touch-only {
+    display: block;
+  }
+}
+
+/* Swipe-action rows: the coloured action layer sits under the sliding row. */
+.swipe-row {
+  position: relative;
+  overflow: hidden;
 }
 
 .micro-arrow {

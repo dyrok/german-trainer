@@ -37,6 +37,20 @@ const CHALLENGE_TAG = {
 const PRAISE = ["Nailed it", "Spot on", "Clean logic", "Saw right through that", "Smooth"];
 const EMPATHY = ["Close — tricky one", "Plot twist — check why below", "Good guess, here is the catch"];
 
+/** Fixed bottom bar so the next-step action stays on screen instead of scrolling away. */
+function LessonActionBar({ maxWidth = "max-w-3xl", children }) {
+  return (
+    <motion.footer
+      initial={{ y: 12, opacity: 0.96 }}
+      animate={{ y: 0, opacity: 1, transition: APPLE_SPRING_SNAPPY }}
+      style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom, 0px))" }}
+      className="fixed bottom-0 left-0 right-0 z-30 border-t border-[var(--border-soft)] bg-[var(--bg-surface)]"
+    >
+      <div className={`mx-auto ${maxWidth} px-3.5 sm:px-4 py-3 sm:py-4 flex items-center gap-3`}>{children}</div>
+    </motion.footer>
+  );
+}
+
 function pointerClientXY(e, info) {
   const touch = e?.changedTouches?.[0] || e?.touches?.[0];
   if (touch && typeof touch.clientX === "number") {
@@ -574,6 +588,23 @@ export function LessonRunner({
     setFeedback(null);
   }
 
+  // Story-step navigation shared by the swipe gesture and the pinned action bar.
+  function goTeachNext() {
+    if (teachIdx < scratchCards.length - 1) {
+      playSfx && playSfx("step");
+      setTeachIdx((i) => i + 1);
+    } else {
+      playSfx && playSfx("whoosh");
+      setStage(lesson.vizId ? "watch" : "quiz");
+    }
+  }
+
+  function goTeachBack() {
+    if (teachIdx === 0) return;
+    playSfx && playSfx("step");
+    setTeachIdx((i) => Math.max(0, i - 1));
+  }
+
   const mascotMood = useMemo(() => {
     if (feedback) return feedback.ok ? "cheer" : "oops";
     if (combo >= 2) return "happy";
@@ -715,18 +746,8 @@ export function LessonRunner({
             dragDirectionLock
             dragSnapToOrigin
             onDragEnd={(_, info) => {
-              if (info.offset.x < -90 || info.velocity.x < -360) {
-                if (teachIdx < scratchCards.length - 1) {
-                  playSfx && playSfx("step");
-                  setTeachIdx((i) => i + 1);
-                } else {
-                  playSfx && playSfx("whoosh");
-                  setStage(lesson.vizId ? "watch" : "quiz");
-                }
-              } else if ((info.offset.x > 90 || info.velocity.x > 360) && teachIdx > 0) {
-                playSfx && playSfx("step");
-                setTeachIdx((i) => Math.max(0, i - 1));
-              }
+              if (info.offset.x < -90 || info.velocity.x < -360) goTeachNext();
+              else if (info.offset.x > 90 || info.velocity.x > 360) goTeachBack();
             }}
             variants={VIEW_VARIANTS}
             initial="initial"
@@ -888,41 +909,6 @@ export function LessonRunner({
               )}
             </div>
 
-            <div className="flex items-center gap-3 pt-1">
-              {teachIdx > 0 && (
-                <DuoBtn
-                  variant="ghost"
-                  size="lg"
-                  onClick={() => {
-                    playSfx && playSfx("step");
-                    setTeachIdx((i) => Math.max(0, i - 1));
-                  }}
-                >
-                  <ArrowLeft size={16} strokeWidth={1.5} /> Back
-                </DuoBtn>
-              )}
-              <DuoBtn
-                variant="primary"
-                size="lg"
-                full
-                onClick={() => {
-                  if (teachIdx < scratchCards.length - 1) {
-                    playSfx && playSfx("step");
-                    setTeachIdx((i) => i + 1);
-                  } else {
-                    playSfx && playSfx("whoosh");
-                    setStage(lesson.vizId ? "watch" : "quiz");
-                  }
-                }}
-              >
-                {teachIdx < scratchCards.length - 1
-                  ? "Next step"
-                  : lesson.vizId
-                  ? "Open visual lab"
-                  : "Start practice"}
-                <ArrowRight size={16} strokeWidth={1.5} />
-              </DuoBtn>
-            </div>
           </motion.div>
         ) : stage === "watch" ? (
           <motion.div
@@ -1007,19 +993,6 @@ export function LessonRunner({
               </div>
             )}
 
-            <div className="pt-1 flex justify-end">
-              <DuoBtn
-                variant="primary"
-                size="lg"
-                full
-                onClick={() => {
-                  playSfx && playSfx("whoosh");
-                  setStage("quiz");
-                }}
-              >
-                Continue to quiz <ArrowRight size={16} strokeWidth={1.5} />
-              </DuoBtn>
-            </div>
           </motion.div>
         ) : outOfHearts ? (
           <motion.div
@@ -1536,6 +1509,40 @@ export function LessonRunner({
           </motion.div>
         ) : null}
       </main>
+
+      {/* Pinned next-step bar for the story and visual-lab stages (the quiz has its own drawer below) */}
+      {stage === "teach" && currentCard && (
+        <LessonActionBar maxWidth="max-w-2xl">
+          {teachIdx > 0 && (
+            <DuoBtn variant="ghost" size="lg" onClick={goTeachBack} aria-label="Previous story step">
+              <ArrowLeft size={16} strokeWidth={1.5} /> <span className="hidden min-[380px]:inline">Back</span>
+            </DuoBtn>
+          )}
+          <DuoBtn variant="primary" size="lg" full onClick={goTeachNext}>
+            {teachIdx < scratchCards.length - 1
+              ? "Next step"
+              : lesson.vizId
+              ? "Open visual lab"
+              : "Start practice"}
+            <ArrowRight size={16} strokeWidth={1.5} />
+          </DuoBtn>
+        </LessonActionBar>
+      )}
+      {stage === "watch" && (
+        <LessonActionBar>
+          <DuoBtn
+            variant="primary"
+            size="lg"
+            full
+            onClick={() => {
+              playSfx && playSfx("whoosh");
+              setStage("quiz");
+            }}
+          >
+            Continue to quiz <ArrowRight size={16} strokeWidth={1.5} />
+          </DuoBtn>
+        </LessonActionBar>
+      )}
 
       {/* Bottom Action & Feedback Drawer */}
       <AnimatePresence>

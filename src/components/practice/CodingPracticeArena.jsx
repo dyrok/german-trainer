@@ -1,5 +1,5 @@
-import React, { useState, useMemo, useDeferredValue, useEffect } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import React, { useState, useMemo, useDeferredValue, useEffect, useRef } from "react";
+import { AnimatePresence, motion, useMotionValue, useTransform } from "framer-motion";
 import {
   Search, Check, Star, ExternalLink, Lightbulb, Layers, Code2,
   Copy, ArrowLeft, ChevronLeft, ChevronRight, Shuffle, MessageCircle,
@@ -8,13 +8,129 @@ import { CODING_PROBLEMS, PROBLEM_CATEGORIES } from "../../data/codingProblems.j
 import { AnimatedPseudocode } from "./AnimatedPseudocode.jsx";
 import { DuoBtn, DuoProgressBar } from "../duolingo/Mascot.jsx";
 import { CppBlock, detectCppStlTags } from "../duolingo/CppCode.jsx";
-import { AppleSegmentedControl } from "../duolingo/ApplePrimitives.jsx";
+import { AppleSegmentedControl, useLongPressMenu } from "../duolingo/ApplePrimitives.jsx";
 import { VIEW_VARIANTS, APPLE_SPRING_SNAPPY } from "../../utils/appleMotion.js";
 
 // Precompute STL tags once instead of re-running regexes 100x on every render
 const PROBLEM_STL_TAGS = new Map(
   CODING_PROBLEMS.map((p) => [p.id, detectCppStlTags(p.hint3.cpp)])
 );
+
+const SWIPE_TRIGGER_PX = 72;
+const platformName = (p) => (p.platform === "hackerrank" ? "HackerRank" : "LeetCode");
+const askAIPrompt = (p) =>
+  `Coding Problem (${p.platform} #${p.num}): "${p.title}" (${p.topic}). Pattern: ${p.pattern}. Explanation: ${p.hint3.explanation}`;
+
+/**
+ * One Code 100 row. Swipe right past 72px toggles solved, swipe left toggles the bookmark
+ * (Mail-style: the coloured action is revealed under the row). Long-press / right-click opens the menu.
+ */
+const ProblemRow = React.memo(function ProblemRow({ p, solved, star, onOpen, onToggleSolved, onToggleBookmark, menuProps }) {
+  const x = useMotionValue(0);
+  const downXRef = useRef(null);
+  const solveOpacity = useTransform(x, [12, SWIPE_TRIGGER_PX], [0, 1]);
+  const solveScale = useTransform(x, [12, SWIPE_TRIGGER_PX], [0.6, 1]);
+  const starOpacity = useTransform(x, [-SWIPE_TRIGGER_PX, -12], [1, 0]);
+  const starScale = useTransform(x, [-SWIPE_TRIGGER_PX, -12], [1, 0.6]);
+
+  return (
+    <div className="cv-row swipe-row">
+      <div aria-hidden="true" className="absolute inset-0 flex">
+        <div className="w-1/2 flex items-center pl-5 bg-[var(--sem-positive-soft)]">
+          <motion.span style={{ opacity: solveOpacity, scale: solveScale }} className="inline-flex items-center gap-2 text-xs font-medium text-[var(--sem-positive)]">
+            <Check size={18} strokeWidth={2} /> {solved ? "Unsolve" : "Solved"}
+          </motion.span>
+        </div>
+        <div className="w-1/2 flex items-center justify-end pr-5 bg-[var(--sem-warn-soft)]">
+          <motion.span style={{ opacity: starOpacity, scale: starScale }} className="inline-flex items-center gap-2 text-xs font-medium text-[var(--sem-warn)]">
+            {star ? "Unstar" : "Bookmark"} <Star size={18} strokeWidth={1.8} />
+          </motion.span>
+        </div>
+      </div>
+
+      <motion.div
+        drag="x"
+        dragDirectionLock
+        dragConstraints={{ left: -140, right: 140 }}
+        dragElastic={0.12}
+        dragSnapToOrigin
+        style={{ x }}
+        onDragEnd={() => {
+          const dx = x.get();
+          if (dx > SWIPE_TRIGGER_PX) onToggleSolved(p.id);
+          else if (dx < -SWIPE_TRIGGER_PX) onToggleBookmark(p.id);
+        }}
+        {...menuProps}
+        onPointerDownCapture={(e) => {
+          downXRef.current = e.clientX;
+        }}
+        onClickCapture={(e) => {
+          // Any horizontal travel past tap tolerance was a swipe, not a tap (keyboard clicks have detail 0).
+          if (e.detail > 0 && downXRef.current != null && Math.abs(e.clientX - downXRef.current) > 10) {
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+          }
+          menuProps?.onClickCapture?.(e);
+        }}
+        className="no-callout relative px-4 py-3 bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] transition-colors flex items-center gap-3"
+      >
+        <button
+          type="button"
+          onClick={() => onOpen(p.id)}
+          className="flex-1 min-w-0 flex items-center gap-3 text-left"
+        >
+          <span
+            className={`studio-keycap shrink-0 w-12 h-8 text-xs font-medium ${
+              solved
+                ? "border-[var(--sem-positive-border)] bg-[var(--sem-positive-soft)] text-[var(--sem-positive)]"
+                : ""
+            }`}
+          >
+            {p.platform === "hackerrank" ? `HR${String(p.num).padStart(2, "0")}` : `LC${String(p.num).padStart(2, "0")}`}
+          </span>
+          <div className="flex-1 min-w-0">
+            <div className="text-sm font-medium text-[var(--text-main)] truncate">{p.title}</div>
+            <div className="text-xs text-[var(--text-muted)] truncate mt-0.5">
+              {p.topic} · <span className="text-[var(--text-secondary)]">{p.pattern}</span>
+            </div>
+          </div>
+          <span className="hidden md:inline-block rounded-md border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
+            {PROBLEM_STL_TAGS.get(p.id)?.[0]}
+          </span>
+          <span
+            className={`hidden sm:inline-block w-16 text-right text-xs font-mono ${
+              p.difficulty === "Medium" ? "text-[var(--sem-warn)]" : "text-[var(--text-muted)]"
+            }`}
+          >
+            {p.difficulty}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onToggleBookmark(p.id)}
+          aria-label="Toggle bookmark"
+          className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--sem-warn)] transition-colors shrink-0"
+        >
+          <Star size={16} strokeWidth={1.5} className={star ? "fill-[var(--sem-warn)] text-[var(--sem-warn)]" : ""} />
+        </button>
+        <button
+          type="button"
+          onClick={() => onToggleSolved(p.id)}
+          aria-label="Toggle solved"
+          className={`shrink-0 w-7 h-7 rounded-md border flex items-center justify-center transition-colors ${
+            solved
+              ? "bg-[var(--sem-positive)] border-[var(--sem-positive)] text-white"
+              : "border-[var(--border-strong)] bg-[var(--bg-surface)] text-transparent hover:border-[var(--accent-primary)]"
+          }`}
+        >
+          <Check size={14} strokeWidth={2} />
+        </button>
+      </motion.div>
+    </div>
+  );
+});
 
 export const CodingPracticeArena = React.memo(function CodingPracticeArena({
   codingSolved = {},
@@ -35,6 +151,7 @@ export const CodingPracticeArena = React.memo(function CodingPracticeArena({
   const [lang, setLang] = useState("cpp");
   const [copied, setCopied] = useState(false);
   const [renderLimit, setRenderLimit] = useState(25);
+  const { bindMenu, menuNode } = useLongPressMenu();
 
   const { solvedCount, hrSolved, lcSolved } = useMemo(() => {
     let total = 0;
@@ -338,9 +455,7 @@ export const CodingPracticeArena = React.memo(function CodingPracticeArena({
                   <button
                     type="button"
                     onClick={() =>
-                      onAskAI(
-                        `Coding Problem (${p.platform} #${p.num}): "${p.title}" (${p.topic}). Pattern: ${p.pattern}. Explanation: ${p.hint3.explanation}`
-                      )
+                      onAskAI(askAIPrompt(p))
                     }
                     className="inline-flex items-center gap-2 text-xs font-medium text-[var(--accent-primary-ink)] hover:underline"
                   >
@@ -459,69 +574,56 @@ export const CodingPracticeArena = React.memo(function CodingPracticeArena({
         </div>
       </div>
 
-      {/* Problem Rows */}
+      {/* Problem Rows (swipe right = solved, swipe left = bookmark, hold = more) */}
+      {menuNode}
+      <p className="touch-only text-[11px] font-mono text-[var(--text-muted)] -mb-3">
+        Swipe right to mark solved · left to bookmark · hold for more
+      </p>
       <div className="divide-y divide-[var(--border-soft)] border border-[var(--border-soft)] rounded-2xl bg-[var(--bg-surface)] overflow-hidden">
         {visibleRows.map((p) => {
           const solved = !!codingSolved[p.id];
           const star = !!codingBookmarked[p.id];
           return (
-            <div
+            <ProblemRow
               key={p.id}
-              className="cv-row px-4 py-3 hover:bg-[var(--bg-subtle)] transition-colors flex items-center gap-3"
-            >
-              <button
-                type="button"
-                onClick={() => openProblem(p.id)}
-                className="flex-1 min-w-0 flex items-center gap-3 text-left"
-              >
-                <span
-                  className={`studio-keycap shrink-0 w-12 h-8 text-xs font-medium ${
-                    solved
-                      ? "border-[var(--sem-positive-border)] bg-[var(--sem-positive-soft)] text-[var(--sem-positive)]"
-                      : ""
-                  }`}
-                >
-                  {p.platform === "hackerrank" ? `HR${String(p.num).padStart(2, "0")}` : `LC${String(p.num).padStart(2, "0")}`}
-                </span>
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium text-[var(--text-main)] truncate">{p.title}</div>
-                  <div className="text-xs text-[var(--text-muted)] truncate mt-0.5">
-                    {p.topic} · <span className="text-[var(--text-secondary)]">{p.pattern}</span>
-                  </div>
-                </div>
-                <span className="hidden md:inline-block rounded-md border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
-                  {PROBLEM_STL_TAGS.get(p.id)?.[0]}
-                </span>
-                <span
-                  className={`hidden sm:inline-block w-16 text-right text-xs font-mono ${
-                    p.difficulty === "Medium" ? "text-[var(--sem-warn)]" : "text-[var(--text-muted)]"
-                  }`}
-                >
-                  {p.difficulty}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onToggleBookmark(p.id)}
-                aria-label="Toggle bookmark"
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--sem-warn)] transition-colors shrink-0"
-              >
-                <Star size={16} strokeWidth={1.5} className={star ? "fill-[var(--sem-warn)] text-[var(--sem-warn)]" : ""} />
-              </button>
-              <button
-                type="button"
-                onClick={() => onToggleSolved(p.id)}
-                aria-label="Toggle solved"
-                className={`shrink-0 w-7 h-7 rounded-md border flex items-center justify-center transition-colors ${
-                  solved
-                    ? "bg-[var(--sem-positive)] border-[var(--sem-positive)] text-white"
-                    : "border-[var(--border-strong)] bg-[var(--bg-surface)] text-transparent hover:border-[var(--accent-primary)]"
-                }`}
-              >
-                <Check size={14} strokeWidth={2} />
-              </button>
-            </div>
+              p={p}
+              solved={solved}
+              star={star}
+              onOpen={openProblem}
+              onToggleSolved={onToggleSolved}
+              onToggleBookmark={onToggleBookmark}
+              menuProps={bindMenu(() => ({
+                title: p.title,
+                subtitle: `${platformName(p)} · ${p.difficulty} · ${p.topic}`,
+                items: [
+                  { id: "open", label: "Open problem", icon: Code2, tone: "accent", onSelect: () => openProblem(p.id) },
+                  {
+                    id: "solved",
+                    label: solved ? "Mark unsolved" : "Mark solved · +30 XP",
+                    icon: Check,
+                    onSelect: () => onToggleSolved(p.id),
+                  },
+                  {
+                    id: "star",
+                    label: star ? "Remove bookmark" : "Bookmark",
+                    icon: Star,
+                    onSelect: () => onToggleBookmark(p.id),
+                  },
+                  p.url && {
+                    id: "site",
+                    label: `Open on ${platformName(p)}`,
+                    icon: ExternalLink,
+                    onSelect: () => window.open(p.url, "_blank", "noopener,noreferrer"),
+                  },
+                  onAskAI && {
+                    id: "ai",
+                    label: "Ask AI tutor",
+                    icon: MessageCircle,
+                    onSelect: () => onAskAI(askAIPrompt(p)),
+                  },
+                ],
+              }))}
+            />
           );
         })}
 

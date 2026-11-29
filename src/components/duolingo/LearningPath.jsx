@@ -2,11 +2,11 @@ import React, { useState, useRef, useMemo } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   BookOpen, Check, Crown, Gift, Play, Trophy,
-  Lock, ArrowRight, Terminal, ChevronDown, ExternalLink, Loader2,
+  Lock, ArrowRight, Terminal, ChevronDown, ChevronUp, ExternalLink, Loader2, Layers, RotateCcw,
 } from "lucide-react";
 import { DSA_SECTIONS, CPP_BASICS_SECTION, SUBJECT_PATHS } from "../../data/dsaCurriculum.js";
 import { DuoBtn, DuoProgressBar } from "./Mascot.jsx";
-import { AppleSegmentedControl } from "./ApplePrimitives.jsx";
+import { AppleSegmentedControl, useLongPressMenu } from "./ApplePrimitives.jsx";
 import { StoryIllustration, hasStoryIllustration } from "./StoryIllustrations.jsx";
 import { STUDIO_EASE, VIEW_VARIANTS } from "../../utils/appleMotion.js";
 
@@ -172,6 +172,109 @@ export const LearningPath = React.memo(function LearningPath({
     return { firstNextLesson: null, firstNextUnit: null };
   }, [visibleSections, completedLessons]);
 
+  // Long-press (touch) / right-click (mouse) quick actions for lessons, units and path nodes.
+  const { bindMenu, menuNode } = useLongPressMenu();
+  const pad2 = (n) => String(n).padStart(2, "0");
+  const sfx = (name) => playSfx && playSfx(name);
+
+  const lessonMenu = (lesson, unit, isDone) => ({
+    title: lesson.title,
+    subtitle: `Unit ${pad2(unit.unitNum)} · ${isDone ? "Completed" : `+${lesson.xp} XP`}`,
+    items: [
+      {
+        id: "start",
+        label: isDone ? "Review lesson" : "Start lesson",
+        icon: isDone ? RotateCcw : Play,
+        tone: "accent",
+        onSelect: () => {
+          sfx("whoosh");
+          setSelectedId(null);
+          onStartLesson(lesson, unit);
+        },
+      },
+      lesson.vizId &&
+        onOpenTarget && {
+          id: "lab",
+          label: "Open visual lab",
+          icon: Layers,
+          onSelect: () => {
+            sfx("tap");
+            onOpenTarget("viz:" + lesson.vizId);
+          },
+        },
+      {
+        id: "notes",
+        label: "Unit notes",
+        icon: BookOpen,
+        onSelect: () => {
+          sfx("tap");
+          onOpenGuidebook(unit);
+        },
+      },
+    ],
+  });
+
+  const unitMenu = (unit, isUnitOpen, unitDone) => {
+    const next = unit.lessons.find((l) => !completedLessons[l.id]);
+    return {
+      title: unit.title,
+      subtitle: `Unit ${pad2(unit.unitNum)} · ${unitDone}/${unit.lessons.length} done`,
+      items: [
+        next && {
+          id: "next",
+          label: unitDone === 0 ? "Start unit" : "Continue unit",
+          icon: Play,
+          tone: "accent",
+          onSelect: () => {
+            sfx("whoosh");
+            onStartLesson(next, unit);
+          },
+        },
+        {
+          id: "toggle",
+          label: isUnitOpen ? "Hide lessons" : "Show lessons",
+          icon: isUnitOpen ? ChevronUp : ChevronDown,
+          onSelect: () => setExpandedUnits((prev) => ({ ...prev, [unit.id]: !isUnitOpen })),
+        },
+        {
+          id: "notes",
+          label: "Unit notes",
+          icon: BookOpen,
+          onSelect: () => {
+            sfx("tap");
+            onOpenGuidebook(unit);
+          },
+        },
+      ],
+    };
+  };
+
+  const nodeMenu = (node, unit) => ({
+    title: node.title,
+    subtitle: `Unit ${pad2(unit.unitNum)} · +${node.xp} XP`,
+    items: [
+      {
+        id: "start",
+        label: node.kind === "boss" ? "Start boss check" : "Start",
+        icon: node.kind === "boss" ? Trophy : Play,
+        tone: "accent",
+        onSelect: () => {
+          sfx("whoosh");
+          onOpenTarget(node.target);
+        },
+      },
+      unit.guidebook && {
+        id: "guide",
+        label: "Guidebook",
+        icon: BookOpen,
+        onSelect: () => {
+          sfx("tap");
+          onOpenGuidebook(unit);
+        },
+      },
+    ],
+  });
+
   if (sem3Loading) {
     return (
       <div className="studio-card p-8 flex items-center justify-center gap-3 text-sm text-[var(--text-muted)]">
@@ -187,6 +290,7 @@ export const LearningPath = React.memo(function LearningPath({
     const meta = SUBJECT_TITLES[subject] || { eyebrow: "Study track", title: subject };
     return (
       <div className="space-y-8 pb-12">
+        {menuNode}
         <header className="space-y-2 border-b border-[var(--border-soft)] pb-6">
           <div className="text-xs font-mono text-[var(--text-muted)]">{meta.eyebrow}</div>
           <h1 className="font-studio text-3xl font-medium text-[var(--text-main)] leading-tight">
@@ -230,7 +334,8 @@ export const LearningPath = React.memo(function LearningPath({
                 return (
                   <div
                     key={node.id}
-                    className={`rounded-xl border transition-colors bg-[var(--bg-surface)] ${
+                    {...bindMenu(() => nodeMenu(node, unit))}
+                    className={`no-callout rounded-xl border transition-colors bg-[var(--bg-surface)] ${
                       isSelected
                         ? "border-[var(--accent-primary)]"
                         : "border-[var(--border-soft)] hover:border-[var(--border-strong)]"
@@ -307,6 +412,7 @@ export const LearningPath = React.memo(function LearningPath({
 
   return (
     <div className="space-y-5 sm:space-y-8 pb-8 sm:pb-12">
+      {menuNode}
       {/* Quiet Studio Course Header */}
       <header className="space-y-3 sm:space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3 sm:gap-4">
@@ -488,7 +594,10 @@ export const LearningPath = React.memo(function LearningPath({
 
               return (
                 <section key={unit.id} className="space-y-3">
-                  <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] px-4 py-3.5 flex items-center justify-between gap-3">
+                  <div
+                    {...bindMenu(() => unitMenu(unit, isUnitOpen, unitDone))}
+                    className="no-callout rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] px-4 py-3.5 flex items-center justify-between gap-3"
+                  >
                     <button
                       type="button"
                       aria-expanded={isUnitOpen}
@@ -622,7 +731,8 @@ export const LearningPath = React.memo(function LearningPath({
 
                           <div
                             ref={isCurrent ? currentRef : undefined}
-                            className={`studio-interactive rounded-xl border bg-[var(--bg-surface)] ${
+                            {...bindMenu(() => lessonMenu(lesson, unit, isDone))}
+                            className={`no-callout studio-interactive rounded-xl border bg-[var(--bg-surface)] ${
                               isCurrent
                                 ? "border-[var(--accent-primary-border)]"
                                 : isSelected

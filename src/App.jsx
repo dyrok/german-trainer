@@ -30,6 +30,7 @@ import {
   AppleSegmentedControl,
   AppleSheetModal,
   AppleToast,
+  useLongPressMenu,
 } from "./components/duolingo/ApplePrimitives.jsx";
 import { APPLE_SPRING_SNAPPY, VIEW_VARIANTS } from "./utils/appleMotion.js";
 import { playDuoSfx as playSfx, setSoundEnabled } from "./utils/duoAudio.js";
@@ -2215,6 +2216,8 @@ function AppInner() {
 
   const mobileTabsRowRef = useRef(null);
   const dockScrubRef = useRef({ active: false, moved: false, startX: 0 });
+  // Long-press a dock tab for its quick actions (dockMenu is defined next to navItems).
+  const { bindMenu: bindDockMenu, menuOpen: dockMenuOpen, menuNode: dockMenuNode } = useLongPressMenu();
 
   const updateRailOrder = (next) => {
     setRailOrder(next);
@@ -2826,6 +2829,57 @@ function AppInner() {
       : subject === "placepredict"
       ? "placepredictlab"
       : "mllab";
+
+  const hasDockMenu = (id) => id === "learn" || id === "profile" || (id === "practice" && subject === "dsa");
+  const openPractice = (sub) => {
+    playSfx("tap");
+    setSubview(null);
+    setSession(null);
+    setTab("practice");
+    setDsaPracticeTab(sub);
+  };
+  const dockMenu = (id) => {
+    if (id === "learn") {
+      return {
+        title: "Switch course",
+        subtitle: `Now studying ${subjMeta.label}`,
+        items: SUBJECT_LIST.map((s) => ({
+          id: s.id,
+          label: s.label,
+          icon: s.icon,
+          checked: s.id === subject,
+          onSelect: () => {
+            playSfx("whoosh");
+            setSubject(s.id);
+            setTab("learn");
+          },
+        })),
+      };
+    }
+    if (id === "practice") {
+      return {
+        title: "Practice",
+        items: [
+          { id: "code100", label: "Code 100", icon: Code, checked: tab === "practice" && dsaPracticeTab === "code100", onSelect: () => openPractice("code100") },
+          { id: "labs", label: "Visual labs", icon: Layers, checked: tab === "practice" && dsaPracticeTab === "labs", onSelect: () => openPractice("labs") },
+          { id: "quizzes", label: "Quizzes", icon: ListChecks, checked: tab === "practice" && dsaPracticeTab === "quizzes", onSelect: () => openPractice("quizzes") },
+          { id: "flashcards", label: "Flashcards", icon: BookOpen, checked: tab === "practice" && dsaPracticeTab === "flashcards", onSelect: () => openPractice("flashcards") },
+          { id: "glossary", label: "Glossary", icon: BookText, checked: tab === "practice" && dsaPracticeTab === "glossary", onSelect: () => openPractice("glossary") },
+        ],
+      };
+    }
+    if (id === "profile") {
+      return {
+        title: "Profile",
+        items: [
+          { id: "manage", label: "Settings", icon: Settings, onSelect: () => { playSfx("tap"); setSubview(null); setSession(null); setTab("manage"); } },
+          { id: "reminders", label: "Daily reminders", icon: Bell, onSelect: () => { playSfx("tap"); setReminderModalOpen(true); } },
+          { id: "theme", label: dark ? "Light mode" : "Dark mode", icon: dark ? Sun : Moon, onSelect: () => { playSfx("tap"); toggleDark(); } },
+        ],
+      };
+    }
+    return null;
+  };
 
   function handleDockPointer(e) {
     const row = mobileTabsRowRef.current;
@@ -3867,13 +3921,14 @@ function AppInner() {
         style={{ paddingBottom: "max(0.35rem, env(safe-area-inset-bottom, 0px))" }}
         className="lg:hidden fixed bottom-0 left-0 right-0 z-40 apple-glass-dock"
       >
+        {dockMenuNode}
         <div
           ref={mobileTabsRowRef}
           onPointerDown={(e) => {
             dockScrubRef.current = { active: true, moved: false, startX: e.clientX };
           }}
           onPointerMove={(e) => {
-            if (!dockScrubRef.current.active) return;
+            if (!dockScrubRef.current.active || dockMenuOpen) return;
             if (Math.abs(e.clientX - dockScrubRef.current.startX) > 10) {
               dockScrubRef.current.moved = true;
               handleDockPointer(e);
@@ -3893,8 +3948,9 @@ function AppInner() {
               <button
                 key={id}
                 type="button"
+                {...(hasDockMenu(id) ? bindDockMenu(() => dockMenu(id)) : {})}
                 onClick={() => { playSfx("tap"); setSubview(null); setSession(null); setTab(id); }}
-                className={`flex-1 min-h-[48px] flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl relative transition-colors active:scale-[0.96] ${
+                className={`no-callout flex-1 min-h-[48px] flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl relative transition-colors active:scale-[0.96] ${
                   active ? "text-[var(--accent-primary-ink)]" : "text-[var(--text-muted)] hover:text-[var(--text-main)]"
                 }`}
               >
