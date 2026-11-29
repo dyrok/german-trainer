@@ -21,7 +21,7 @@ const mkStory = (badge, heading, plain, visual, takeaway) => ({
 
 const mkSteps = (heading, steps, quickCheck) => ({
   kind: "steps",
-  badge: "3 Easy Steps (STE-100)",
+  badge: "Step 2 · How it works",
   heading,
   steps,
   quickCheck,
@@ -29,7 +29,7 @@ const mkSteps = (heading, steps, quickCheck) => ({
 
 const mkCode = (heading, plain, lines) => ({
   kind: "code",
-  badge: "Read Every Line (STE-100)",
+  badge: "Step 3 · Code decoded",
   heading,
   plain,
   lines,

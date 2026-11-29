@@ -8,6 +8,7 @@ import { DSA_SECTIONS, CPP_BASICS_SECTION, SUBJECT_PATHS } from "../../data/dsaC
 import { SEM3_CURRICULUM } from "../../data/sem3Curriculum.js";
 import { DuoBtn, DuoProgressBar } from "./Mascot.jsx";
 import { AppleSegmentedControl } from "./ApplePrimitives.jsx";
+import { StoryIllustration } from "./StoryIllustrations.jsx";
 import { VIEW_VARIANTS } from "../../utils/appleMotion.js";
 
 const SUBJECT_TITLES = {
@@ -69,187 +70,6 @@ const VIZ_STORY_HOOKS = {
   sepmlab: "Why chopping onions faster will not serve dinner sooner if the roast still needs an hour.",
   mllab: "Teaching a computer to spot real patterns instead of memorizing last year's practice test.",
 };
-
-/**
- * Friendly visual focal moment inside the "Up Next" Studio Stage card.
- * Renders a real, domain-specific mini preview matching the lesson's vizId.
- */
-function LessonStagePreview({ vizId, title = "" }) {
-  const id = vizId || "complexity";
-
-  const frameCls =
-    "rounded-xl bg-[#141415] border border-white/[0.1] p-4 flex flex-col justify-between min-h-[144px] relative overflow-hidden";
-  const gridBg = {
-    backgroundImage: "radial-gradient(rgba(237,237,237,0.08) 1px, transparent 1px)",
-    backgroundSize: "16px 16px",
-  };
-
-  if (id === "search" || id === "twopointer" || id === "slidingwindow" || id === "prefixsuffix" || id === "kadane") {
-    const nums = id === "search" ? [2, 5, 9, 14, 21, 33] : [4, 7, 2, 9, 5, 1];
-    const activeSet = id === "search" ? [3] : id === "slidingwindow" ? [1, 2, 3] : [1, 4];
-    const caption =
-      id === "search"
-        ? "Check the middle first · toss the wrong half"
-        : id === "slidingwindow"
-        ? "Slide the 3-slot frame · add right, drop left"
-        : "Two fingers closing in · one fast pass";
-    return (
-      <div className={frameCls} style={gridBg} aria-hidden="true">
-        <div className="flex items-center justify-between text-[11px] font-mono text-[#a1a1a6]">
-          <span>Visual preview</span>
-          <span className="text-[#60a5fa]">{id === "search" ? "Cut in half" : "Single sweep"}</span>
-        </div>
-        <div className="flex items-center justify-center gap-1.5 my-3">
-          {nums.map((n, i) => {
-            const hl = activeSet.includes(i);
-            const ptr = i === activeSet[0] ? (id === "search" ? "mid" : "L") : i === activeSet[activeSet.length - 1] && activeSet.length > 1 ? "R" : null;
-            return (
-              <div key={i} className="flex flex-col items-center gap-1">
-                <span className={`text-[10px] font-mono h-3.5 ${ptr ? "text-[#f06438]" : "text-transparent"}`}>
-                  {ptr || "."}
-                </span>
-                <div
-                  className={`w-9 h-9 rounded-lg border font-mono text-xs font-medium flex items-center justify-center tabular-nums ${
-                    hl
-                      ? "bg-[#f06438]/20 border-[#f06438] text-[#ededed]"
-                      : "bg-[#1e1e21] border-white/[0.1] text-[#a1a1a6]"
-                  }`}
-                >
-                  {n}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-        <div className="text-[11px] font-mono text-[#85858b]">{caption}</div>
-      </div>
-    );
-  }
-
-  if (id === "linkedlist" || id === "advll" || id === "stackqueue") {
-    const nodes = id === "stackqueue" ? ["Plate 1", "Plate 2", "Top: 3"] : ["Clue 1", "Clue 2", "Clue 3", "End"];
-    return (
-      <div className={frameCls} style={gridBg} aria-hidden="true">
-        <div className="flex items-center justify-between text-[11px] font-mono text-[#a1a1a6]">
-          <span>{id === "stackqueue" ? "Plate stack preview" : "Scavenger-hunt chain"}</span>
-          <span className="text-[#4cc38a]">Instant step</span>
-        </div>
-        <div className="flex items-center justify-center gap-1.5 my-3">
-          {nodes.map((val, i) => (
-            <React.Fragment key={val}>
-              <div
-                className={`px-2.5 h-9 rounded-lg border font-mono text-xs font-medium flex items-center justify-center ${
-                  i === 1
-                    ? "bg-[#f06438]/20 border-[#f06438] text-[#ededed]"
-                    : val === "End"
-                    ? "bg-[#19191b] border-white/[0.08] text-[#85858b]"
-                    : "bg-[#1e1e21] border-[#60a5fa]/40 text-[#ededed]"
-                }`}
-              >
-                {val}
-              </div>
-              {i < nodes.length - 1 && <span className="font-mono text-xs text-[#60a5fa]">→</span>}
-            </React.Fragment>
-          ))}
-        </div>
-        <div className="text-[11px] font-mono text-[#85858b]">
-          {id === "stackqueue" ? "Last plate stacked is the first plate grabbed" : "Each clue points straight to the next stop"}
-        </div>
-      </div>
-    );
-  }
-
-  if (id === "treebst" || id === "balanced" || id === "heap" || id === "graphalgo" || id === "graphrep") {
-    return (
-      <div className={frameCls} style={gridBg} aria-hidden="true">
-        <div className="flex items-center justify-between text-[11px] font-mono text-[#a1a1a6]">
-          <span>{id.includes("graph") ? "Route map preview" : "Branching preview"}</span>
-          <span className="text-[#e5a93b]">Fast lookup</span>
-        </div>
-        <svg viewBox="0 0 220 76" className="w-full h-16 my-1">
-          <line x1="110" y1="18" x2="62" y2="54" stroke="#f06438" strokeWidth="2" />
-          <line x1="110" y1="18" x2="158" y2="54" stroke="rgba(237,237,237,0.22)" strokeWidth="1.5" />
-          <line x1="62" y1="54" x2="158" y2="54" stroke="rgba(96,165,250,0.35)" strokeWidth="1.5" strokeDasharray="4 3" />
-          <circle cx="110" cy="18" r="13" fill="#f06438" />
-          <text x="110" y="22" textAnchor="middle" fill="#141415" fontSize="10" fontFamily="JetBrains Mono" fontWeight="600">20</text>
-          <circle cx="62" cy="54" r="13" fill="#1e1e21" stroke="#4cc38a" strokeWidth="1.8" />
-          <text x="62" y="58" textAnchor="middle" fill="#ededed" fontSize="10" fontFamily="JetBrains Mono">12</text>
-          <circle cx="158" cy="54" r="13" fill="#1e1e21" stroke="#60a5fa" strokeWidth="1.8" />
-          <text x="158" y="58" textAnchor="middle" fill="#ededed" fontSize="10" fontFamily="JetBrains Mono">34</text>
-        </svg>
-        <div className="text-[11px] font-mono text-[#85858b]">
-          {id.includes("graph") ? "Find the quickest path between connected stops" : "Smaller left, bigger right — zero guessing"}
-        </div>
-      </div>
-    );
-  }
-
-  if (id === "cppglance" || id === "promptlab" || id === "sepmlab" || id === "mllab") {
-    const stages =
-      id === "promptlab"
-        ? ["Clear role", "Format", "Safety check"]
-        : id === "sepmlab"
-        ? ["Plan", "Bottleneck", "Launch"]
-        : id === "mllab"
-        ? ["Clean data", "Learn", "Test"]
-        : ["Lockers", "Nickname", "Arrow"];
-    return (
-      <div className={frameCls} style={gridBg} aria-hidden="true">
-        <div className="flex items-center justify-between text-[11px] font-mono text-[#a1a1a6]">
-          <span>Story to code</span>
-          <span className="text-[#4cc38a]">3 simple steps</span>
-        </div>
-        <div className="flex items-center justify-center gap-2 my-3">
-          {stages.map((st, i) => (
-            <React.Fragment key={st}>
-              <div
-                className={`px-2.5 h-9 rounded-lg border font-mono text-[11px] font-medium flex items-center justify-center ${
-                  i === 1
-                    ? "bg-[#f06438]/20 border-[#f06438] text-[#ededed]"
-                    : i === 2
-                    ? "bg-[#4cc38a]/15 border-[#4cc38a]/50 text-[#4cc38a]"
-                    : "bg-[#1e1e21] border-white/[0.12] text-[#ededed]"
-                }`}
-              >
-                {st}
-              </div>
-              {i < stages.length - 1 && <span className="font-mono text-xs text-[#85858b]">→</span>}
-            </React.Fragment>
-          ))}
-        </div>
-        <div className="text-[11px] font-mono text-[#85858b] truncate">{title || "Real-life mental model first"}</div>
-      </div>
-    );
-  }
-
-  // Default & Big-O Complexity / Sorting growth comparison bars
-  const bars = [
-    { label: "1 step", pct: 18, color: "#4cc38a" },
-    { label: "Halving", pct: 34, color: "#60a5fa" },
-    { label: "1-by-1", pct: 58, color: "#e5a93b" },
-    { label: "All pairs", pct: 94, color: "#f06438" },
-  ];
-  return (
-    <div className={frameCls} style={gridBg} aria-hidden="true">
-      <div className="flex items-center justify-between text-[11px] font-mono text-[#a1a1a6]">
-        <span>Effort comparison</span>
-        <span className="text-[#f06438] tabular-nums">500 guests</span>
-      </div>
-      <div className="grid grid-cols-4 gap-2 items-end h-16 my-2 pt-2">
-        {bars.map((b) => (
-          <div key={b.label} className="flex flex-col items-center gap-1 h-full justify-end">
-            <div
-              className="w-full rounded-t-md"
-              style={{ height: `${b.pct}%`, backgroundColor: b.color }}
-            />
-            <span className="text-[10px] font-mono text-[#a1a1a6] tabular-nums">{b.label}</span>
-          </div>
-        ))}
-      </div>
-      <div className="text-[11px] font-mono text-[#85858b]">1 locker check vs 500 wedding handshakes</div>
-    </div>
-  );
-}
 
 export function LearningPath({
   subject,
@@ -551,7 +371,7 @@ export function LearningPath({
             </div>
 
             <div className="md:col-span-6">
-              <LessonStagePreview vizId={firstNextLesson.vizId} title={firstNextLesson.title} />
+              <StoryIllustration lessonId={firstNextLesson.id} vizId={firstNextLesson.vizId} compact />
             </div>
           </div>
         </section>

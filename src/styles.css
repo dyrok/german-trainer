@@ -45,6 +45,13 @@
   --accent-gold: var(--sem-warn);
   --focus-ring: #c84317;
 
+  /* Story Illustration Palette (Light) */
+  --story-ink: #191816;
+  --story-muted: #6e6a63;
+  --story-line: #d6d1c7;
+  --story-paper: #ffffff;
+  --story-fill: #f2efe9;
+
   /* Motion */
   --ease-studio: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -95,6 +102,13 @@
   --accent-warm: var(--sem-negative);
   --accent-gold: var(--sem-warn);
   --focus-ring: #f06438;
+
+  /* Story Illustration Palette (Dark) */
+  --story-ink: #ededed;
+  --story-muted: #a1a1a6;
+  --story-line: rgba(237, 237, 237, 0.16);
+  --story-paper: #19191b;
+  --story-fill: #232325;
 }
 
 html,

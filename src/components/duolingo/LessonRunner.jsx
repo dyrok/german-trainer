@@ -9,6 +9,7 @@ import { AlgoMascot, CHARACTERS, DuoBtn, DuoProgressBar, HeartsPill } from "./Ma
 import { CppBlock, CppLine } from "./CppCode.jsx";
 import { RenderVisualizer } from "../visualizers/VisualizerRegistry.jsx";
 import { getFromScratchLesson } from "../../data/fromScratchLessons.js";
+import { StoryIllustration, hasStoryIllustration } from "./StoryIllustrations.jsx";
 import { AppleDraggableCard, AppleSheetModal } from "./ApplePrimitives.jsx";
 import { APPLE_DRAG_SPRING, APPLE_SPRING_SNAPPY, VIEW_VARIANTS } from "../../utils/appleMotion.js";
 import { useGlassSpecular } from "./LiquidGlassNav.jsx";
@@ -750,20 +751,28 @@ export function LessonRunner({
               <div className="flex items-center gap-4">
                 <AlgoMascot character={currentCard.character || "byte"} mood="happy" size={52} className="shrink-0" />
                 <h1 className="font-studio text-2xl sm:text-3xl font-medium text-[var(--text-main)] leading-tight">
-                  {currentCard.title}
+                  {currentCard.title || currentCard.heading}
                 </h1>
               </div>
 
               {currentCard.kind === "story" && (
                 <div className="space-y-4">
                   <div className="space-y-2 max-w-[62ch]">
-                    {(currentCard.body || []).map((sentence, idx) => (
+                    {(currentCard.body || (currentCard.plain ? [currentCard.plain] : [])).map((sentence, idx) => (
                       <p key={idx} className="text-sm sm:text-[15px] text-[var(--text-secondary)] leading-relaxed">
                         {sentence}
                       </p>
                     ))}
                   </div>
-                  <ScratchVisual visual={currentCard.visual} />
+                  {hasStoryIllustration(lesson.id, lesson.vizId) ? (
+                    <StoryIllustration
+                      lessonId={lesson.id}
+                      vizId={lesson.vizId}
+                      caption={currentCard.visual?.caption || currentCard.takeaway}
+                    />
+                  ) : (
+                    <ScratchVisual visual={currentCard.visual} />
+                  )}
                 </div>
               )}
 

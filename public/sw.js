@@ -1,5 +1,5 @@
-// AlgoLingo v8 Service Worker — full offline shell & network-first updates
-const CACHE = "algolingo-v8";
+// AlgoLingo v9 Service Worker — full offline shell & network-first updates
+const CACHE = "algolingo-v9";
 const PRECACHE = [
   "/",
   "/index.html",
