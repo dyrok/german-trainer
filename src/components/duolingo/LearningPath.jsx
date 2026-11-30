@@ -55,6 +55,16 @@ const LESSON_STORY_HOOKS = {
   "pp-u4-l2": "Dropping gender keeps Recall locked at 93.3% (F1 88.9%) — exploratory check only, never for real hiring.",
   "pp-u5-l1": "Saving preprocessing + 100 trees inside one placepredict_model.pkl so placepredicter.streamlit.app has zero skew.",
   "pp-u5-l2": "Live Strong (80/80/75/Yes/85) vs Weak (45/45/50/No/50) demo plus crisp answers to Sir Karan's 4 toughest questions.",
+  "lru-u1-l1": "Your desk fits 8 books, the library is a 50-second walk. Welcome to caching: hits, misses and evictions.",
+  "lru-u1-l2": "A fridge that fits 2 boxes: LRU tosses the Biryani nobody touched, FIFO tosses the Pizza you just ate from.",
+  "lru-u2-l1": "A bouncer's clipboard plus a party conga line: how LRU finds anyone instantly and knows who's oldest.",
+  "lru-u2-l2": "A 2-seat sofa, 9 moves, 2 people kicked off: the exact story ./cache_eval --trace prints.",
+  "lru-u3-l1": "A canteen tray rack that ignores who just used a tray, and a waiter who never writes anything down.",
+  "lru-u3-l2": "Regulars, tourists, a group too big for the counter, and someone reading the whole menu.",
+  "lru-u4-l1": "Same track for every runner, ignore the warm-up lap, keep the middle of 5 timed laps.",
+  "lru-u4-l2": "LRU wins with regulars, ties with tourists, and nobody wins a loop bigger than the cache.",
+  "lru-u5-l1": "Three commands turn the recipe into a program, print the trace, and write the results CSV.",
+  "lru-u5-l2": "Seven crash tests, one invariant checker, and the viva answers that matter.",
 };
 
 const VIZ_STORY_HOOKS = {
@@ -79,6 +89,7 @@ const VIZ_STORY_HOOKS = {
   sepmlab: "Why chopping onions faster will not serve dinner sooner if the roast still needs an hour.",
   mllab: "Teaching a computer to spot real patterns instead of memorizing last year's practice test.",
   placepredictlab: "90-minute walkthrough of Group 09's campus placement ML project — from salary leakage to live Streamlit app.",
+  lrulab: "60-minute walkthrough of the LRU Cache Policy Evaluator: LRU vs FIFO vs No Cache, benchmarks, and how to run and test it.",
 };
 
 const ALL_DSA_SECTIONS = [CPP_BASICS_SECTION, ...DSA_SECTIONS];
@@ -399,6 +410,8 @@ export const LearningPath = React.memo(function LearningPath({
       ? "sepmlab"
       : subject === "placepredict"
       ? "placepredictlab"
+      : subject === "lru"
+      ? "lrulab"
       : "mllab";
 
   const firstNextLessonId = firstNextLesson?.id || null;

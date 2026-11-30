@@ -12,6 +12,20 @@ import {
 } from "./storyAnimBase.jsx";
 
 const LazyPlacePredictScene = lazy(() => import("./StoryAnimPlacePredict.jsx"));
+const LazyLruScene = lazy(() => import("./StoryAnimLRU.jsx"));
+
+const LRU_SCENE_KEYS = new Set([
+  "lru-u1-l1",
+  "lru-u1-l2",
+  "lru-u2-l1",
+  "lru-u2-l2",
+  "lru-u3-l1",
+  "lru-u3-l2",
+  "lru-u4-l1",
+  "lru-u4-l2",
+  "lru-u5-l1",
+  "lru-u5-l2",
+]);
 
 const PLACEPREDICT_SCENE_KEYS = new Set([
   "pp-u1-l1",
@@ -971,9 +985,9 @@ const VIZ_SCENE_FALLBACK = {
  * fallback animation when it doesn't have its own exact matched story scene.
  */
 export function hasStoryIllustration(lessonId, vizId, exactOnly = false) {
-  if (LESSON_SCENE_MAP[lessonId] || PLACEPREDICT_SCENE_KEYS.has(lessonId)) return true;
+  if (LESSON_SCENE_MAP[lessonId] || PLACEPREDICT_SCENE_KEYS.has(lessonId) || LRU_SCENE_KEYS.has(lessonId)) return true;
   if (exactOnly) return false;
-  return Boolean(VIZ_SCENE_FALLBACK[vizId] || vizId === "placepredictlab");
+  return Boolean(VIZ_SCENE_FALLBACK[vizId] || vizId === "placepredictlab" || vizId === "lrulab");
 }
 
 export const StoryIllustration = React.memo(function StoryIllustration({
@@ -1004,7 +1018,14 @@ export const StoryIllustration = React.memo(function StoryIllustration({
     : vizId === "placepredictlab"
     ? "pp-u1-l1"
     : null;
-  const Scene = !ppKey ? LESSON_SCENE_MAP[lessonId] || VIZ_SCENE_FALLBACK[vizId] || AnimWeddingHandshakes : null;
+  const lruKey = !ppKey
+    ? LRU_SCENE_KEYS.has(lessonId)
+      ? lessonId
+      : vizId === "lrulab"
+      ? "lru-u1-l1"
+      : null
+    : null;
+  const Scene = !ppKey && !lruKey ? LESSON_SCENE_MAP[lessonId] || VIZ_SCENE_FALLBACK[vizId] || AnimWeddingHandshakes : null;
 
   return (
     <AnimVisibilityContext.Provider value={isVisible}>
@@ -1017,6 +1038,10 @@ export const StoryIllustration = React.memo(function StoryIllustration({
         {ppKey ? (
           <Suspense fallback={<div className="h-[196px] rounded-lg bg-[var(--bg-surface)]/50" />}>
             <LazyPlacePredictScene sceneKey={ppKey} />
+          </Suspense>
+        ) : lruKey ? (
+          <Suspense fallback={<div className="h-[196px] rounded-lg bg-[var(--bg-surface)]/50" />}>
+            <LazyLruScene sceneKey={lruKey} />
           </Suspense>
         ) : (
           <Scene />

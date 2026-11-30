@@ -302,6 +302,7 @@ function seedSem3CardsFrom(mod) {
     ...mod.SEPM_MODULE_CARDS.map(([deck, q, a], i) => newCard(q, a, deck, null, "ssep" + i, "sepm")),
     ...mod.ML_MODULE_CARDS.map(([deck, q, a], i) => newCard(q, a, deck, null, "sml" + i, "ml")),
     ...mod.PLACEPREDICT_MODULE_CARDS.map(([deck, q, a], i) => newCard(q, a, deck, null, "spp" + i, "placepredict")),
+    ...(mod.LRU_MODULE_CARDS || []).map(([deck, q, a], i) => newCard(q, a, deck, null, "slru" + i, "lru")),
   ];
 }
 
@@ -446,10 +447,12 @@ function makeAiQuiz(n = 15) { return makeBankQuiz(getSem3Sync()?.AI_QUIZ || [], 
 function makeSepmQuiz(n = 15) { return makeBankQuiz(getSem3Sync()?.SEPM_QUIZ || [], "SEPM", n); }
 function makeMlQuiz(n = 15) { return makeBankQuiz(getSem3Sync()?.ML_QUIZ || [], "Machine Learning", n); }
 function makePlacePredictQuiz(n = 15) { return makeBankQuiz(getSem3Sync()?.PLACEPREDICT_QUIZ || [], "PlacePredict", n); }
+function makeLruQuiz(n = 15) { return makeBankQuiz(getSem3Sync()?.LRU_QUIZ || [], "LRU Cache Project", n); }
 
 const SUBJECTS = {
   dsa: { id: "dsa", label: "C++ DSA (1 & 2)", sub: "C++17 & STL · Visual", icon: Binary, badge: "C++" },
   placepredict: { id: "placepredict", label: "PlacePredict (Project)", sub: "90-min ML deep dive · Live app", icon: GraduationCap, badge: "PP" },
+  lru: { id: "lru", label: "LRU Cache (Project)", sub: "60-min C++ mini project · Run & test", icon: Database, badge: "LRU" },
   ml: { id: "ml", label: "Machine Learning", sub: "Sklearn · Reg · Clf · KMeans · PCA", icon: LineChart, badge: "ML" },
   ai: { id: "ai", label: "AI Tools & Prompting", sub: "CO1–CO5 · Workflows · Ethics", icon: Wand2, badge: "AI" },
   sepm: { id: "sepm", label: "SEPM (Sem 3)", sub: "SDLC · SRS · UML · CPM · Scrum", icon: CheckSquare, badge: "SE" },
@@ -914,6 +917,8 @@ function subjectCourse(subject, userCards = []) {
     (getSem3Sync()?.ML_MODULE_CARDS || []).forEach(([c, q, a]) => add(c, `${q} — ${a}`));
   } else if (subject === "placepredict") {
     (getSem3Sync()?.PLACEPREDICT_MODULE_CARDS || []).forEach(([c, q, a]) => add(c, `${q} — ${a}`));
+  } else if (subject === "lru") {
+    (getSem3Sync()?.LRU_MODULE_CARDS || []).forEach(([c, q, a]) => add(c, `${q} — ${a}`));
   }
   userCards.forEach((c) => add(c.deck || "General", `${c.front} — ${c.back}`));
   return byCh;
@@ -1774,6 +1779,8 @@ function TimedQuiz({ subject, subjectLabel, onAddMissed, onGame }) {
           ? makeMlQuiz(n)
           : subject === "placepredict"
           ? makePlacePredictQuiz(n)
+          : subject === "lru"
+          ? makeLruQuiz(n)
           : subject === "aptitude"
           ? makeAptitudeQuiz(n)
           : buildTest().slice(0, n);
@@ -1934,6 +1941,8 @@ function Tutor({ subjectLabel, actions }) {
     ? ["Why do vague AI prompts go sideways? Show a real example", "Walk me through a safety check before AI sends an email", "Quiz me on spotting AI hallucinations"]
     : subjectLabel.includes("SEPM")
     ? ["Explain Critical Path like cooking a big dinner", "Compare Agile vs Waterfall with a house-building story", "Quiz me on project planning basics"]
+    : subjectLabel.includes("LRU")
+    ? ["Grill me with the hardest LRU cache viva questions", "Explain why LRU needs a hash map and a doubly linked list, like a party conga line", "Why does Cyclic C+1 give 0% hits? Explain simply"]
     : subjectLabel.includes("PlacePredict")
     ? ["Grill me with Sir Karan's hardest PlacePredict viva questions", "Explain the Salary Trap and target leakage in simple words", "Walk me through the 5-Fold CV and gender check results"]
     : subjectLabel.includes("Machine Learning")
@@ -2732,6 +2741,7 @@ function AppInner() {
     else if (subview === "aimcq") { title = "AI & Prompt Engineering Quiz"; content = <Exam make={() => makeAiQuiz(15)} subjectLabel="AI & Prompting" onAddMissed={addMissed} onGame={gameEvent} />; }
     else if (subview === "sepmmcq") { title = "SEPM Syllabus Quiz (Mod I–V)"; content = <Exam make={() => makeSepmQuiz(15)} subjectLabel="SEPM" onAddMissed={addMissed} onGame={gameEvent} />; }
     else if (subview === "mlmcq") { title = "ML Fundamentals Quiz (Mod I–IX)"; content = <Exam make={() => makeMlQuiz(15)} subjectLabel="Machine Learning" onAddMissed={addMissed} onGame={gameEvent} />; }
+    else if (subview === "lrumcq") { title = "LRU Cache Project Viva Quiz"; content = <Exam make={() => makeLruQuiz(15)} subjectLabel="LRU Cache Project" onAddMissed={addMissed} onGame={gameEvent} />; }
     else if (subview === "placepredictmcq") { title = "PlacePredict Viva & Mastery Quiz"; content = <Exam make={() => makePlacePredictQuiz(15)} subjectLabel="PlacePredict" onAddMissed={addMissed} onGame={gameEvent} />; }
     else if (subview === "alllabs") { title = `${VISUALIZER_COUNT} Interactive Visual Labs`; content = <Suspense fallback={LazyFallback}><VisualLabsGallery onOpenViz={(vid) => setSubview("viz:" + vid)} /></Suspense>; }
     else if (subview === "aptquiz") { title = "Aptitude Quiz"; content = <Exam make={() => makeAptitudeQuiz(15)} subjectLabel="Aptitude" onAddMissed={addMissed} onGame={gameEvent} />; }
@@ -2828,6 +2838,8 @@ function AppInner() {
       ? "sepmlab"
       : subject === "placepredict"
       ? "placepredictlab"
+      : subject === "lru"
+      ? "lrulab"
       : "mllab";
 
   const hasDockMenu = (id) => id === "learn" || id === "profile" || (id === "practice" && subject === "dsa");
@@ -3213,8 +3225,8 @@ function AppInner() {
                 className="duo-btn inline-flex items-center gap-1.5 sm:gap-2 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] h-9 px-2 sm:px-2.5 text-xs sm:text-sm font-medium hover:border-[var(--border-strong)] whitespace-nowrap"
               >
                 <span className="studio-keycap studio-keycap-accent h-6 px-1.5 text-[11px] font-medium shrink-0">{subjMeta.badge}</span>
-                <span className="min-[390px]:hidden truncate max-w-[76px]">{subject === "dsa" ? "DSA" : subject === "placepredict" ? "Project" : subjMeta.label.split(" ")[0]}</span>
-                <span className="hidden min-[390px]:inline sm:hidden truncate max-w-[96px]">{subject === "dsa" ? "C++ DSA" : subject === "placepredict" ? "PlacePredict" : subjMeta.label.split(" ")[0]}</span>
+                <span className="min-[390px]:hidden truncate max-w-[76px]">{subject === "dsa" ? "DSA" : subject === "placepredict" ? "Project" : subject === "lru" ? "LRU" : subjMeta.label.split(" ")[0]}</span>
+                <span className="hidden min-[390px]:inline sm:hidden truncate max-w-[96px]">{subject === "dsa" ? "C++ DSA" : subject === "placepredict" ? "PlacePredict" : subject === "lru" ? "LRU Cache" : subjMeta.label.split(" ")[0]}</span>
                 <span className="hidden sm:inline">{subjMeta.label}</span>
                 <ChevronDown size={14} strokeWidth={1.5} className={`text-[var(--text-muted)] shrink-0 transition-transform duration-200 ${courseMenuOpen ? "rotate-180" : ""}`} />
               </button>
@@ -3537,13 +3549,13 @@ function AppInner() {
                     />
                     <Tile
                       label="Syllabus MCQ quiz"
-                      sub={`${((subject === "ai" ? sem3Mod?.AI_QUIZ : subject === "sepm" ? sem3Mod?.SEPM_QUIZ : subject === "placepredict" ? sem3Mod?.PLACEPREDICT_QUIZ : sem3Mod?.ML_QUIZ) || []).length} questions`}
+                      sub={`${((subject === "ai" ? sem3Mod?.AI_QUIZ : subject === "sepm" ? sem3Mod?.SEPM_QUIZ : subject === "placepredict" ? sem3Mod?.PLACEPREDICT_QUIZ : subject === "lru" ? sem3Mod?.LRU_QUIZ : sem3Mod?.ML_QUIZ) || []).length} questions`}
                       icon={ListChecks}
                       onClick={() => setSubview(subject + "mcq")}
                     />
                     <Tile label="Timed sprint" sub="Exam countdown mode" icon={Clock} onClick={() => setSubview("timed")} />
                     <Tile label="AI quiz maker" sub="Custom syllabus topic" icon={Wand2} onClick={() => setSubview("aiquiz")} />
-                    <Tile label={`All ${VISUALIZER_COUNT} visual labs`} sub="DSA, AI, SEPM, ML & PlacePredict" icon={Layers} onClick={() => setSubview("alllabs")} />
+                    <Tile label={`All ${VISUALIZER_COUNT} visual labs`} sub="DSA, AI, SEPM, ML & projects" icon={Layers} onClick={() => setSubview("alllabs")} />
                   </div>
 
                   <div className="space-y-2">
@@ -3552,7 +3564,7 @@ function AppInner() {
                       {subjectDecks.map((d) => (
                         <Tile
                           key={d}
-                          label={d.replace(/^(AI|SEPM|ML|PP) · /, "")}
+                          label={d.replace(/^(AI|SEPM|ML|PP|LRU) · /, "")}
                           sub={`${deckToStudy[d] || 0} due · ${deckCounts[d]} cards`}
                           icon={Layers}
                           onClick={() => setSubview("cards:" + d)}

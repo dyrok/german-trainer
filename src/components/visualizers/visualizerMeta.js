@@ -1,4 +1,4 @@
-export const VISUALIZER_COUNT = 21;
+export const VISUALIZER_COUNT = 22;
 
 export const VISUALIZER_LABELS = {
   cppglance: "Coding symbols decoded",
@@ -22,4 +22,5 @@ export const VISUALIZER_LABELS = {
   sepmlab: "Dinner-party bottlenecks",
   mllab: "Pattern learning vs cramming",
   placepredictlab: "PlacePredict live ML studio",
+  lrulab: "LRU cache lab",
 };

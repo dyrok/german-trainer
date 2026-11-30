@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   Binary, Target, Layers, Network, LineChart, ArrowLeftRight, SlidersHorizontal,
   Sigma, TrendingUp, Link2, GitBranch, Scale, Triangle, Hash, Share2, Route,
-  Eye, Lightbulb, ChevronDown, Code2, Loader2,
+  Eye, Lightbulb, ChevronDown, Code2, Loader2, Database,
 } from "lucide-react";
 import { AppleSegmentedControl } from "../duolingo/ApplePrimitives.jsx";
 import { APPLE_SPRING_SNAPPY } from "../../utils/appleMotion.js";
@@ -29,6 +29,7 @@ const PromptWorkflowViz = lazy(() => import("./Sem3Visualizers.jsx").then((m) =>
 const SepmProjectViz = lazy(() => import("./Sem3Visualizers.jsx").then((m) => ({ default: m.SepmProjectViz })));
 const MlFundamentalsViz = lazy(() => import("./Sem3Visualizers.jsx").then((m) => ({ default: m.MlFundamentalsViz })));
 const PlacePredictViz = lazy(() => import("./PlacePredictVisualizer.jsx").then((m) => ({ default: m.PlacePredictViz })));
+const LRUCacheViz = lazy(() => import("./LRUCacheVisualizer.jsx").then((m) => ({ default: m.LRUCacheViz })));
 
 export const VISUALIZERS = {
   cppglance: {
@@ -60,6 +61,7 @@ export const VISUALIZERS = {
   sepmlab: { id: "sepmlab", section: "sem3", module: "Project Mgmt · Lab", label: "Dinner-party bottlenecks", sub: "Spot which delayed task actually pushes launch day", icon: Layers, component: SepmProjectViz },
   mllab: { id: "mllab", section: "sem3", module: "Machine Learning · Lab", label: "Pattern learning vs cramming", sub: "See why memorizing sample answers fails the real test", icon: LineChart, component: MlFundamentalsViz },
   placepredictlab: { id: "placepredictlab", section: "sem3", module: "Mini-Project · 90 min", label: "PlacePredict live ML studio", sub: "Student simulator, salary leak demo, 5-fold CV & gender audit", icon: Target, component: PlacePredictViz },
+  lrulab: { id: "lrulab", section: "sem3", module: "Mini-Project · 60 min", label: "LRU cache lab", sub: "Step-through trace, policy race, real results, run & test commands", icon: Database, component: LRUCacheViz },
 };
 
 export const LAB_EXPLANATIONS = {
@@ -293,6 +295,17 @@ export const LAB_EXPLANATIONS = {
     ],
     watchFor: "Notice 10th, Degree, and 12th marks drive 59.3% of all splits while Recall stays 93.3% even without gender",
     cppCue: "joblib.dump(best_model, 'models/placepredict_model.pkl')",
+  },
+  lrulab: {
+    character: "byte",
+    analogy: "An LRU cache is a tiny desk next to a faraway library: keep the books you touched most recently, and when the desk is full, send back the one you haven't opened for the longest.",
+    steps: [
+      "Step through the exact 9-move ./cache_eval --trace, then try your own GET and PUT on LRU and FIFO side by side.",
+      "Race LRU, FIFO and No Cache on each workload and drag the capacity slider (try 16 on Sequential scan).",
+      "Check the real C++ results, then copy the run and test commands.",
+    ],
+    watchFor: "Watch a hit jump to the front in LRU but stay put in FIFO, and Cyclic C+1 stay at 0% at any capacity",
+    cppCue: "g++ -std=c++17 -O2 main.cpp -o cache_eval && ./cache_eval --trace",
   },
 };
 
