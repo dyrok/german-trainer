@@ -3018,7 +3018,7 @@ function AppInner() {
             }
             if (verifiedUser) {
               handleAuthSuccess(verifiedUser);
-            } else {
+            } else if (!authUser) {
               setAuthUser(null);
               setActiveMentorEmail("");
             }
@@ -3028,6 +3028,8 @@ function AppInner() {
               dsaSection: sec || "dsa1",
               profile: verifiedUser
                 ? { name: verifiedUser.name || "Student", email: verifiedUser.email }
+                : authUser
+                ? { name: authUser.name || d.profile?.name || "Student", email: authUser.email || "" }
                 : { name: name || "Student", email: "" },
               game: { ...(d.game || defaultGame()), dailyGoalXp: goalXp || 50 },
             }));

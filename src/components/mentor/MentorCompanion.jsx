@@ -121,6 +121,18 @@ export const MentorCompanion = React.memo(function MentorCompanion({
     return () => window.removeEventListener("keydown", onKey, true);
   }, [engine.dockOpen, engine]);
 
+  useEffect(() => {
+    if (!engine.spotlight || !engine.dockOpen) return;
+    const collapseOnNarrow = () => {
+      if (typeof window !== "undefined" && window.innerWidth < 1024) {
+        engine.setDockOpen(false);
+      }
+    };
+    collapseOnNarrow();
+    window.addEventListener("resize", collapseOnNarrow);
+    return () => window.removeEventListener("resize", collapseOnNarrow);
+  }, [engine.spotlight, engine.dockOpen, engine]);
+
   if (hidden || tab === "tutor") return null;
 
   const hasLiveAnim = engine.dockOpen ? Boolean(getActiveAnimationState()) : false;
