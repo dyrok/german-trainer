@@ -367,26 +367,26 @@
 ---
 
 ## Phase 58 — v8.3.0 5-Agent Animation & Visualizer Integrity Documentation
-- [ ] Append `v8.3.0` specifications to `docs/design.md`, `docs/ux_and_personas.md`, `docs/founders_debate_and_strategy.md`, `docs/tech_architecture.md`, and `docs/prd_and_roadmap.md`
-- [ ] Add granular Phase 58–62 items in `docs/implementation_checklist.md`
+- [x] Append `v8.3.0` specifications to `docs/design.md`, `docs/ux_and_personas.md`, `docs/founders_debate_and_strategy.md`, `docs/tech_architecture.md`, and `docs/prd_and_roadmap.md`
+- [x] Add granular Phase 58–62 items in `docs/implementation_checklist.md`
 
 ## Phase 59 — Array Optimization, Core DSA & Linked List Visualizers
-- [ ] Rewrite `TwoPointerViz` (`Container Water`) in `src/components/visualizers/ArrayOptVisualizers.jsx` as an exact animated SVG bounded strictly by walls `L`/`R` with winning `[bestPair[0], bestPair[1]]` water fill locked on `done: true`, fix Circular Kadane highlight + 1-row wrapping, and migrate legacy hex colors
-- [ ] Upgrade `StackQueueViz` & `LinkedListViz` item keys (`{ id, val }`) + studio button styling in `src/components/visualizers/Dsa1Visualizers.jsx`
-- [ ] Fix `AdvLinkedListViz.jsx` (`reverse` off-by-one links + leading `null`, `floyd` arrowheads + `410` viewBox + `S/F` color, `fastslow` wrapping + trailing `null`, mode validation & theme tokens)
+- [x] Rewrite `TwoPointerViz` (`Container Water`) in `src/components/visualizers/ArrayOptVisualizers.jsx` as an exact animated SVG bounded strictly by walls `L`/`R` with winning `[bestPair[0], bestPair[1]]` water fill locked on `done: true`, fix Circular Kadane highlight + 1-row wrapping, and migrate legacy hex colors
+- [x] Upgrade `StackQueueViz` & `LinkedListViz` item keys (`{ id, val }`) + studio button styling in `src/components/visualizers/Dsa1Visualizers.jsx`
+- [x] Fix `AdvLinkedListViz.jsx` (`reverse` off-by-one links + leading `null`, `floyd` arrowheads + `410` viewBox + `S/F` color, `fastslow` wrapping + trailing `null`, mode validation & theme tokens)
 
 ## Phase 60 — Trees, Heaps, Hashing, Graphs & Systems DS Visualizers
-- [ ] Fix `TreeHeapVisualizers.jsx` (pure `Map`-based `layoutBinaryTree`, synchronous BST `deleteKey` + duplicate check, non-overlapping AVL `BF` outer pills + tab pause, Heap `locked` highlights + dark edge contrast)
-- [ ] Fix `HashGraphVisualizers.jsx` (negative key modulo & quadratic cycle frame in `HashingViz`, crisp `userSpaceOnUse` shortened arrowheads + pill-backed weights + integer vertex filter in `GraphRepViz`, `viewBox 370x174` + Bellman-Ford Pass 4 + `cycleEdges` + `dfs` empty completion + BFS/DFS frontier bar in `GraphAlgoViz`)
-- [ ] Fix `SystemsDsVisualizers.jsx` (progressive `TrieViz` node insertion + query sync, `UnionFindViz` `find(5)` arc bypass over Node 4 + `3 sm:6` mobile grid, `BloomFilterViz` verified Absent vs False Alarm words + `insertedSoFar` + status styling)
+- [x] Fix `TreeHeapVisualizers.jsx` (pure `Map`-based `layoutBinaryTree`, synchronous BST `deleteKey` + duplicate check, non-overlapping AVL `BF` outer pills + tab pause, Heap `locked` highlights + dark edge contrast)
+- [x] Fix `HashGraphVisualizers.jsx` (negative key modulo & quadratic cycle frame in `HashingViz`, crisp `userSpaceOnUse` shortened arrowheads + pill-backed weights + integer vertex filter in `GraphRepViz`, `viewBox 370x174` + Bellman-Ford Pass 4 + `cycleEdges` + `dfs` empty completion + BFS/DFS frontier bar in `GraphAlgoViz`)
+- [x] Fix `SystemsDsVisualizers.jsx` (progressive `TrieViz` node insertion + query sync, `UnionFindViz` `find(5)` arc bypass over Node 4 + `3 sm:6` mobile grid, `BloomFilterViz` verified Absent vs False Alarm words + `insertedSoFar` + status styling)
 
 ## Phase 61 — Remaining Visualizers, Math Visuals & All 47 Story Animations
-- [ ] Add `key={`${vizId}:${preset || ""}`}` in `VisualizerRegistry.jsx` and fix `CppGlanceVisualizer.jsx` (`refs` self-loop, 3-frame `glance` X-Ray playback, tokens)
-- [ ] Fix `Sem3Visualizers.jsx` (`PromptWorkflowViz` 6th `Examples` part + prompt sync, `SepmProjectViz` CPM ES/EF/arrowheads, Scrum polyline bounds, SDLC container height, Testing boundary pair, UML 4th state, Reqs sync, `MlFundamentalsViz` 3-frame metrics + FN contrast, stationary Assignment centroids in KMeans, parallel XOR MLP decision lines)
-- [ ] Fix `PlacePredictVisualizer.jsx` (mobile wrapping/grid), `LRUCacheVisualizer.jsx` (symmetric empty `Chain` + ref-cleared Copy timer), and `src/App.jsx` math visuals (`PercentBar` stable keys, `RatioBars` `min-w-0` + input ergonomics, `PieViz` `grid-cols-1 sm:grid-cols-2`)
-- [ ] Fix `src/components/duolingo/storyAnimBase.jsx` (`reducedStep = 0` parsing + non-clobbering reduced-motion init) and all SVG `undefined`/geometry/beat/dark-mode bugs across `StoryIllustrations.jsx`, `StoryAnimPlacePredict.jsx`, and `StoryAnimLRU.jsx`
+- [x] Add `key={`${vizId}:${preset || ""}`}` in `VisualizerRegistry.jsx` and fix `CppGlanceVisualizer.jsx` (`refs` self-loop, 3-frame `glance` X-Ray playback, tokens)
+- [x] Fix `Sem3Visualizers.jsx` (`PromptWorkflowViz` 6th `Examples` part + prompt sync, `SepmProjectViz` CPM ES/EF/arrowheads, Scrum polyline bounds, SDLC container height, Testing boundary pair, UML 4th state, Reqs sync, `MlFundamentalsViz` 3-frame metrics + FN contrast, stationary Assignment centroids in KMeans, parallel XOR MLP decision lines)
+- [x] Fix `PlacePredictVisualizer.jsx` (mobile wrapping/grid), `LRUCacheVisualizer.jsx` (symmetric empty `Chain` + ref-cleared Copy timer), and `src/App.jsx` math visuals (`PercentBar` stable keys, `RatioBars` `min-w-0` + input ergonomics, `PieViz` `grid-cols-1 sm:grid-cols-2`)
+- [x] Fix `src/components/duolingo/storyAnimBase.jsx` (`reducedStep = 0` parsing + non-clobbering reduced-motion init) and all SVG `undefined`/geometry/beat/dark-mode bugs across `StoryIllustrations.jsx`, `StoryAnimPlacePredict.jsx`, and `StoryAnimLRU.jsx`
 
 ## Phase 62 — Build Verification, GitHub Webhook Deploy & Live Playwright Visual Audit
-- [ ] Pass `bun run build` in `/Users/ns/code/german-trainer` with `0` errors
-- [ ] Stage only v8.3.0 files (leaving `src/data/lruCurriculum.js` untouched), commit, push `main`, and verify Coolify GitHub webhook auto-deploy reaches `finished`
-- [ ] Run comprehensive Playwright verification on `https://learn.neels.live` (Desktop Light/Dark & Mobile `390px`) checking Container Water (`start`/`mid`/`end`), Circular Kadane, AdvLL, TreeBST delete, BalancedTree `BF`, GraphAlgo Bellman-Ford, Union-Find, Bloom Filter, Sem3 XOR/CPM, LRU Terminal Dark, and all Story Animations (`0` SVG console errors, `0` overflow), visually inspect key screenshots via `read_file`, and close Phase 58–62 checklist items
+- [x] Pass `bun run build` in `/Users/ns/code/german-trainer` with `0` errors
+- [x] Stage only v8.3.0 files (leaving `src/data/lruCurriculum.js` untouched), commit, push `main`, and verify Coolify GitHub webhook auto-deploy reaches `finished`
+- [x] Run comprehensive Playwright verification on `https://learn.neels.live` (Desktop Light/Dark & Mobile `390px`) checking Container Water (`start`/`mid`/`end`), Circular Kadane, AdvLL, TreeBST delete, BalancedTree `BF`, GraphAlgo Bellman-Ford, Union-Find, Bloom Filter, Sem3 XOR/CPM, LRU Terminal Dark, and all Story Animations (`0` SVG console errors, `0` overflow), visually inspect key screenshots via `read_file`, and close Phase 58–62 checklist items
