@@ -33,10 +33,10 @@ services:
       - private
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8787/health"]
-      interval: 15s
-      timeout: 5s
-      start_period: 10s
-      retries: 3
+      interval: 2s
+      timeout: 3s
+      start_period: 2s
+      retries: 5
     logging:
       driver: json-file
       options:
@@ -60,9 +60,9 @@ services:
           - algolingo-web
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/healthz"]
-      interval: 15s
-      timeout: 5s
-      start_period: 5s
+      interval: 5s
+      timeout: 3s
+      start_period: 2s
       retries: 3
     logging:
       driver: json-file
