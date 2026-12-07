@@ -119,3 +119,54 @@
   - **First-Model ML Builder (`ml`)**: Finds matrix notation intimidating; learns by watching train/test splits, MSE cost minimization, confusion matrices, K-Means centroids, PCA variance retention, and Perceptron weights animate step by step alongside real `sklearn` one-liners.
 - **Zero-Friction Practice & Certification Loops**:
   - Each Sem 3 course includes a Mixed Blitz workout, dedicated Interactive Visual Lab, syllabus-aligned MCQ Quiz, SM-2 Flashcard deck seeded automatically on upgrade, Practical Case Study Prompts (Swiggy/Amazon/WhatsApp/Banking/Kaggle), and curated free Certificate roadmaps from Google Cloud Skills Boost, DeepLearning.AI, Microsoft Learn, Great Learning, IBM SkillsBuild, and Kaggle.
+
+
+---
+
+## v6.0.0 Addendum — Hands-On Syntax Mastery, Boss Coding Labs & Live Simulations (`ux_agent`)
+
+- **From Reading Code to Writing C++17**:
+  - Every DSA module finishes with a **Hands-On Coding Boss** (`u0-boss`–`u10-boss`) instead of a static MCQ quiz, forcing learners to type real C++17 STL (`vector`, `unordered_map`, `stack`, `queue`, `priority_queue`, `ListNode*`, `TreeNode*`) and compile against hidden test suites.
+  - **2-Module Synthesis Checkpoints** appear inline after Units 2, 4, 7, and 9 (`cap-dsa1-12`, `cap-dsa1-34`, `cap-dsa2-67`, `cap-dsa2-89`) combining concepts across consecutive modules into interview-caliber coding challenges while remaining open for flexible practice.
+- **Beginner-Friendly Compiler & Simulation Coaching**:
+  - Raw `g++`/`clang++` diagnostics map line-for-line back to `solution.cpp` and surface plain-English recovery tips (missing `;`, undeclared identifier, non-void return path, `&` reference mismatch).
+  - Real execution traces (`SIM_*` / `TRACE`) animate arrays, pointers, linked lists (including cycle detection), binary trees, maps, stacks, queues, and BFS graphs inside `CppSimulationPlayer`, bridging static syntax to runtime memory state.
+- **Graceful Disconnected / Hosted Server Flow**:
+  - When the Rust Judge server is unreachable, the UI surfaces a clear offline notice, lets users still type, save drafts locally (`algolingo_cpp_drafts_v1`), inspect syntax checklists/hints, run client-side pre-checks, or paste a custom hosted server URL directly in the Lab settings popover.
+
+
+---
+
+## v6.1.0 Addendum — Complete 15-Data-Structure Journey & Systems DS Mastery (`ux_agent`)
+
+- **All 15 Core & Systems Data Structures Taught End-to-End**:
+  - Learners progress smoothly from concrete memory fundamentals (`Array` -> `Linked List` -> `Stack` -> `Queue` -> `Deque`) through trees and hashing (`Hash Map` -> `Hash Set` -> `Tree` -> `Binary Search Tree` -> `Heap` -> `Graph`) into production systems structures (`Trie` -> `Disjoint Set (Union-Find)` -> `Bloom Filter` -> `LRU Cache`).
+- **Zero-Prior-Knowledge Scaffolding (`fromScratchLessons.js`)**:
+  - Every newly added lesson (`u2-l0`, `u4-l3`, `u5-l2`, `u9-l1b`, `u11-l1`–`u11-l4`) opens with a concrete everyday metaphor (row of lockers, two-door bus, VIP guest list, autocomplete filing cabinet, friend-circle leader tags, stamped nightclub wristbands, and tiny desk + distant library) before stepping into its live interactive visualizer and active-recall checkpoints.
+
+
+---
+
+## v7.0.0 Addendum — Pedagogy, Cognitive Load Reduction & Guided AI Mentorship (`ux_agent`)
+
+- **Research-Backed Pedagogy Synthesis (Cognitive Load Theory + Pattern Mastery)**:
+  - **Reduced Extraneous Load**: Beginners never face unexplained symbols, dense multi-column walls, or naked blank C++ files. `VizShell` lets learners hide C++ code until the mental model clicks; `BossCodingLabRunner` offers **Guided Mode** (3-Step Game Plan + optional TODO scaffold); `CodingPracticeArena` includes a **Guided Starter Path** toggle ordered gently along the syllabus.
+  - **Connected Concept Narrative (`mentorRoadmap.js`)**: Every unit (`u0`–`u11`) explicitly explains why the previous data structure hit a limit, why the new one was invented, and the exact problem clues that signal it on LeetCode.
+  - **Worked-Example & Socratic Mentoring**: When a learner gets stuck in lessons, coding bosses, C++ Sandbox, or Code 100, **Ask AI Mentor** passes live context (prompt, current C++ code, compiler/judge output) to a Socratic NVIDIA NIM mentor that gives a targeted nudge rather than spoiling the full solution upfront.
+- **Frictionless Practice & Visual Accessibility**:
+  - Lesson challenges provide a non-punitive **Gentle Hint** button (no heart penalty) alongside **Ask AI Mentor**.
+  - Visualizer narrations and controls use everyday language first (*"bucket = number % 7"*, *"how full the table is"*, *"active branches waiting"*) with technical terms in parentheses.
+- **Gated AI & Admin UX (`duolingo` + `admin`)**:
+  - Legacy browser Groq API key inputs are removed completely. Regular learners never paste API keys; authorized emails simply chat with **AI Mentor**, while unauthorized emails receive a clear **"AI Mentor Access Required"** card indicating which email is signed in.
+
+
+---
+
+## v7.1.0 Addendum — Frictionless Sign-In, Brute-Force UX & Account Lifecycle (`ux_agent`)
+
+- **Guest vs. Verified Account Flows**:
+  - Total beginners can still launch as guests locally on Step 3 of onboarding without hitting a login wall first.
+  - Attempting to use **AI Mentor** or sync Leaderboard / cloud progress as a guest displays a clear, helpful prompt with an in-place **Sign in / Create account** button opening `AuthModal`.
+- **Self-Service Security & Support Recovery**:
+  - Learners can update their display name or rotate their password cleanly from **Progress -> Account & Security** (`POST /api/auth/change-password`), automatically invalidating older logged-in sessions on other devices without booting their active tab.
+  - Too many failed logins return human-readable rate-limit feedback (`429 AUTH_RATE_LIMITED`) instead of ambiguous errors; admins can disable compromised accounts or trigger a temporary password reset from the Admin Dashboard.

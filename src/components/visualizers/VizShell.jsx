@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Play, Pause, SkipBack, SkipForward, RotateCcw, Lightbulb, ChevronDown } from "lucide-react";
+import { Play, Pause, SkipBack, SkipForward, RotateCcw, Lightbulb, ChevronDown, Code2 } from "lucide-react";
 import { CppLine } from "../duolingo/CppCode.jsx";
 import { playDuoSfx } from "../../utils/duoAudio.js";
 import { AppleSegmentedControl } from "../duolingo/ApplePrimitives.jsx";
@@ -107,15 +107,18 @@ export function VizShell({
   vars,
   facts,
   howItClicks,
+  whenToUse,
   codeBadge = "C++17",
   children,
 }) {
   const [openNote, setOpenNote] = useState(false);
+  const [showCode, setShowCode] = useState(true);
   const segId = `viz-tabs-${(title || "lab").replace(/[^a-zA-Z0-9]/g, "")}`;
+  const hasCode = !!(pseudocode && pseudocode.length > 0);
 
   return (
     <div className="space-y-4">
-      {(title || tabs) && (
+      {(title || tabs || hasCode) && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           {title && (
             <div>
@@ -123,38 +126,61 @@ export function VizShell({
               {subtitle && <p className="text-xs text-[var(--text-secondary)] mt-0.5">{subtitle}</p>}
             </div>
           )}
-          {tabs && tabs.length > 0 && (
-            <AppleSegmentedControl
-              layoutId={segId}
-              value={activeTab}
-              onChange={(id) => {
-                playDuoSfx("tap");
-                onTab && onTab(id);
-              }}
-              items={tabs.map(([id, label]) => ({ id, label }))}
-            />
-          )}
+          <div className="flex flex-wrap items-center gap-2 ml-auto">
+            {tabs && tabs.length > 0 && (
+              <AppleSegmentedControl
+                layoutId={segId}
+                value={activeTab}
+                onChange={(id) => {
+                  playDuoSfx("tap");
+                  onTab && onTab(id);
+                }}
+                items={tabs.map(([id, label]) => ({ id, label }))}
+              />
+            )}
+            {hasCode && (
+              <button
+                type="button"
+                aria-pressed={showCode}
+                onClick={() => {
+                  playDuoSfx("tap");
+                  setShowCode((s) => !s);
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-lg border h-9 px-3 text-xs font-medium transition-colors ${
+                  showCode
+                    ? "border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] hover:border-[var(--border-strong)]"
+                    : "border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary-ink)]"
+                }`}
+              >
+                <Code2 size={14} strokeWidth={1.5} />
+                {showCode ? "Hide code" : "Show C++ trace"}
+              </button>
+            )}
+          </div>
         </div>
       )}
 
       {extraToolbar && <div className="flex flex-wrap items-center gap-2">{extraToolbar}</div>}
 
       {/* Main visual stage + synced code trace */}
-      <div className={`grid gap-4 ${pseudocode && pseudocode.length ? "lg:grid-cols-12" : ""}`}>
+      <div className={`grid gap-4 ${hasCode && showCode ? "lg:grid-cols-12" : ""}`}>
         <div
           className={`studio-card p-5 flex flex-col justify-between ${
-            pseudocode && pseudocode.length ? "lg:col-span-7" : ""
+            hasCode && showCode ? "lg:col-span-7" : ""
           }`}
         >
           <div className="min-h-[176px] flex flex-col justify-center">{children}</div>
 
           {narration && (
             <div className="mt-4 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-soft)] px-4 py-3 text-xs text-[var(--text-main)] space-y-1">
-              <div className="flex items-center gap-2 text-xs font-mono text-[var(--accent-primary-ink)] tabular-nums">
-                <span className="inline-block w-1.5 h-1.5 rounded-full bg-[var(--accent-primary)] shrink-0" />
-                {player ? `Step ${player.stepIdx + 1} of ${player.total}` : "Step note"}
+              <div className="flex items-center justify-between gap-2 text-xs font-mono text-[var(--accent-primary-ink)] tabular-nums">
+                <span className="inline-flex items-center gap-2">
+                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-[var(--accent-primary)] shrink-0" />
+                  What&apos;s happening right now
+                </span>
+                {player && <span>Step {player.stepIdx + 1} of {player.total}</span>}
               </div>
-              <div className="text-sm font-medium leading-snug">{narration}</div>
+              <div className="text-sm font-medium leading-snug text-[var(--text-main)]">{narration}</div>
             </div>
           )}
 
@@ -174,7 +200,7 @@ export function VizShell({
         </div>
 
         {/* Live Trace Panel */}
-        {pseudocode && pseudocode.length > 0 && (
+        {hasCode && showCode && (
           <div className="lg:col-span-5 rounded-2xl border border-white/[0.1] bg-[#141415] text-[#ededed] p-4 font-mono text-xs overflow-x-auto flex flex-col justify-center">
             <div className="flex items-center justify-between gap-2 mb-3">
               <span className="text-xs font-sans font-medium text-[#a1a1a6]">
@@ -296,18 +322,27 @@ export function VizShell({
         </div>
       )}
 
-      {/* Complexity Chips */}
-      {facts && facts.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {facts.map(([k, v], i) => (
-            <span
-              key={i}
-              className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs"
-            >
-              <span className="text-[var(--text-muted)]">{k}</span>
-              <span className="font-mono font-medium text-[var(--accent-primary-ink)] tabular-nums">{v}</span>
-            </span>
-          ))}
+      {/* Complexity & When-to-Use Chips */}
+      {(whenToUse || (facts && facts.length > 0)) && (
+        <div className="space-y-2">
+          {whenToUse && (
+            <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-3.5 py-2 text-xs text-[var(--text-secondary)]">
+              <strong className="text-[var(--text-main)]">When to reach for this on LeetCode:</strong> {whenToUse}
+            </div>
+          )}
+          {facts && facts.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {facts.map(([k, v], i) => (
+                <span
+                  key={i}
+                  className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs"
+                >
+                  <span className="text-[var(--text-muted)]">{k}</span>
+                  <span className="font-mono font-medium text-[var(--accent-primary-ink)] tabular-nums">{v}</span>
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

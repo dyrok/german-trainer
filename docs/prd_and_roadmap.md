@@ -105,3 +105,48 @@ Evolve the multi-subject spaced-repetition app into **AlgoLingo** — an animati
 - **Quality Gates**:
   - `CppCode.jsx` dark-mode contrast fix verified live on `C++` and `Python/Sklearn` code blocks.
   - Automated structural audit confirming `20` Visual Labs, `60` Sem 3 lessons, `45` STE-100 from-scratch decks, zero broken visualizer/lesson IDs, `bun run build` green, and Playwright QA across desktop light, obsidian dark, all 3 Sem 3 subjects, and 375px mobile navigation.
+
+
+---
+
+## v6.0.0 Addendum — C++17 Hands-On Coding Lab, Live Simulations & Rust Backend (Phases 26–30)
+
+- **Milestone Target (`v6.0.0`)**: Transform AlgoLingo DSA from passive MCQ boss checks into an interactive **C++17 Hands-On Practice & Simulation Studio** powered by a Rust sandboxed compiler backend:
+  - **Phase 26**: Rust (`axum` + `tokio`) C++17 compiler, sandboxed execution, nonce-framed `lab_trace.hpp` simulation macros, declarative typed test harness (`function`, `stdin_stdout`, `class_ops`), Docker packaging, and Cargo test suite.
+  - **Phase 27**: CodeMirror 6 IDE setup, Vite `/api/cpp` proxy, Service Worker `/api/` bypass, and `cppLabApi.js` client + persistent per-problem C++ drafts.
+  - **Phase 28**: Complete coding data layer — `11` Module Coding Boss Labs (`u0-boss`..`u10-boss`), `4` Two-Module Synthesis Capstones (`cap-dsa1-12`, `cap-dsa1-34`, `cap-dsa2-67`, `cap-dsa2-89`), `9` editable C++ Simulation Presets, and full test harnesses for all `100` Code 100 problems (`50 HR + 50 LC`).
+  - **Phase 29**: `CppCodeEditor`, `CppSimulationPlayer`, `CppLabWorkbench`, `BossCodingLabRunner`, upgraded LeetCode-style `CodingPracticeArena`, and seamless integration in `LearningPath.jsx` & `App.jsx`.
+  - **Phase 30**: 100% live Rust Judge verification across all boss labs, capstones, simulation presets, and all 100 Code 100 problems + `bun run build` + Playwright Desktop/Mobile E2E QA.
+
+
+---
+
+## v6.1.0 Addendum — Complete 15-Data-Structure Coverage & Module Naming Overhaul (Phases 31–33)
+
+- **Milestone Target (`v6.1.0`)**: Ensure every major data structure is taught thoroughly with zero-jargon storytelling, dedicated visual labs, clean non-redundant module names, and compiled C++17 hands-on labs:
+  - **Phase 31**: New & upgraded visualizers (`ArrayInternalsViz`, `Deque` mode, `Hash Set` mode, `TrieViz`, `UnionFindViz`, `BloomFilterViz` — `26` total Visual Labs).
+  - **Phase 32**: Clean naming scheme across `dsaCurriculum.js` (`00`–`11`), new lessons (`u2-l0`, `u4-l3`, `u5-l2`, `u9-l1b`, and Unit 11 `u11-l1..l4` + `u11-boss`), `fromScratchLessons.js` stories, `u11-boss`, `cap-dsa2-1011`, and 5 new C++17 simulation presets (`sim-deque`..`sim-lru-cache`).
+  - **Phase 33**: Schema + Rust Judge verification on new labs/presets, `bun run build`, and live dev-mode startup (`:8787` Rust judge + `:5173` Vite).
+
+
+---
+
+## v7.0.0 Addendum — Guided Mentorship, C++ Security Hardening & NVIDIA NIM AI + Admin (Phases 34–38)
+
+- **Milestone Target (`v7.0.0`)**: Turn AlgoLingo into a guided, low-cognitive-load DSA & C++ mentorship platform leading smoothly into LeetCode problem-solving, backed by a hardened C++17 sandbox and email-gated NVIDIA NIM AI:
+  - **Phase 34**: 5-Agent pedagogy, security, UI/UX, and architecture specifications (`docs/*.md` + checklist Phases 34–38).
+  - **Phase 35**: Secret hygiene (`.gitignore`, untracked `.env`), hardened Rust C++17 sandbox (`sandbox.rs` + `harness.rs` + Seatbelt/Linux rlimits + `env_clear()` + strict STL allowlist + rate limits), and Rust NVIDIA NIM proxy + Admin auth & JSON allowlist (`ai_access.rs`, `main.rs`, Vite `/api` proxy).
+  - **Phase 36**: Connected syllabus & LeetCode Pattern Compass (`mentorRoadmap.js`), frontend `aiMentorApi.js`, full `AdminDashboard.jsx` (Add/Pause/Remove users, plan tags, NIM health test, Firestore learner sync), Socratic AI Mentor migration (replacing legacy Groq browser calls), and simplified guided navigation across `LearningPath`, `LessonRunner`, `BossCodingLabRunner`, `CodingPracticeArena`, `CppLabWorkbench`, and `App.jsx`.
+  - **Phase 37**: Visualizer contrast fixes (semantic CSS tokens replacing hardcoded light/dark colors), persistent 1-line real-life analogies + LeetCode triggers in `VisualizerRegistry.jsx`, `Show Code` / `Hide Code` toggle in `VizShell.jsx`, and plain-English step narration cleanup across all DSA visualizers.
+  - **Phase 38**: Full verification suite (`cargo test`, live malicious C++ exploit checks, 21/21 Boss/Capstone + 14/14 Sim regressions, live NIM + Admin allowlist lifecycle test, `bun run build`, Playwright UI QA, dev servers running on `:8787` & `:5173`, and `[x]` checklist closure).
+
+
+---
+
+## v7.1.0 Addendum — Proper End-to-End Authentication (Phases 39–42)
+
+- **Milestone Target (`v7.1.0`)**: Replace trust-the-client email identity with cryptographic Argon2id authentication, HttpOnly cookie sessions, server-enforced AI/Admin authorization, and full account security UX:
+  - **Phase 39**: 5-Agent authentication architecture, UX, strategy, and checklist specifications (`docs/*.md`).
+  - **Phase 40**: Rust backend `auth.rs` + `ai_access.rs` & `main.rs` hardening (Argon2id + SHA-256 session cookies, anti-spoofing on `/api/ai/*` & `/api/admin/*`, brute-force protection, account management, per-user progress snapshots, CORS credential mirroring, Rust auth test suite).
+  - **Phase 41**: Frontend `src/utils/authApi.js`, credentialed `aiMentorApi.js`, `AuthModal.jsx`, `DuoOnboarding.jsx` password Sign Up / Sign In, `App.jsx` verified `authUser` state + Progress Account & Security card + Password Change + AI Mentor Sign-In CTA, and `AdminDashboard.jsx` auto-unlock + Registered Accounts panel.
+  - **Phase 42**: `cargo test`, `cargo build --release`, live daemon restart on `:8787`, `bun run build`, live anti-spoofing/auth/NIM E2E checks, Chromium CDP UI QA (Desktop Light/Dark & Mobile `375px`), and `[x]` checklist closure.

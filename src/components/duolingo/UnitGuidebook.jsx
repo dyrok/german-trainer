@@ -9,13 +9,14 @@ const UNIT_CPP_IDIOMS = {
   u1: `// Match constraints to complexity in C++17\nfor (int i = 0; i < n; ++i) sum += a[i]; // O(n) <= 10^8 ops/sec\nstd::sort(a.begin(), a.end());          // O(n log n) std::sort`,
   u2: `// Overflow-safe Binary Search in C++17\nint lo = 0, hi = (int)a.size() - 1;\nwhile (lo <= hi) {\n  int mid = lo + (hi - lo) / 2;\n  if (a[mid] == target) return mid;\n  if (a[mid] < target) lo = mid + 1; else hi = mid - 1;\n}`,
   u3: `// Merge two sorted subarrays in C++17 STL\nstd::vector<int> tmp;\nstd::merge(a.begin()+l, a.begin()+m+1,\n           a.begin()+m+1, a.begin()+r+1, std::back_inserter(tmp));`,
-  u4: `// C++17 STL Stack (LIFO) & Queue (FIFO)\nstd::stack<int> st; st.push(x); int top = st.top(); st.pop();\nstd::queue<int> q;  q.push(x);  int fr  = q.front(); q.pop();`,
+  u4: `// C++17 STL Stack (LIFO), Queue (FIFO) & Deque (Double-Ended)\nstd::stack<int> st; st.push(x); int top = st.top(); st.pop();\nstd::queue<int> q;  q.push(x);  int fr  = q.front(); q.pop();\nstd::deque<int> dq; dq.push_front(x); dq.push_back(y); dq.pop_front();`,
   u5: `// Recursive Binary Tree In-order DFS (C++17)\nvoid inorder(TreeNode* root, vector<int>& out) {\n  if (!root) return;\n  inorder(root->left, out);\n  out.push_back(root->val);\n  inorder(root->right, out);\n}`,
   u6: `// Sliding Window + Prefix Sum C++17 Templates\nfor (int i = k; i < n; ++i)\n  win += a[i] - a[i - k], best = max(best, win);\n\nvector<long long> P(n + 1, 0);\nfor (int i = 0; i < n; ++i) P[i + 1] = P[i] + a[i]; // range [l..r] = P[r+1] - P[l]`,
   u7: `// Iterative ListNode* Reverse & Floyd Cycle (C++17)\nListNode *prev = nullptr, *cur = head;\nwhile (cur) { ListNode* nxt = cur->next; cur->next = prev; prev = cur; cur = nxt; }\n\nListNode *slow = head, *fast = head;\nwhile (fast && fast->next) { slow = slow->next; fast = fast->next->next; if (slow == fast) break; }`,
   u8: `// C++17 Min-Heap (priority_queue) vs Max-Heap\npriority_queue<int> maxH; // default max-heap\npriority_queue<int, vector<int>, greater<int>> minH; // min-heap in O(log n)`,
-  u9: `// Unordered Hash Map + Weighted Adjacency List (C++17)\nunordered_map<int, int> seen;\nvector<vector<pair<int,int>>> adj(V); // adj[u].push_back({v, w})`,
+  u9: `// Unordered Hash Map, Hash Set + Weighted Adjacency List (C++17)\nunordered_map<int, int> seen;\nunordered_set<int> vis; // vis.insert(x); vis.count(x) -> O(1) avg\nvector<vector<pair<int,int>>> adj(V); // adj[u].push_back({v, w})`,
   u10: `// C++17 Dijkstra with Min-Heap & Structured Bindings\nusing P = pair<int, int>; // {dist, node}\npriority_queue<P, vector<P>, greater<P>> pq;\npq.push({0, src}); dist[src] = 0;\nwhile (!pq.empty()) {\n  auto [d, u] = pq.top(); pq.pop();\n  if (d > dist[u]) continue;\n  for (auto [v, w] : adj[u]) if (d + w < dist[v]) pq.push({dist[v] = d + w, v});\n}`,
+  u11: `// C++17 Systems Data Structures: Trie, Union-Find, Bloom Filter, LRU\nstruct TrieNode { TrieNode* ch[26]{}; bool end = false; };\nint find(int x, vector<int>& p) { return p[x] == x ? x : p[x] = find(p[x], p); }\nstd::bitset<1024> bloom; // multi-hash probabilistic membership\nstd::list<pair<int,int>> lru; unordered_map<int, list<pair<int,int>>::iterator> mp;`,
 };
 
 export function UnitGuidebook({ unit, onClose, onLaunchViz }) {

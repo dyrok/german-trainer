@@ -10,9 +10,13 @@ import {
   Lightbulb, Send, Cpu, Atom, ChevronDown, Wand2, MessageCircle, Code,
   Download, Upload, Database, HelpCircle, Binary, Play, BookText,
   LineChart, Calculator, Crown, Compass, Flame, Heart, Infinity as InfinityIcon,
-  Volume2, VolumeX, Bell, Lock, Gem, Zap, Star, Tag, Award, Terminal,
+  Volume2, VolumeX, Bell, Lock, Gem, Zap, Star, Tag, Award, Terminal, ShieldCheck,
+  KeyRound, LogIn, LogOut, Eye, EyeOff, CheckCircle2,
 } from "lucide-react";
 import { initFirebase, emailKey, cloudSave, cloudLoad, cloudLeaderboard, cloudAllPlayers, ADMIN_EMAIL } from "./firebase.js";
+import { NIM_MODELS, DEFAULT_NIM_MODEL, loadNimModel, saveNimModel, checkAiAccess, aiMentorChat, clearAdminToken } from "./utils/aiMentorApi.js";
+import { authMe, authLogout, authChangePassword, authLoadProgress, authSaveProgress, clearAuthToken } from "./utils/authApi.js";
+import { AuthModal } from "./components/auth/AuthModal.jsx";
 import { getKatexSync, loadKatex } from "./utils/lazyKatex.js";
 import {
   DECKS, VERBS, TF, PASSAGES, EN2DE,
@@ -39,6 +43,12 @@ import { playDuoSfx as playSfx, setSoundEnabled } from "./utils/duoAudio.js";
 const LessonRunner = lazy(() =>
   import("./components/duolingo/LessonRunner.jsx").then((m) => ({ default: m.LessonRunner }))
 );
+const BossCodingLabRunner = lazy(() =>
+  import("./components/practice/BossCodingLabRunner.jsx")
+);
+const CppLabWorkbench = lazy(() =>
+  import("./components/practice/CppLabWorkbench.jsx")
+);
 const CodingPracticeArena = lazy(() => import("./components/practice/CodingPracticeArena.jsx"));
 const DuoOnboarding = lazy(() =>
   import("./components/duolingo/DuoOnboarding.jsx").then((m) => ({ default: m.DuoOnboarding }))
@@ -54,6 +64,9 @@ const RenderVisualizer = lazy(() =>
 );
 const VisualLabsGallery = lazy(() =>
   import("./components/visualizers/VisualizerRegistry.jsx").then((m) => ({ default: m.VisualLabsGallery }))
+);
+const AdminDashboard = lazy(() =>
+  import("./components/admin/AdminDashboard.jsx").then((m) => ({ default: m.AdminDashboard }))
 );
 
 function isStandaloneMode() {
@@ -105,8 +118,9 @@ function shuffle(arr) {
 }
 function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 function isTypingTarget() {
-  const tag = document.activeElement?.tagName;
-  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || document.activeElement?.isContentEditable;
+  const el = document.activeElement;
+  const tag = el?.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el?.isContentEditable || !!el?.closest?.(".cm-editor");
 }
 function fitText(s, big = true) {
   const n = (s || "").length;
@@ -344,7 +358,7 @@ function regenHearts(h) {
 const ACHIEVEMENTS = [
   { id: "first_review", name: "First Step", desc: "Review your first card", tier: "bronze", Icon: CheckSquare, xp: 10, coins: 10, test: (g) => g.stats.reviews >= 1 },
   { id: "first_lesson", name: "Pathfinder", desc: "Complete your first visual lesson", tier: "bronze", Icon: Compass, xp: 20, coins: 15, test: (g, d) => Object.keys(d.completedLessons || {}).length >= 1 },
-  { id: "dsa2_explorer", name: "DSA 2 Pioneer", desc: "Complete a DSA 2 Advanced lesson", tier: "silver", Icon: Zap, xp: 40, coins: 30, test: (g, d) => Object.keys(d.completedLessons || {}).some((id) => /^u(6|7|8|9|10)-/.test(id)) },
+  { id: "dsa2_explorer", name: "DSA 2 Pioneer", desc: "Complete a DSA 2 Advanced lesson", tier: "silver", Icon: Zap, xp: 40, coins: 30, test: (g, d) => Object.keys(d.completedLessons || {}).some((id) => /^u(6|7|8|9|10|11)-/.test(id)) },
   { id: "unit_boss", name: "Boss Slayer", desc: "Beat any Unit Boss challenge", tier: "silver", Icon: Crown, xp: 50, coins: 40, test: (g, d) => Object.keys(d.completedLessons || {}).some((id) => id.endsWith("-boss")) },
   { id: "code_10", name: "Problem Solver", desc: "Solve 10 problems in Code 100", tier: "bronze", Icon: Code, xp: 30, coins: 25, test: (g, d) => Object.keys(d.codingSolved || {}).length >= 10 },
   { id: "code_50", name: "Half Century", desc: "Solve 50 problems in Code 100", tier: "silver", Icon: Terminal, xp: 100, coins: 80, test: (g, d) => Object.keys(d.codingSolved || {}).length >= 50 },
@@ -625,24 +639,192 @@ function XpStrip({ game, onProfile }) {
 
 /* ═══════════════════════════ AUTH & LEADERBOARD ═══════════════════════════ */
 
-function JoinLeaderboard({ onJoin }) {
-  const [name, setName] = useState(""), [email, setEmail] = useState("");
-  const valid = name.trim() && /\S+@\S+\.\S+/.test(email);
+function JoinLeaderboard({ onOpenAuth }) {
   return (
     <div className="studio-card p-5 space-y-3">
       <div className="flex items-center gap-2 text-sm font-medium text-[var(--text-main)]">
         <Trophy size={16} strokeWidth={1.5} className="text-[var(--text-muted)]" /> Join the leaderboard
       </div>
-      <p className="text-xs text-[var(--text-secondary)]">Add your name and email to track rank and sync progress across devices.</p>
-      <div>
-        <label htmlFor="join-name" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Name</label>
-        <input id="join-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" className="w-full h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] text-[var(--text-main)] px-3 text-sm" />
+      <p className="text-xs text-[var(--text-secondary)]">
+        Sign in or create a free password-protected account to track your leaderboard rank and sync progress across devices.
+      </p>
+      <DuoBtn variant="primary" full onClick={() => onOpenAuth && onOpenAuth("login")}>
+        <LogIn size={15} strokeWidth={1.6} /> Sign in / Create account
+      </DuoBtn>
+    </div>
+  );
+}
+
+function AccountSecurityCard({ authUser, aiAccess, onOpenAuth, onSignOut, onFlash }) {
+  const [showChangePw, setShowChangePw] = useState(false);
+  const [curPw, setCurPw] = useState("");
+  const [newPw, setNewPw] = useState("");
+  const [confirmPw, setConfirmPw] = useState("");
+  const [showCur, setShowCur] = useState(false);
+  const [savingPw, setSavingPw] = useState(false);
+  const [pwErr, setPwErr] = useState("");
+  const [pwMsg, setPwMsg] = useState("");
+
+  if (!authUser) {
+    return (
+      <div className="studio-card p-5 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <div className="text-sm font-medium text-[var(--text-main)]">Browsing as Guest (local only)</div>
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+              Sign in or create an account to save progress on the server and unlock AI Mentor access.
+            </p>
+          </div>
+          <span className="rounded-full border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] font-mono text-[var(--text-muted)] shrink-0">
+            Guest
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Btn kind="primary" onClick={() => onOpenAuth && onOpenAuth("login")}>
+            <LogIn size={15} strokeWidth={1.6} /> Sign in
+          </Btn>
+          <Btn onClick={() => onOpenAuth && onOpenAuth("register")}>
+            Create account
+          </Btn>
+        </div>
       </div>
-      <div>
-        <label htmlFor="join-email" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Email</label>
-        <input id="join-email" value={email} onChange={(e) => setEmail(e.target.value)} type="email" placeholder="you@email.com" autoComplete="email" className="w-full h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] text-[var(--text-main)] px-3 text-sm" />
+    );
+  }
+
+  const aiActive = !!aiAccess?.authorized;
+
+  async function handlePwSubmit(e) {
+    e?.preventDefault();
+    setPwErr("");
+    setPwMsg("");
+    if (newPw.length < 8) {
+      setPwErr("New password must be at least 8 characters.");
+      return;
+    }
+    if (newPw !== confirmPw) {
+      setPwErr("New passwords do not match.");
+      return;
+    }
+    setSavingPw(true);
+    try {
+      const res = await authChangePassword({ currentPassword: curPw, newPassword: newPw });
+      setPwMsg(res.message || "Password updated.");
+      setCurPw("");
+      setNewPw("");
+      setConfirmPw("");
+      setShowChangePw(false);
+      onFlash && onFlash("Password updated");
+    } catch (error) {
+      setPwErr(error?.message || "Could not update password.");
+    } finally {
+      setSavingPw(false);
+    }
+  }
+
+  return (
+    <div className="studio-card p-5 space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-medium text-[var(--text-main)]">Account &amp; Security</span>
+            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--sem-positive-border)] bg-[var(--sem-positive-soft)] px-2 py-0.5 text-[10px] font-mono text-[var(--sem-positive)]">
+              <CheckCircle2 size={11} /> Verified
+            </span>
+            <span className="rounded-full border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[10px] font-mono text-[var(--text-secondary)]">
+              {authUser.role === "admin" ? "Admin" : "Student"}
+            </span>
+          </div>
+          <div className="text-xs font-mono text-[var(--text-secondary)] truncate">{authUser.email}</div>
+          <div className="text-xs text-[var(--text-muted)]">
+            AI Mentor:{" "}
+            <span className={aiActive ? "text-[var(--sem-positive)] font-medium" : "text-[var(--sem-warn)] font-medium"}>
+              {aiActive ? "Authorized (NVIDIA NIM active)" : "Waiting for Admin email approval"}
+            </span>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Btn onClick={() => { setShowChangePw((v) => !v); setPwErr(""); setPwMsg(""); }}>
+            <KeyRound size={15} strokeWidth={1.6} /> Change Password
+          </Btn>
+          <Btn kind="danger" onClick={onSignOut}>
+            <LogOut size={15} strokeWidth={1.6} /> Sign out
+          </Btn>
+        </div>
       </div>
-      <DuoBtn variant="primary" full disabled={!valid} onClick={() => onJoin(name, email)}>Join</DuoBtn>
+
+      {pwMsg && (
+        <div className="rounded-lg border border-[var(--sem-positive-border)] bg-[var(--sem-positive-soft)] px-3 py-2 text-xs text-[var(--sem-positive)]">
+          {pwMsg}
+        </div>
+      )}
+
+      {showChangePw && (
+        <form onSubmit={handlePwSubmit} className="space-y-2.5 pt-3 border-t border-[var(--border-soft)]">
+          <div>
+            <label htmlFor="sec-cur-pw" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+              Current password
+            </label>
+            <div className="relative">
+              <input
+                id="sec-cur-pw"
+                type={showCur ? "text" : "password"}
+                required
+                value={curPw}
+                onChange={(e) => setCurPw(e.target.value)}
+                autoComplete="current-password"
+                className="w-full h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] text-[var(--text-main)] px-3 pr-9 text-xs"
+              />
+              <button
+                type="button"
+                onClick={() => setShowCur((v) => !v)}
+                aria-label={showCur ? "Hide current password" : "Show current password"}
+                className="absolute right-2 top-1.5 w-6 h-6 flex items-center justify-center text-[var(--text-muted)]"
+              >
+                {showCur ? <EyeOff size={14} /> : <Eye size={14} />}
+              </button>
+            </div>
+          </div>
+          <div className="grid sm:grid-cols-2 gap-2.5">
+            <div>
+              <label htmlFor="sec-new-pw" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                New password (min 8 chars)
+              </label>
+              <input
+                id="sec-new-pw"
+                type="password"
+                required
+                value={newPw}
+                onChange={(e) => setNewPw(e.target.value)}
+                autoComplete="new-password"
+                className="w-full h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] text-[var(--text-main)] px-3 text-xs"
+              />
+            </div>
+            <div>
+              <label htmlFor="sec-confirm-pw" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
+                Confirm new password
+              </label>
+              <input
+                id="sec-confirm-pw"
+                type="password"
+                required
+                value={confirmPw}
+                onChange={(e) => setConfirmPw(e.target.value)}
+                autoComplete="new-password"
+                className="w-full h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] text-[var(--text-main)] px-3 text-xs"
+              />
+            </div>
+          </div>
+          {pwErr && (
+            <div className="text-xs text-[var(--sem-negative)]">{pwErr}</div>
+          )}
+          <div className="flex gap-2">
+            <Btn kind="primary" disabled={savingPw || curPw.length === 0 || newPw.length < 8} type="submit">
+              {savingPw ? "Updating..." : "Save Password"}
+            </Btn>
+            <Btn onClick={() => setShowChangePw(false)}>Cancel</Btn>
+          </div>
+        </form>
+      )}
     </div>
   );
 }
@@ -698,34 +880,18 @@ function Leaderboard({ meKey, limitCount = 100 }) {
   );
 }
 
-function AdminPanel() {
-  const [rows, setRows] = useState(null), [q, setQ] = useState("");
-  useEffect(() => { cloudAllPlayers().then(setRows); }, []);
-  const shown = (rows || []).filter((r) => !q || ((r.name || "") + " " + (r.email || "")).toLowerCase().includes(q.toLowerCase())).sort((a, b) => (b.xp || 0) - (a.xp || 0));
-  const exportCsv = () => {
-    const data = [["name", "email", "xp", "level", "streak"], ...shown.map((r) => [r.name, r.email, r.xp, r.level, r.streak])]
-      .map((a) => a.map((x) => `"${(x ?? "").toString().replace(/"/g, '""')}"`).join(",")).join("\n");
-    const url = URL.createObjectURL(new Blob([data], { type: "text/csv" }));
-    const a = document.createElement("a"); a.href = url; a.download = "players.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(url), 800);
-  };
+function AdminPanel({ onOpenAdmin }) {
   return (
-    <div className="space-y-2">
-      <div className="flex gap-2">
-        <label htmlFor="admin-user-search" className="sr-only">Search players</label>
-        <input id="admin-user-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search users" className="flex-1 h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] px-3 text-sm" />
-        <Btn onClick={exportCsv}><Download size={16} strokeWidth={1.5} /> CSV</Btn>
-      </div>
-      {rows === null ? <div className="text-sm text-[var(--text-muted)] py-3 text-center"><Loader2 size={16} strokeWidth={1.5} className="animate-spin inline" /> Loading</div> : (
-        <div className="space-y-2 max-h-72 overflow-auto">
-          {shown.map((r) => (
-            <div key={r.id} className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] px-4 py-3 text-xs">
-              <div className="font-medium text-[var(--text-main)]">{r.name || "Anonymous"}</div>
-              <div className="text-[var(--text-muted)] break-all font-mono tabular-nums mt-0.5">{r.email || "No email"} · Lv {r.level || 1} · {r.xp || 0} XP · {r.streak || 0}d</div>
-            </div>
-          ))}
+    <div className="studio-card p-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div className="text-sm font-medium text-[var(--text-main)]">Admin Access &amp; NVIDIA NIM Control</div>
+        <div className="text-xs text-[var(--text-secondary)] mt-0.5">
+          Add or remove authorized student emails, inspect AI model health, and export learner stats.
         </div>
-      )}
-      <div className="text-xs font-mono text-[var(--text-muted)] tabular-nums">{(rows || []).length} total users</div>
+      </div>
+      <Btn kind="primary" onClick={onOpenAdmin}>
+        <ShieldCheck size={15} strokeWidth={1.6} /> Open Admin Dashboard
+      </Btn>
     </div>
   );
 }
@@ -835,64 +1001,55 @@ function Markdown({ text, className = "" }) {
   return <div className={className}>{blocks}</div>;
 }
 
-/* ═══════════════════════════ GROQ AI & TUTOR ═══════════════════════════ */
+/* ═══════════════════════════ NVIDIA NIM AI MENTOR (ALLOWLISTED) ═══════════════════════════ */
 
-const GROQ_KEY = "groq_api_key";
-const GROQ_MODEL_KEY = "groq_model";
-const GROQ_MODELS = [
-  { id: "openai/gpt-oss-120b", label: "GPT-OSS 120B", sub: "OpenAI open model · default" },
-  { id: "openai/gpt-oss-20b", label: "GPT-OSS 20B", sub: "OpenAI open model · fast" },
-  { id: "llama-3.3-70b-versatile", label: "Llama 3.3 70B", sub: "versatile" },
-  { id: "llama-3.1-8b-instant", label: "Llama 3.1 8B", sub: "fastest · cheap" },
-  { id: "gemma2-9b-it", label: "Gemma 2 9B", sub: "lightweight" },
-];
-const DEFAULT_MODEL = "openai/gpt-oss-120b";
-function loadGroqKey() { try { return (typeof window !== "undefined" && window.localStorage.getItem(GROQ_KEY)) || ""; } catch { return ""; } }
-function saveGroqKey(k) { try { if (k) window.localStorage.setItem(GROQ_KEY, k); else window.localStorage.removeItem(GROQ_KEY); } catch {} }
-function loadGroqModel() { try { return (typeof window !== "undefined" && window.localStorage.getItem(GROQ_MODEL_KEY)) || DEFAULT_MODEL; } catch { return DEFAULT_MODEL; } }
-function saveGroqModel(m) { try { window.localStorage.setItem(GROQ_MODEL_KEY, m); } catch {} }
-
-async function groqChat(messages, { key, model, json = false, temperature = 0.4, max_tokens = 1024 } = {}) {
-  const apiKey = key || loadGroqKey();
-  if (!apiKey) throw new Error("Add your Groq API key in Manage → AI settings first.");
-  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: "Bearer " + apiKey },
-    body: JSON.stringify({ model: model || loadGroqModel(), temperature, max_tokens, ...(json ? { response_format: { type: "json_object" } } : {}), messages }),
-  });
-  if (!res.ok) { let msg = "HTTP " + res.status; try { const e = await res.json(); if (e?.error?.message) msg = e.error.message; } catch {} throw new Error(msg); }
-  const d = await res.json();
-  return (d.choices?.[0]?.message?.content || "").trim();
+let _activeMentorEmail = "";
+function setActiveMentorEmail(email) {
+  _activeMentorEmail = String(email || "").trim().toLowerCase();
 }
-async function groqChatRaw(messages, { key, model, tools, temperature = 0.4, max_tokens = 1024 } = {}) {
-  const apiKey = key || loadGroqKey();
-  if (!apiKey) throw new Error("Add your Groq API key in Manage → AI settings first.");
-  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: "Bearer " + apiKey },
-    body: JSON.stringify({ model: model || loadGroqModel(), temperature, max_tokens, ...(tools ? { tools, tool_choice: "auto" } : {}), messages }),
+function getActiveMentorEmail() {
+  return _activeMentorEmail;
+}
+
+async function nimChat(messages, { email, model, json = false, temperature = 0.35, max_tokens = 1024 } = {}) {
+  const res = await aiMentorChat({
+    email: email || getActiveMentorEmail(),
+    messages,
+    model: model || loadNimModel(),
+    json,
+    temperature,
+    maxTokens: max_tokens,
   });
-  if (!res.ok) { let msg = "HTTP " + res.status; try { const e = await res.json(); if (e?.error?.message) msg = e.error.message; } catch {} throw new Error(msg); }
-  const d = await res.json();
-  return d.choices?.[0]?.message || { role: "assistant", content: "" };
+  return (res.content || "").trim();
+}
+async function nimChatRaw(messages, { email, model, tools, temperature = 0.35, max_tokens = 1200 } = {}) {
+  const res = await aiMentorChat({
+    email: email || getActiveMentorEmail(),
+    messages,
+    model: model || loadNimModel(),
+    temperature,
+    maxTokens: max_tokens,
+    tools,
+  });
+  return res.message || { role: "assistant", content: res.content || "" };
 }
 function stripFences(txt) { return txt.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim(); }
 
-async function callAI(notes, apiKey) {
-  const txt = await groqChat([{ role: "user", content: 'Turn these study notes into spaced-repetition flashcards.\nReturn ONLY JSON {"cards":[{"front":"...","back":"..."}]}.\nOne atomic fact per card. Max 20 cards.\n\nNOTES:\n' + notes }], { key: apiKey, json: true, temperature: 0.3 });
+async function callAI(notes) {
+  const txt = await nimChat([{ role: "user", content: 'Turn these study notes into spaced-repetition flashcards.\nReturn ONLY JSON {"cards":[{"front":"...","back":"..."}]}.\nOne atomic fact per card. Max 20 cards.\n\nNOTES:\n' + notes }], { json: true, temperature: 0.3 });
   const parsed = JSON.parse(stripFences(txt));
   const arr = Array.isArray(parsed) ? parsed : (parsed.cards || []);
   return arr.filter((x) => x.front && x.back).map((x) => ({ front: String(x.front), back: String(x.back) }));
 }
-async function categorizeCards(cards, existingDecks, subjectLabel, apiKey) {
+async function categorizeCards(cards, existingDecks, subjectLabel) {
   const list = cards.map((c, i) => `${i}: ${c.front} => ${c.back}`).join("\n");
-  const txt = await groqChat([{ role: "user", content: `Group these ${subjectLabel} flashcards into modules. Existing modules: ${existingDecks.join(", ") || "(none)"}. Return ONLY JSON {"decks":["module 0",...]}.\n\nCARDS:\n${list}` }], { key: apiKey, json: true, temperature: 0.2 });
+  const txt = await nimChat([{ role: "user", content: `Group these ${subjectLabel} flashcards into modules. Existing modules: ${existingDecks.join(", ") || "(none)"}. Return ONLY JSON {"decks":["module 0",...]}.\n\nCARDS:\n${list}` }], { json: true, temperature: 0.2 });
   const parsed = JSON.parse(stripFences(txt));
   const decks = Array.isArray(parsed) ? parsed : (parsed.decks || []);
   return cards.map((c, i) => ({ ...c, deck: decks[i] ? String(decks[i]).slice(0, 40) : undefined }));
 }
-async function callAIQuiz(topic, apiKey, n = 8) {
-  const txt = await groqChat([{ role: "user", content: 'Create a multiple-choice quiz from the topic below. Return ONLY JSON: {"questions":[{"prompt":"...","options":["a","b","c","d"],"answer":"<exact option text>","explain":"one short sentence"}]}. Exactly 4 options each. Max ' + n + ' questions.\n\nTOPIC:\n' + topic }], { key: apiKey, json: true, temperature: 0.5, max_tokens: 2048 });
+async function callAIQuiz(topic, _unused, n = 8) {
+  const txt = await nimChat([{ role: "user", content: 'Create a beginner-friendly multiple-choice quiz from the topic below. Return ONLY JSON: {"questions":[{"prompt":"...","options":["a","b","c","d"],"answer":"<exact option text>","explain":"one clear plain-English sentence"}]}. Exactly 4 options each. Max ' + n + ' questions.\n\nTOPIC:\n' + topic }], { json: true, temperature: 0.5, max_tokens: 2048 });
   const parsed = JSON.parse(stripFences(txt));
   const arr = Array.isArray(parsed) ? parsed : (parsed.questions || []);
   return arr.filter((x) => x.prompt && Array.isArray(x.options) && x.options.length >= 2 && x.answer)
@@ -925,7 +1082,7 @@ function subjectCourse(subject, userCards = []) {
 }
 async function callAICourseQuiz(subjectLabel, course, chapters, perChapter = 2) {
   const blocks = chapters.map((ch) => `### Chapter: ${ch}\n${(course[ch] || []).slice(0, 12).join("\n")}`).join("\n\n");
-  const txt = await groqChat([{ role: "user", content: `Create one balanced MCQ ${subjectLabel} quiz covering ALL chapters below (${perChapter} question(s) per chapter). Return ONLY JSON {"questions":[{"chapter":"...","prompt":"...","options":["a","b","c","d"],"answer":"<exact option>","explain":"..."}]}.\n\n${blocks}` }], { json: true, temperature: 0.5, max_tokens: 4096 });
+  const txt = await nimChat([{ role: "user", content: `Create one balanced MCQ ${subjectLabel} quiz covering ALL chapters below (${perChapter} question(s) per chapter). Return ONLY JSON {"questions":[{"chapter":"...","prompt":"...","options":["a","b","c","d"],"answer":"<exact option>","explain":"..."}]}.\n\n${blocks}` }], { json: true, temperature: 0.5, max_tokens: 4096 });
   const parsed = JSON.parse(stripFences(txt));
   const arr = Array.isArray(parsed) ? parsed : (parsed.questions || []);
   return arr.filter((x) => x.prompt && Array.isArray(x.options) && x.options.length >= 2 && x.answer)
@@ -933,26 +1090,26 @@ async function callAICourseQuiz(subjectLabel, course, chapters, perChapter = 2) 
     .filter((x) => x.options.includes(x.answer));
 }
 async function explainAnswer({ prompt, options, answer, picked }, subjectLabel) {
-  return groqChat([{ role: "user", content: `Concise ${subjectLabel} tutor. Question: ${prompt}\nOptions: ${options.join(" | ")}\nCorrect: ${answer}\nPicked: ${picked}\nExplain in 2-3 clear English sentences.` }], { temperature: 0.3, max_tokens: 320 });
+  return nimChat([{ role: "user", content: `Friendly ${subjectLabel} mentor. Question: ${prompt}\nOptions: ${options.join(" | ")}\nCorrect: ${answer}\nPicked: ${picked}\nExplain simply in 2-3 clear plain-English sentences.` }], { temperature: 0.3, max_tokens: 512 });
 }
 async function aiEditCard(card, instruction, subjectLabel) {
-  const txt = await groqChat([{ role: "user", content: `Edit this ${subjectLabel} flashcard per: ${instruction}. Return ONLY JSON {"front":"...","back":"..."}.\nFront: ${card.front}\nBack: ${card.back}` }], { json: true, temperature: 0.2, max_tokens: 400 });
+  const txt = await nimChat([{ role: "user", content: `Edit this ${subjectLabel} flashcard per: ${instruction}. Return ONLY JSON {"front":"...","back":"..."}.\nFront: ${card.front}\nBack: ${card.back}` }], { json: true, temperature: 0.2, max_tokens: 512 });
   const p = JSON.parse(stripFences(txt));
   return { front: String(p.front || card.front), back: String(p.back || card.back) };
 }
 
-function AIExplain({ run, label = "Explain with AI", subjectLabel = "this subject", chatContext }) {
+function AIExplain({ run, label = "Explain with AI Mentor", subjectLabel = "this subject", chatContext }) {
   const [text, setText] = useState(""), [loading, setLoading] = useState(false), [err, setErr] = useState(""), [chatOpen, setChatOpen] = useState(false);
   const chatBtn = chatContext ? (
     <button type="button" onClick={() => setChatOpen(true)} className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-primary-ink)] hover:underline py-1">
-      <MessageCircle size={14} strokeWidth={1.5} /> Chat about this
+      <MessageCircle size={14} strokeWidth={1.5} /> Chat with Mentor
     </button>
   ) : null;
   return (
     <div>
       {text ? (
         <div className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-soft)] px-4 py-3 text-xs text-[var(--text-main)] leading-relaxed">
-          <div className="flex items-center gap-1.5 font-medium text-[var(--accent-primary-ink)] mb-1"><Lightbulb size={14} strokeWidth={1.5} /> AI explanation</div>
+          <div className="flex items-center gap-1.5 font-medium text-[var(--accent-primary-ink)] mb-1"><Lightbulb size={14} strokeWidth={1.5} /> AI Mentor explanation</div>
           <Markdown text={text} />
           {chatBtn && <div className="mt-2 pt-2 border-t border-[var(--border-soft)]">{chatBtn}</div>}
         </div>
@@ -1319,7 +1476,7 @@ function SRSSession({ cards, maxNew = 20, cram = false, studyAll = false, initia
       {flipped ? (
         <div className="mt-4 space-y-3">
           <AIExplain key={card.id} label="Explain this card" subjectLabel={subjectLabel} chatContext={`Flashcard — front: "${card.front}"; back: "${card.back}"`}
-            run={() => groqChat([{ role: "user", content: `Concise ${subjectLabel} tutor. Briefly explain this card in 2-3 sentences:\nFront: ${card.front}\nBack: ${card.back}` }], { temperature: 0.3, max_tokens: 320 })} />
+            run={() => nimChat([{ role: "user", content: `Friendly ${subjectLabel} mentor. Briefly explain this flashcard in 2-3 plain-English sentences with a quick real-life anchor:\nFront: ${card.front}\nBack: ${card.back}` }], { temperature: 0.3, max_tokens: 512 })} />
           {onEditCard && <AICardEdit key={"edit" + card.id} card={card} subjectLabel={subjectLabel} onEdit={(fields) => onEditCard(card.id, fields)} />}
           {showGuide && <RatingGuide onDismiss={() => { setShowGuide(false); markStudyTourDone(); }} />}
           <div className="flex gap-2">
@@ -1595,24 +1752,22 @@ function AddCards({ onAdd, decks = [], subjectLabel }) {
   const [tab, setTab] = useState("paste"), [deck, setDeck] = useState(decks[0] || "My Notes"), [newDeck, setNewDeck] = useState("");
   const [creatingDeck, setCreatingDeck] = useState(decks.length === 0), [autoCat, setAutoCat] = useState(false);
   const [front, setFront] = useState(""), [back, setBack] = useState(""), [bulk, setBulk] = useState(""), [notes, setNotes] = useState("");
-  const [aiCards, setAiCards] = useState([]), [loading, setLoading] = useState(false), [adding, setAdding] = useState(false), [err, setErr] = useState(""), [apiKey, setApiKey] = useState(loadGroqKey);
+  const [aiCards, setAiCards] = useState([]), [loading, setLoading] = useState(false), [adding, setAdding] = useState(false), [err, setErr] = useState("");
   const parsed = parsePaste(bulk), deckValue = (creatingDeck ? newDeck.trim() : deck) || "My Notes";
 
   async function doAdd(list, after) {
     if (!list.length) return;
     if (autoCat) {
-      if (!apiKey.trim()) { setErr("Add your Groq key first."); return; }
       setErr(""); setAdding(true);
-      try { list = await categorizeCards(list, decks, subjectLabel, apiKey.trim()); } catch (e) { setErr("Failed: " + (e?.message || "err")); setAdding(false); return; }
+      try { list = await categorizeCards(list, decks, subjectLabel); } catch (e) { setErr("Failed: " + (e?.message || "err")); setAdding(false); return; }
       setAdding(false);
     }
     onAdd(list, deckValue); after && after();
   }
   async function generate() {
     if (!notes.trim()) return;
-    if (!apiKey.trim()) { setErr("Add your Groq API key first."); return; }
     setErr(""); setLoading(true); setAiCards([]);
-    try { const cards = await callAI(notes.trim(), apiKey.trim()); setAiCards(cards); } catch (e) { setErr("Groq error: " + (e?.message || "failed")); }
+    try { const cards = await callAI(notes.trim()); setAiCards(cards); } catch (e) { setErr(e?.message || "AI generation failed"); }
     setLoading(false);
   }
   return (
@@ -1648,8 +1803,9 @@ function AddCards({ onAdd, decks = [], subjectLabel }) {
       )}
       {tab === "ai" && (
         <div className="space-y-3">
-          <label htmlFor="add-ai-key" className="sr-only">Groq API key</label>
-          <input id="add-ai-key" type="password" value={apiKey} onChange={(e) => { setApiKey(e.target.value); saveGroqKey(e.target.value.trim()); }} placeholder="Groq API key" className="w-full h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] px-3 text-sm font-mono" />
+          <div className="rounded-lg border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-3 py-2 text-xs text-[var(--text-secondary)]">
+            Powered by server-side NVIDIA NIM AI Mentor (enabled for authorized email accounts).
+          </div>
           <label htmlFor="add-ai-notes" className="sr-only">Notes for AI flashcards</label>
           <textarea id="add-ai-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={5} placeholder="Paste notes to generate flashcards" className="w-full rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] px-3 py-2 text-sm" />
           {err && <div className="text-xs text-[var(--sem-warn)]">{err}</div>}
@@ -1677,7 +1833,7 @@ function AddCards({ onAdd, decks = [], subjectLabel }) {
 
 function Browse({ cards, settings, onDelete, onEdit, onSettings, onReset, onResetAll, subjectLabel }) {
   const [q, setQ] = useState(""), [confirmReset, setConfirmReset] = useState(false), [confirmResetAll, setConfirmResetAll] = useState(false);
-  const [apiKey, setApiKey] = useState(loadGroqKey), [model, setModel] = useState(loadGroqModel), [editingId, setEditingId] = useState(null), [draft, setDraft] = useState({ front: "", back: "" }), [deck, setDeck] = useState("__all__");
+  const [model, setModel] = useState(loadNimModel), [editingId, setEditingId] = useState(null), [draft, setDraft] = useState({ front: "", back: "" }), [deck, setDeck] = useState("__all__");
   const now = Date.now(), deckCounts = cards.reduce((m, c) => { m[c.deck] = (m[c.deck] || 0) + 1; return m; }, {}), deckNames = Object.keys(deckCounts).sort();
   const filtered = cards.filter((c) => (deck === "__all__" || c.deck === deck) && (!q || (c.front + c.back + c.deck).toLowerCase().includes(q.toLowerCase()))).slice(0, 180);
 
@@ -1691,13 +1847,12 @@ function Browse({ cards, settings, onDelete, onEdit, onSettings, onReset, onRese
           <button type="button" onClick={() => onSettings(settings.newPerDay + 5)} className="w-8 h-8 rounded-lg border border-[var(--border-soft)] hover:bg-[var(--bg-subtle)]">+</button>
         </div>
       </div>
-      <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] p-4 space-y-3">
-        <div className="flex items-center gap-2 text-sm font-medium"><Cpu size={16} strokeWidth={1.5} className="text-[var(--text-muted)]" /> AI settings (Groq)</div>
-        <label htmlFor="browse-groq-key" className="sr-only">Groq API key</label>
-        <input id="browse-groq-key" type="password" value={apiKey} autoComplete="off" placeholder="Groq API key" onChange={(e) => { setApiKey(e.target.value); saveGroqKey(e.target.value.trim()); }} className="w-full h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] text-[var(--text-main)] px-3 text-sm font-mono" />
-        <label htmlFor="browse-groq-model" className="sr-only">Groq model</label>
-        <select id="browse-groq-model" value={model} onChange={(e) => { setModel(e.target.value); saveGroqModel(e.target.value); }} className="w-full h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] text-[var(--text-main)] px-3 text-sm">
-          {GROQ_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label} ({m.sub})</option>)}
+      <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] p-4 space-y-2.5">
+        <div className="flex items-center gap-2 text-sm font-medium"><Cpu size={16} strokeWidth={1.5} className="text-[var(--text-muted)]" /> AI Mentor model (NVIDIA NIM)</div>
+        <p className="text-xs text-[var(--text-secondary)]">API credentials stay protected on the server and activate automatically for authorized learner emails.</p>
+        <label htmlFor="browse-nim-model" className="sr-only">NVIDIA NIM model</label>
+        <select id="browse-nim-model" value={model} onChange={(e) => { setModel(e.target.value); saveNimModel(e.target.value); }} className="w-full h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] text-[var(--text-main)] px-3 text-sm">
+          {NIM_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label} ({m.sub})</option>)}
         </select>
       </div>
       <div className="flex gap-2">
@@ -1742,7 +1897,7 @@ function AIQuizMaker({ subjectLabel, onAddMissed, onGame }) {
   async function gen() {
     if (!topic.trim() || loading) return;
     setErr(""); setLoading(true);
-    try { const qs = await callAIQuiz(topic.trim(), undefined, n); if (!qs.length) setErr("No questions generated"); else setQuestions(qs); } catch (e) { setErr("Groq error: " + (e?.message || "failed")); }
+    try { const qs = await callAIQuiz(topic.trim(), undefined, n); if (!qs.length) setErr("No questions generated"); else setQuestions(qs); } catch (e) { setErr(e?.message || "Could not generate quiz"); }
     setLoading(false);
   }
   if (questions) return <div className="space-y-3"><button type="button" onClick={() => setQuestions(null)} className="inline-flex items-center gap-2 text-sm font-medium text-[var(--text-muted)] hover:text-[var(--text-main)]"><ArrowLeft size={16} strokeWidth={1.5} /> New quiz</button><Exam make={() => questions} subjectLabel={subjectLabel} onAddMissed={onAddMissed} onGame={onGame} /></div>;
@@ -1764,7 +1919,7 @@ function TimedQuiz({ subject, subjectLabel, onAddMissed, onGame }) {
   const sprintCount = (m) => Math.max(5, Math.min(25, Math.round((m * 60) / 35)));
   async function build() {
     setPhase("loading"); const n = sprintCount(minutes); let questions = [];
-    if (loadGroqKey()) { try { questions = await callAIQuiz(`High-yield ${subjectLabel} quiz (${n} questions)`, undefined, n); } catch {} }
+    if (getActiveMentorEmail()) { try { questions = await callAIQuiz(`Beginner-friendly ${subjectLabel} quiz (${n} questions)`, undefined, n); } catch {} }
     if (!questions.length) {
       questions =
         subject === "react"
@@ -1815,9 +1970,19 @@ const AGENT_TOOLS = [
   { type: "function", function: { name: "create_quiz", description: "Create and open an MCQ quiz.", parameters: { type: "object", properties: { topic: { type: "string" }, chapters: { type: "array", items: { type: "string" } }, allChapters: { type: "boolean" }, perChapter: { type: "number" }, count: { type: "number" }, save: { type: "boolean" }, name: { type: "string" } } } } },
 ];
 
-function AgentChat({ subjectLabel, actions, messages, setMessages, context, suggestions = [] }) {
-  const [input, setInput] = useState(""), [loading, setLoading] = useState(false), [err, setErr] = useState(""), endRef = useRef(null);
+function AgentChat({ subjectLabel, actions, messages, setMessages, context, suggestions = [], authUser = null, aiAccess = null, onOpenAuth, onOpenAdmin }) {
+  const [input, setInput] = useState(""), [loading, setLoading] = useState(false), [err, setErr] = useState(""), [needLogin, setNeedLogin] = useState(false), [needAuth, setNeedAuth] = useState(false), endRef = useRef(null);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, loading]);
+  useEffect(() => {
+    if (authUser) setNeedLogin(false);
+    if (aiAccess?.authorized) setNeedAuth(false);
+  }, [authUser, aiAccess]);
+
+  const cleanEmail = String(authUser?.email || "").trim().toLowerCase();
+  const isUnauthenticated = !authUser || needLogin;
+  const accessMatchesUser = aiAccess && (!aiAccess.email || String(aiAccess.email).trim().toLowerCase() === cleanEmail);
+  const notAllowlisted = !!authUser && (needAuth || (accessMatchesUser && !aiAccess.offline && aiAccess.authorized === false));
+  const isAdmin = authUser?.role === "admin";
 
   async function execTool(name, args, setNav) {
     const a = actions || {};
@@ -1845,13 +2010,16 @@ function AgentChat({ subjectLabel, actions, messages, setMessages, context, sugg
     const q = (text ?? input).trim();
     if (!q || loading) return;
     const visible = [...messages, { role: "user", content: q }];
-    setMessages(visible); setInput(""); setErr(""); setLoading(true);
+    setMessages(visible); setInput(""); setErr(""); setNeedAuth(false); setLoading(true);
     let pendingNav = null;
     try {
-      const sys = { role: "system", content: `You are a friendly, concise ${subjectLabel} tutor inside AlgoLingo.${subjectLabel.includes("DSA") ? " Prefer idiomatic C++17 & STL examples (vector, unordered_map, priority_queue, ListNode*)." : ""}${context ? `\nContext: ${context}` : ""} Use markdown and $...$/$$...$$ LaTeX for math. Always reply in English.` };
+      const sys = {
+        role: "system",
+        content: `You are a patient, warm Socratic mentor inside AlgoLingo for ${subjectLabel}. Never overwhelm beginners with jargon: start with a crystal-clear 1-sentence everyday analogy, explain WHY this idea exists and WHEN to spot it on LeetCode, and give 1 gentle step or hint first instead of dumping a full solution (unless the learner explicitly asks for complete code).${subjectLabel.includes("DSA") ? " Use clean C++17 & STL (vector, unordered_map, priority_queue, ListNode*, TreeNode*)." : ""}${context ? `\nActive context: ${context}` : ""} Use markdown and $...$/$$...$$ LaTeX for math. Always reply in plain English.`,
+      };
       const work = [sys, ...visible];
       for (let step = 0; step < 5; step++) {
-        const msg = await groqChatRaw(work, { tools: actions ? AGENT_TOOLS : undefined, temperature: 0.4, max_tokens: 1200 });
+        const msg = await nimChatRaw(work, { email: cleanEmail, tools: actions ? AGENT_TOOLS : undefined, temperature: 0.35, max_tokens: 1400 });
         work.push(msg);
         if (actions && msg.tool_calls?.length) {
           for (const call of msg.tool_calls) {
@@ -1865,18 +2033,47 @@ function AgentChat({ subjectLabel, actions, messages, setMessages, context, sugg
         if (msg.content) setMessages((m) => [...m, { role: "assistant", content: msg.content }]);
         break;
       }
-    } catch (e) { setErr(e?.message || "request failed"); }
+    } catch (e) {
+      if (e?.code === "AUTH_REQUIRED") setNeedLogin(true);
+      if (e?.code === "EMAIL_NOT_AUTHORIZED") setNeedAuth(true);
+      setErr(e?.message || "request failed");
+    }
     setLoading(false);
     if (pendingNav) setTimeout(pendingNav, 60);
   }
 
   return (
     <div className="flex-1 flex flex-col min-h-0">
+      {(isUnauthenticated || notAllowlisted) && (
+        <div className="mx-4 mt-3 rounded-xl border border-[var(--sem-warn-border)] bg-[var(--sem-warn-soft)] px-4 py-3 text-xs space-y-2">
+          <div className="font-medium text-[var(--text-main)] flex items-center gap-1.5">
+            <Lock size={14} strokeWidth={1.6} className="text-[var(--sem-warn)]" />
+            {isUnauthenticated ? "Sign in required for AI Mentor" : "AI Mentor Access Required (NVIDIA NIM)"}
+          </div>
+          <p className="text-[var(--text-secondary)] leading-relaxed">
+            {isUnauthenticated
+              ? "You are browsing as a guest. Sign in or create an account so the server can verify your AI Mentor access."
+              : `Signed in as "${cleanEmail}", which is waiting for Admin email approval in the Admin Dashboard.`}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {isUnauthenticated && onOpenAuth && (
+              <button type="button" onClick={() => onOpenAuth("login")} className="h-7 px-2.5 rounded-lg bg-[var(--cta-bg)] text-[var(--cta-text)] font-medium inline-flex items-center gap-1.5">
+                <LogIn size={13} /> Sign in / Create account
+              </button>
+            )}
+            {isAdmin && onOpenAdmin && (
+              <button type="button" onClick={onOpenAdmin} className="h-7 px-2.5 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] font-medium">
+                Open Admin Dashboard
+              </button>
+            )}
+          </div>
+        </div>
+      )}
       <div className="flex-1 overflow-auto p-4 space-y-3">
         {messages.length === 0 && !loading && (
           <div className="h-full flex flex-col items-center justify-center text-center px-4">
             <AlgoMascot mood="think" size={52} className="mb-3" />
-            <p className="text-sm font-medium text-[var(--text-secondary)] mb-4">{context ? "Ask about this item" : `Ask your ${subjectLabel} tutor`}</p>
+            <p className="text-sm font-medium text-[var(--text-secondary)] mb-4">{context ? "Ask your Mentor about this" : `Ask your ${subjectLabel} Mentor`}</p>
             <div className="space-y-2 w-full max-w-md">
               {suggestions.map((s) => <button type="button" key={s} onClick={() => send(s)} className="w-full text-left text-xs font-medium rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3 py-2.5 text-[var(--text-main)] hover:border-[var(--border-strong)] transition-colors">{s}</button>)}
             </div>
@@ -1889,20 +2086,20 @@ function AgentChat({ subjectLabel, actions, messages, setMessages, context, sugg
             </div>
           </div>
         ))}
-        {loading && <div className="text-xs text-[var(--text-muted)] inline-flex items-center gap-2"><Loader2 size={14} strokeWidth={1.5} className="animate-spin" /> Thinking</div>}
-        {err && <div className="text-xs text-[var(--sem-warn)] bg-[var(--sem-warn-soft)] border border-[var(--sem-warn-border)] rounded-lg px-3 py-2">{err}</div>}
+        {loading && <div className="text-xs text-[var(--text-muted)] inline-flex items-center gap-2"><Loader2 size={14} strokeWidth={1.5} className="animate-spin" /> Mentor is thinking...</div>}
+        {err && !needAuth && <div className="text-xs text-[var(--sem-warn)] bg-[var(--sem-warn-soft)] border border-[var(--sem-warn-border)] rounded-lg px-3 py-2">{err}</div>}
         <div ref={endRef} />
       </div>
       <div className="border-t border-[var(--border-soft)] p-3 flex items-end gap-2">
-        <label htmlFor="tutor-chat-input" className="sr-only">Ask tutor</label>
-        <textarea id="tutor-chat-input" value={input} onChange={(e) => setInput(e.target.value)} rows={1} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} placeholder="Ask a question" className="flex-1 resize-none rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] px-3 py-2.5 text-sm max-h-28" />
+        <label htmlFor="tutor-chat-input" className="sr-only">Ask AI Mentor</label>
+        <textarea id="tutor-chat-input" value={input} onChange={(e) => setInput(e.target.value)} rows={1} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} placeholder="Ask anything — e.g. 'Give me a gentle hint without spoiling the code'" className="flex-1 resize-none rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] px-3 py-2.5 text-sm max-h-28" />
         <button type="button" aria-label="Send message" onClick={() => send()} disabled={!input.trim() || loading} className="shrink-0 w-10 h-10 rounded-lg bg-[var(--cta-bg)] text-[var(--cta-text)] flex items-center justify-center disabled:opacity-40 transition-colors"><Send size={16} strokeWidth={1.5} /></button>
       </div>
     </div>
   );
 }
 
-function ChatPopup({ subjectLabel, context, onClose }) {
+function ChatPopup({ subjectLabel, context, onClose, authUser, aiAccess, onOpenAuth, onOpenAdmin }) {
   const [thread, setThread] = useState(() => newThread("About: " + (context || "this").slice(0, 36), context, []));
   useEffect(() => {
     const onKey = (e) => { if (e.key === "Escape") { e.stopImmediatePropagation(); onClose(); } };
@@ -1919,24 +2116,29 @@ function ChatPopup({ subjectLabel, context, onClose }) {
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/45" onClick={onClose}>
       <div className="w-full max-w-lg rounded-t-2xl sm:rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-[0_8px_24px_rgba(25,24,22,0.1)] dark:shadow-none flex flex-col" style={{ height: "78vh" }} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-[var(--border-soft)] px-4 py-3 shrink-0">
-          <div className="text-sm font-medium text-[var(--text-main)] truncate pr-2">Chat · {subjectLabel}</div>
+          <div className="text-sm font-medium text-[var(--text-main)] truncate pr-2">AI Mentor · {subjectLabel}</div>
           <button type="button" onClick={onClose} className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)]"><X size={16} strokeWidth={1.5} /></button>
         </div>
         {context && <div className="px-4 py-2 text-xs text-[var(--text-secondary)] border-b border-[var(--border-soft)] shrink-0 truncate"><span className="font-medium text-[var(--text-main)]">Context:</span> {context}</div>}
-        <AgentChat subjectLabel={subjectLabel} context={context} messages={thread.messages} setMessages={setMessages} />
+        <AgentChat subjectLabel={subjectLabel} context={context} messages={thread.messages} setMessages={setMessages} authUser={authUser} aiAccess={aiAccess} onOpenAuth={onOpenAuth} onOpenAdmin={onOpenAdmin} />
       </div>
     </div>
   );
 }
 
-function Tutor({ subjectLabel, actions }) {
+function Tutor({ subjectLabel, actions, authUser, aiAccess, onOpenAuth, onOpenAdmin }) {
   const [threads, setThreads] = useState(() => { const t = loadThreads(subjectLabel); return t.length ? t : [newThread("New chat", "", [])]; });
   const [activeId, setActiveId] = useState(() => threads[0].id);
+  const [model, setModel] = useState(loadNimModel);
   useEffect(() => { saveThreads(subjectLabel, threads); }, [threads, subjectLabel]);
   const active = threads.find((t) => t.id === activeId) || threads[0];
   const setMessages = (upd) => setThreads((ts) => ts.map((t) => t.id === active.id ? { ...t, messages: typeof upd === "function" ? upd(t.messages) : upd, title: deriveTitle(typeof upd === "function" ? upd(t.messages) : upd, t.context) } : t));
   const suggestions = subjectLabel.includes("DSA")
-    ? ["Explain Big-O like I am stuck in a coffee line", "Why do people fear C++ pointers? Give me a real-life story", "Quiz me gently on today's lessons"]
+    ? [
+        "How does everything in this DSA course connect to LeetCode?",
+        "Explain Hash Map vs Two Pointers like I am brand new",
+        "Give me a gentle guided warmup problem to code first",
+      ]
     : subjectLabel.includes("AI Tools")
     ? ["Why do vague AI prompts go sideways? Show a real example", "Walk me through a safety check before AI sends an email", "Quiz me on spotting AI hallucinations"]
     : subjectLabel.includes("SEPM")
@@ -1951,15 +2153,23 @@ function Tutor({ subjectLabel, actions }) {
     ? ["Explain useEffect with a real-life analogy", "Make me a gentle quiz on React hooks"]
     : ["Quiz me on today's material", "Explain a tricky concept with a funny real-life example"];
   return (
-    <div className="studio-card flex flex-col h-[calc(100dvh-16.5rem)] min-h-[380px] sm:h-[64vh]">
-      <div className="flex items-center gap-2 border-b border-[var(--border-soft)] px-3 py-2.5 shrink-0">
-        <select value={active.id} onChange={(e) => setActiveId(e.target.value)} className="flex-1 h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] text-[var(--text-main)] px-3 text-xs font-medium truncate">
+    <div className="studio-card flex flex-col h-[calc(100dvh-16.5rem)] min-h-[400px] sm:h-[66vh]">
+      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border-soft)] px-3 py-2.5 shrink-0">
+        <select value={active.id} onChange={(e) => setActiveId(e.target.value)} className="flex-1 min-w-[140px] h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] text-[var(--text-main)] px-3 text-xs font-medium truncate">
           {threads.map((t) => <option key={t.id} value={t.id}>{t.title || "New chat"}</option>)}
+        </select>
+        <select
+          aria-label="NVIDIA NIM model"
+          value={model}
+          onChange={(e) => { setModel(e.target.value); saveNimModel(e.target.value); }}
+          className="h-9 max-w-[190px] rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] text-[var(--text-main)] px-2.5 text-xs font-medium truncate"
+        >
+          {NIM_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
         </select>
         <button type="button" onClick={() => { const t = newThread("New chat", "", []); setThreads((ts) => [t, ...ts]); setActiveId(t.id); }} className="inline-flex items-center gap-1.5 h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)] px-3 text-xs font-medium text-[var(--accent-primary-ink)] transition-colors"><Plus size={14} strokeWidth={1.5} /> New</button>
         <button type="button" aria-label="Delete chat thread" onClick={() => setThreads((ts) => { const r = ts.filter((t) => t.id !== active.id); const n = r.length ? r : [newThread("New chat", "", [])]; setActiveId(n[0].id); return n; })} className="w-9 h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--sem-negative)] transition-colors"><Trash2 size={15} strokeWidth={1.5} /></button>
       </div>
-      <AgentChat key={active.id} subjectLabel={subjectLabel} actions={actions} context={active.context} messages={active.messages} setMessages={setMessages} suggestions={suggestions} />
+      <AgentChat key={active.id} subjectLabel={subjectLabel} actions={actions} context={active.context} messages={active.messages} setMessages={setMessages} suggestions={suggestions} authUser={authUser} aiAccess={aiAccess} onOpenAuth={onOpenAuth} onOpenAdmin={onOpenAdmin} />
     </div>
   );
 }
@@ -2105,59 +2315,6 @@ function isOnboarded() { try { return !!window.localStorage.getItem(ONBOARDED_KE
 function markOnboarded() { try { window.localStorage.setItem(ONBOARDED_KEY, "1"); } catch {} }
 function clearOnboarded() { try { window.localStorage.removeItem(ONBOARDED_KEY); } catch {} }
 
-function Onboarding({ onDone }) {
-  const [step, setStep] = useState(0), [key, setKey] = useState(loadGroqKey), [model, setModel] = useState(loadGroqModel);
-  const finish = () => { saveGroqKey(key.trim()); saveGroqModel(model); markOnboarded(); onDone(); };
-  return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] flex items-center justify-center p-4">
-      <div className="w-full max-w-md studio-card p-6 space-y-5">
-        <div className="flex justify-center"><AlgoMascot mood={step === 0 ? "happy" : "think"} size={64} /></div>
-        {step === 0 ? (
-          <>
-            <div className="text-center space-y-1">
-              <h1 className="font-studio text-2xl font-medium text-[var(--text-main)]">AlgoLingo</h1>
-              <p className="text-sm text-[var(--text-secondary)]">
-                Study DSA 1 and 2 visually, solve 100 HackerRank and LeetCode challenges, plus German, React, and Aptitude.
-              </p>
-            </div>
-            <div className="space-y-2 text-xs">
-              {[
-                ["01", "Watch first", "Every DSA concept opens with live synced pseudocode and visual traces"],
-                ["02", "Stepped curriculum", "DSA 1 Foundations and DSA 2 Advanced (Modules I–V) with guidebooks"],
-                ["03", "100 coding problems", "Progressive hints from intuition nudge to animated dry-run to C++17"],
-              ].map(([n, t, d]) => (
-                <div key={n} className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-soft)] p-3 flex items-start gap-3">
-                  <span className="studio-keycap w-6 h-6 text-[10px] shrink-0">{n}</span>
-                  <div>
-                    <div className="font-medium text-[var(--text-main)]">{t}</div>
-                    <div className="text-[var(--text-secondary)] mt-0.5">{d}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <DuoBtn variant="primary" size="lg" full onClick={() => setStep(1)}>Next <ChevronRight size={16} strokeWidth={1.5} /></DuoBtn>
-          </>
-        ) : (
-          <>
-            <div className="text-center space-y-1">
-              <h1 className="font-studio text-2xl font-medium text-[var(--text-main)]">Optional AI tutor</h1>
-              <p className="text-xs text-[var(--text-secondary)]">All 20 visual labs, lessons, and 100 problems work offline without a key. Add a Groq key anytime for chat.</p>
-            </div>
-            <div className="space-y-3">
-              <input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="Groq API key (optional)" className="w-full h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3 text-sm font-mono" />
-              <select value={model} onChange={(e) => setModel(e.target.value)} className="w-full h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3 text-sm">
-                {GROQ_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-              </select>
-            </div>
-            <DuoBtn variant="primary" size="lg" full onClick={finish}>Start learning</DuoBtn>
-            <button type="button" onClick={finish} className="w-full text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)]">Skip for now</button>
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
-
 /* ═══════════════════════════ PRACTICE TILES (GERMAN) ═══════════════════════════ */
 const PRACTICE_TILES = [
   { id: "truefalse", label: "True / False", sub: "Richtig/falsch", icon: CheckSquare },
@@ -2188,8 +2345,14 @@ const DEFAULT_RAIL_ORDER = ["dailyGoal", "mastery", "quests"];
 
 function AppInner() {
   const [data, setData] = useState(null);
-  const [tab, setTab] = useState("learn"); // learn | practice | review | tutor | profile | manage
-  const [dsaPracticeTab, setDsaPracticeTab] = useState("code100"); // code100 | labs | quizzes | flashcards | glossary
+  const [authUser, setAuthUser] = useState(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState("login");
+  const [tab, setTab] = useState("learn"); // learn | practice | review | tutor | profile | manage | admin
+  const [dsaPracticeTab, setDsaPracticeTab] = useState("labs"); // labs | cpplab | code100 | quizzes | flashcards | glossary
+  const [initialCode100Id, setInitialCode100Id] = useState(null);
+  const [aiAccess, setAiAccess] = useState(null);
   const [subview, setSubview] = useState(null);
   const [lessonView, setLessonView] = useState(null); // { lesson, unit }
   const [guidebookUnit, setGuidebookUnit] = useState(null);
@@ -2273,19 +2436,58 @@ function AppInner() {
     try {
       const sp = new URLSearchParams(window.location.search);
       const t = sp.get("tab");
-      if (t === "labs") { setTab("practice"); setDsaPracticeTab("labs"); }
+      if (t === "cpplab") { setTab("practice"); setDsaPracticeTab("cpplab"); }
+      else if (t === "labs") { setTab("practice"); setDsaPracticeTab("labs"); }
       else if (t === "practice" || t === "code100") { setTab("practice"); setDsaPracticeTab("code100"); }
-      else if (t === "review" || t === "tutor" || t === "profile" || t === "manage") { setTab(t); }
+      else if (t === "review" || t === "tutor" || t === "profile" || t === "manage" || t === "admin") { setTab(t); }
     } catch {}
     (async () => {
-      let d = migrate(await loadData());
+      const [loadedRaw, me] = await Promise.all([loadData(), authMe()]);
+      let d = migrate(loadedRaw);
       if (d.daily.day !== todayStr()) d = { ...d, daily: { day: todayStr(), newDone: 0 } };
       try {
         const subjParam = new URLSearchParams(window.location.search).get("subject");
         if (subjParam && SUBJECTS[subjParam]) d = { ...d, subject: subjParam };
       } catch {}
+      if (me?.authenticated && me?.user) {
+        setAuthUser(me.user);
+        setActiveMentorEmail(me.user.email || "");
+        setAiAccess({
+          ok: true,
+          authenticated: true,
+          email: me.user.email,
+          authorized: !!me.aiAuthorized,
+          isAdmin: !!me.isAdmin,
+          plan: me.plan || "",
+          provider: "NVIDIA NIM",
+          nimConfigured: me.nimConfigured,
+          defaultModel: me.defaultModel,
+          models: me.models,
+        });
+        d = { ...d, profile: { name: me.user.name || d.profile?.name || "Student", email: me.user.email } };
+        persist(d);
+      } else if (me && !me.offline && me.authenticated === false) {
+        setAuthUser(null);
+        setActiveMentorEmail("");
+        setAiAccess({
+          ok: true,
+          authenticated: false,
+          email: "",
+          authorized: false,
+          isAdmin: false,
+          provider: "NVIDIA NIM",
+          nimConfigured: me.nimConfigured,
+          defaultModel: me.defaultModel,
+          models: me.models,
+        });
+        if (d.profile?.email) {
+          d = { ...d, profile: { name: d.profile?.name || "Student", email: "" } };
+          persist(d);
+        }
+      }
       if (d.settings?.dark) setDark(d.settings.dark);
       setPersistent(hasStore());
+      setAuthChecked(true);
       setData(d);
     })();
   }, []);
@@ -2301,8 +2503,39 @@ function AppInner() {
     setFlash(msg);
     setTimeout(() => setFlash(""), 2600);
   }, []);
-  function setProfile(name, email) { commit((d) => ({ ...d, profile: { name: name.trim(), email: email.trim().toLowerCase() } })); cloudLoaded.current = false; showFlash("Signed in"); }
-  function signOut() { try { window.localStorage.removeItem("gt_cloud_ts"); } catch {} clearOnboarded(); cloudLoaded.current = false; setTab("learn"); setSubview(null); setSession(null); setLessonView(null); commit(() => freshData()); setOnboarded(false); }
+  const openAuthModal = useCallback((mode = "login") => {
+    setAuthModalMode(mode === "register" ? "register" : "login");
+    setAuthModalOpen(true);
+  }, []);
+  const cloudLoaded = useRef(false);
+  const serverLoadedRef = useRef(false);
+  const handleAuthSuccess = useCallback((user) => {
+    if (!user) return;
+    setAuthUser(user);
+    setActiveMentorEmail(user.email || "");
+    cloudLoaded.current = false;
+    serverLoadedRef.current = false;
+    commit((d) => ({ ...d, profile: { name: user.name || "Student", email: user.email } }));
+    checkAiAccess().then((res) => setAiAccess(res));
+    showFlash(`Signed in as ${user.name || user.email}`);
+  }, [commit, showFlash]);
+  async function signOut() {
+    await authLogout();
+    clearAdminToken();
+    clearAuthToken();
+    try { window.localStorage.removeItem("gt_cloud_ts"); } catch {}
+    cloudLoaded.current = false;
+    serverLoadedRef.current = false;
+    setAuthUser(null);
+    setActiveMentorEmail("");
+    setAiAccess((prev) => ({ ...(prev || {}), ok: true, authenticated: false, email: "", authorized: false, isAdmin: false }));
+    setTab((t) => (t === "admin" ? "learn" : t));
+    setSubview(null);
+    setSession(null);
+    setLessonView(null);
+    commit((d) => ({ ...d, profile: { name: "Student", email: "" } }));
+    showFlash("Signed out");
+  }
   function buyItem(item) {
     const g = data.game || defaultGame();
     if ((g.cosmetics.owned || []).includes(item.id) || g.coins < item.cost) return;
@@ -2462,30 +2695,42 @@ function AppInner() {
   }, [tab, search, searchProblems.length]);
 
   useEffect(() => { initFirebase(); }, []);
-  const cloudLoaded = useRef(false);
   useEffect(() => {
-    const email = data?.profile?.email;
+    if (!authUser?.id || serverLoadedRef.current) return;
+    serverLoadedRef.current = true;
+    authLoadProgress().then((remote) => {
+      let localTs = 0; try { localTs = +window.localStorage.getItem("gt_cloud_ts") || 0; } catch {}
+      if (remote?.progress && (remote.updatedAt || 0) > localTs) {
+        try { window.localStorage.setItem("gt_cloud_ts", String(remote.updatedAt)); } catch {}
+        commit(() => migrate({ ...remote.progress, profile: { name: authUser.name || "Student", email: authUser.email } }));
+        showFlash("Synced account progress");
+      }
+    });
+  }, [authUser?.id, authUser?.name, authUser?.email, commit, showFlash]);
+  useEffect(() => {
+    const email = authUser?.email;
     if (!email || cloudLoaded.current) return;
     cloudLoaded.current = true;
     cloudLoad(emailKey(email)).then((remote) => {
       let localTs = 0; try { localTs = +window.localStorage.getItem("gt_cloud_ts") || 0; } catch {}
       if (remote?.save && (remote.updatedAt || 0) > localTs) {
         try { window.localStorage.setItem("gt_cloud_ts", String(remote.updatedAt)); } catch {}
-        commit(() => migrate(remote.save));
+        commit(() => migrate({ ...remote.save, profile: { name: authUser.name || "Student", email: authUser.email } }));
         showFlash("Synced progress from cloud");
       }
     });
-  }, [data?.profile?.email]);
+  }, [authUser?.email, authUser?.name, commit, showFlash]);
   useEffect(() => {
-    const email = data?.profile?.email;
-    if (!email) return;
+    const email = authUser?.email;
+    if (!email || !data) return;
     const t = setTimeout(() => {
       const ts = Date.now(), lvl = levelInfo(data.game.xp).level;
-      cloudSave(emailKey(email), { name: data.profile.name || "", email, xp: data.game.xp, level: lvl, streak: data.streak?.count || 0, longestStreak: data.game.longestStreak || 0, save: data, updatedAt: ts })
+      authSaveProgress(data, ts);
+      cloudSave(emailKey(email), { name: authUser.name || data.profile?.name || "", email, xp: data.game.xp, level: lvl, streak: data.streak?.count || 0, longestStreak: data.game.longestStreak || 0, save: data, updatedAt: ts })
         .then((ok) => { if (ok) try { window.localStorage.setItem("gt_cloud_ts", String(ts)); } catch {} });
     }, 2500);
     return () => clearTimeout(t);
-  }, [data]);
+  }, [data, authUser?.email, authUser?.name]);
 
   const subject = data?.subject || "dsa";
   const settings = data?.settings || { newPerDay: 20, dark: false };
@@ -2559,6 +2804,7 @@ function AppInner() {
   const handleOpenGuidebook = useCallback((unit) => setGuidebookUnit(unit), []);
   const handleOpenTarget = useCallback((target) => setSubview(target), []);
   const handleOpenCode100 = useCallback(() => { playSfx("tap"); setTab("practice"); setDsaPracticeTab("code100"); }, []);
+  const handleOpenCppLab = useCallback(() => { playSfx("tap"); setTab("practice"); setDsaPracticeTab("cpplab"); }, []);
   const handleOpenLabs = useCallback(() => {
     playSfx("tap");
     if (subject === "dsa") {
@@ -2573,7 +2819,39 @@ function AppInner() {
     if (next[pid]) delete next[pid]; else next[pid] = true;
     return { ...d, codingBookmarked: next };
   }), [commit]);
+  const profileEmail = (authUser?.email || "").trim().toLowerCase();
+  const hasLoadedData = data !== null;
+  const aiAccessReqRef = useRef(0);
+  const refreshAiAccess = useCallback(async () => {
+    if (!hasLoadedData || !authChecked) return;
+    setActiveMentorEmail(profileEmail);
+    const reqId = ++aiAccessReqRef.current;
+    const res = await checkAiAccess();
+    if (reqId === aiAccessReqRef.current) setAiAccess(res);
+  }, [hasLoadedData, authChecked, profileEmail]);
+
+  useEffect(() => {
+    refreshAiAccess();
+  }, [refreshAiAccess]);
+
+  const handleOpenCode100Problem = useCallback((pid) => {
+    playSfx("tap");
+    setSubview(null);
+    setLessonView(null);
+    setInitialCode100Id(pid || null);
+    setTab("practice");
+    setDsaPracticeTab("code100");
+  }, []);
+
   const handleAskAI = useCallback((ctx) => setChatPrompt(ctx), []);
+  const authOverlay = (
+    <AuthModal
+      open={authModalOpen}
+      initialMode={authModalMode}
+      onClose={() => setAuthModalOpen(false)}
+      onSuccess={handleAuthSuccess}
+    />
+  );
 
   if (!data) return <div className="min-h-screen bg-[var(--bg-canvas)] flex items-center justify-center"><Loader2 className="animate-spin text-[var(--accent-primary)]" size={28} /></div>;
   if (!onboarded) {
@@ -2582,19 +2860,26 @@ function AppInner() {
         <DuoOnboarding
           initialProfile={data.profile}
           playSfx={(data.game?.sound ?? true) ? playSfx : null}
-          onComplete={({ dsaSection: sec, dailyGoalXp: goalXp, reminderEnabled, name, email }) => {
+          onComplete={({ dsaSection: sec, dailyGoalXp: goalXp, reminderEnabled, name, email, authUser: verifiedUser }) => {
             markOnboarded();
             if (reminderEnabled) {
               updateReminders({ ...reminders, enabled: true });
+            }
+            if (verifiedUser) {
+              handleAuthSuccess(verifiedUser);
+            } else {
+              setAuthUser(null);
+              setActiveMentorEmail("");
             }
             commit((d) => ({
               ...d,
               subject: "dsa",
               dsaSection: sec || "dsa1",
-              profile: email ? { name, email } : d.profile?.email ? d.profile : { name, email: "" },
+              profile: verifiedUser
+                ? { name: verifiedUser.name || "Student", email: verifiedUser.email }
+                : { name: name || "Student", email: "" },
               game: { ...(d.game || defaultGame()), dailyGoalXp: goalXp || 50 },
             }));
-            cloudLoaded.current = false;
             setOnboarded(true);
           }}
         />
@@ -2642,44 +2927,70 @@ function AppInner() {
   };
 
   const celebrationOverlay = <CelebrationModal item={celebrate[0]} onClose={() => setCelebrate((c) => c.slice(1))} />;
-  const chatOverlay = chatPrompt ? <ChatPopup subjectLabel={subjMeta.label} context={chatPrompt} onClose={() => setChatPrompt(null)} /> : null;
+  const isAdminUser = authUser?.role === "admin";
+  const chatOverlay = chatPrompt ? (
+    <ChatPopup
+      subjectLabel={subjMeta.label}
+      context={chatPrompt}
+      authUser={authUser}
+      aiAccess={aiAccess}
+      onOpenAuth={(mode) => { setChatPrompt(null); openAuthModal(mode); }}
+      onOpenAdmin={isAdminUser ? () => { setChatPrompt(null); setLessonView(null); setTab("admin"); } : null}
+      onClose={() => setChatPrompt(null)}
+    />
+  ) : null;
 
-  // ── Full-Focus Lesson Runner ──
+  // ── Full-Focus Lesson Runner (or Hands-On Coding Boss / Capstone) ──
   if (lessonView) {
+    const isCodingBossView = !!lessonView.lesson?.codingLabId;
+    const handleFinishLesson = (lesson, earnedXp, acc) => {
+      commit((d) => ({
+        ...d,
+        streak: bumpStreak(d.streak),
+        completedLessons: {
+          ...(d.completedLessons || {}),
+          [lesson.id]: { bestAccuracy: Math.max(acc, d.completedLessons?.[lesson.id]?.bestAccuracy || 0), completedAt: todayStr() },
+        },
+      }));
+      gameEvent("lessonDone", { xp: earnedXp });
+      setLessonView(null);
+      showFlash(`+${earnedXp} XP · ${lesson.title} complete`);
+    };
+
     return (
       <>
         {celebrationOverlay}
         {chatOverlay}
+        {authOverlay}
         <Suspense fallback={<div className="min-h-screen bg-[var(--bg-canvas)] flex items-center justify-center"><Loader2 className="animate-spin text-[var(--accent-primary)]" size={28} /></div>}>
-          <LessonRunner
-            lesson={lessonView.lesson}
-            unit={lessonView.unit}
-            hearts={hearts}
-            coins={game.coins}
-            dailyGoalXp={game.dailyGoalXp || 50}
-            dailyXp={game.daily?.day === todayStr() ? (game.daily.dailyXp || 0) : 0}
-            streakCount={streakCount}
-            onLoseHeart={loseHeart}
-            onRefillFree={refillHeartsFree}
-            onRefillCoins={refillHeartsCoins}
-            onEnableUnlimited={() => commit((d) => ({ ...d, hearts: { ...regenHearts(d.hearts), unlimited: true } }))}
-            onAskAI={(ctx) => setChatPrompt(ctx)}
-            playSfx={game.sound ? playSfx : null}
-            onExit={() => setLessonView(null)}
-            onComplete={(lesson, earnedXp, acc) => {
-              commit((d) => ({
-                ...d,
-                streak: bumpStreak(d.streak),
-                completedLessons: {
-                  ...(d.completedLessons || {}),
-                  [lesson.id]: { bestAccuracy: Math.max(acc, d.completedLessons?.[lesson.id]?.bestAccuracy || 0), completedAt: todayStr() },
-                },
-              }));
-              gameEvent("lessonDone", { xp: earnedXp });
-              setLessonView(null);
-              showFlash(`+${earnedXp} XP · ${lesson.title} complete`);
-            }}
-          />
+          {isCodingBossView ? (
+            <BossCodingLabRunner
+              lesson={lessonView.lesson}
+              unit={lessonView.unit}
+              onAskAI={(ctx) => setChatPrompt(ctx)}
+              playSfx={game.sound ? playSfx : null}
+              onExit={() => setLessonView(null)}
+              onComplete={handleFinishLesson}
+            />
+          ) : (
+            <LessonRunner
+              lesson={lessonView.lesson}
+              unit={lessonView.unit}
+              hearts={hearts}
+              coins={game.coins}
+              dailyGoalXp={game.dailyGoalXp || 50}
+              dailyXp={game.daily?.day === todayStr() ? (game.daily.dailyXp || 0) : 0}
+              streakCount={streakCount}
+              onLoseHeart={loseHeart}
+              onRefillFree={refillHeartsFree}
+              onRefillCoins={refillHeartsCoins}
+              onEnableUnlimited={() => commit((d) => ({ ...d, hearts: { ...regenHearts(d.hearts), unlimited: true } }))}
+              onAskAI={(ctx) => setChatPrompt(ctx)}
+              playSfx={game.sound ? playSfx : null}
+              onExit={() => setLessonView(null)}
+              onComplete={handleFinishLesson}
+            />
+          )}
         </Suspense>
       </>
     );
@@ -2792,6 +3103,7 @@ function AppInner() {
       <>
         {celebrationOverlay}
         {chatOverlay}
+        {authOverlay}
         <div className="min-h-app bg-[var(--bg-canvas)] text-[var(--text-main)] pb-safe">
           <header className="sticky top-0 z-30 bg-[var(--bg-surface)] border-b border-[var(--border-soft)] pt-safe">
             <div className="mx-auto max-w-3xl h-14 px-3.5 sm:px-4 flex items-center justify-between gap-3">
@@ -2823,12 +3135,13 @@ function AppInner() {
   const allQuestsDone = quests.every((q) => q.cur >= q.target);
 
   const navItems = [
-    { id: "learn", icon: Compass, label: "Learn", badge: null },
-    { id: "practice", icon: subject === "dsa" ? Code : Target, label: subject === "dsa" ? "Code 100" : "Practice", badge: null },
-    { id: "review", icon: Brain, label: "Review", badge: dueTotal > 0 ? dueTotal : null },
-    { id: "tutor", icon: MessageCircle, label: "Tutor", badge: null },
-    { id: "profile", icon: Trophy, label: "Profile", badge: null },
-    { id: "manage", icon: Settings, label: "Manage", badge: null },
+    { id: "learn", icon: Compass, label: "Journey", badge: null },
+    { id: "practice", icon: subject === "dsa" ? Code : Target, label: subject === "dsa" ? "Practice & Labs" : "Practice", badge: null },
+    { id: "review", icon: Brain, label: "Quick Review", badge: dueTotal > 0 ? dueTotal : null },
+    { id: "tutor", icon: MessageCircle, label: "AI Mentor", badge: null },
+    { id: "profile", icon: Trophy, label: "Progress", badge: null },
+    { id: "manage", icon: Settings, label: "Settings", badge: null },
+    ...(isAdminUser ? [{ id: "admin", icon: ShieldCheck, label: "Admin", badge: null }] : []),
   ];
 
   const sem3LabId =
@@ -2870,10 +3183,11 @@ function AppInner() {
     }
     if (id === "practice") {
       return {
-        title: "Practice",
+        title: "Practice & Labs",
         items: [
-          { id: "code100", label: "Code 100", icon: Code, checked: tab === "practice" && dsaPracticeTab === "code100", onSelect: () => openPractice("code100") },
-          { id: "labs", label: "Visual labs", icon: Layers, checked: tab === "practice" && dsaPracticeTab === "labs", onSelect: () => openPractice("labs") },
+          { id: "labs", label: "Visual Labs", icon: Layers, checked: tab === "practice" && dsaPracticeTab === "labs", onSelect: () => openPractice("labs") },
+          { id: "cpplab", label: "C++ Sandbox", icon: Terminal, checked: tab === "practice" && dsaPracticeTab === "cpplab", onSelect: () => openPractice("cpplab") },
+          { id: "code100", label: "Code 100 (LeetCode)", icon: Code, checked: tab === "practice" && dsaPracticeTab === "code100", onSelect: () => openPractice("code100") },
           { id: "quizzes", label: "Quizzes", icon: ListChecks, checked: tab === "practice" && dsaPracticeTab === "quizzes", onSelect: () => openPractice("quizzes") },
           { id: "flashcards", label: "Flashcards", icon: BookOpen, checked: tab === "practice" && dsaPracticeTab === "flashcards", onSelect: () => openPractice("flashcards") },
           { id: "glossary", label: "Glossary", icon: BookText, checked: tab === "practice" && dsaPracticeTab === "glossary", onSelect: () => openPractice("glossary") },
@@ -3170,7 +3484,30 @@ function AppInner() {
           })}
         </nav>
 
-        <div className="pt-4 border-t border-[var(--border-soft)] space-y-3">
+        <div className="pt-4 border-t border-[var(--border-soft)] space-y-2.5">
+          {authUser ? (
+            <button
+              type="button"
+              onClick={() => { playSfx("tap"); setTab("profile"); }}
+              className="w-full rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)] px-3 py-2 text-left transition-colors"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-[var(--text-main)] truncate">{authUser.name || authUser.email}</span>
+                <span className="rounded px-1.5 py-0.5 text-[10px] font-mono bg-[var(--accent-primary-soft)] text-[var(--accent-primary-ink)] shrink-0">
+                  {authUser.role === "admin" ? "Admin" : "Verified"}
+                </span>
+              </div>
+              <div className="text-[11px] font-mono text-[var(--text-muted)] truncate mt-0.5">{authUser.email}</div>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => { playSfx("tap"); openAuthModal("login"); }}
+              className="w-full h-9 inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--cta-bg)] hover:bg-[var(--cta-bg-hover)] px-3 text-xs font-medium text-[var(--cta-text)] transition-colors"
+            >
+              <LogIn size={15} strokeWidth={1.6} /> Sign in / Create account
+            </button>
+          )}
           {!isStandaloneMode() && (
             <button
               type="button"
@@ -3275,9 +3612,19 @@ function AppInner() {
               <button type="button" onClick={() => { playSfx("tap"); toggleDark(); }} aria-label={dark ? "Light mode" : "Dark mode"} className="duo-btn lg:hidden w-8 h-8 sm:w-9 sm:h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] flex items-center justify-center shrink-0 text-[var(--text-muted)]">
                 {dark ? <Sun key="mob-sun" size={16} strokeWidth={1.5} className="animate-micro-icon-in" /> : <Moon key="mob-moon" size={16} strokeWidth={1.5} className="animate-micro-icon-in" />}
               </button>
-              <button type="button" onClick={() => { playSfx("tap"); setTab("manage"); }} aria-label="Manage settings" className="duo-btn lg:hidden w-8 h-8 sm:w-9 sm:h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] flex items-center justify-center shrink-0 text-[var(--text-muted)]">
+              <button type="button" onClick={() => { playSfx("tap"); setTab("manage"); }} aria-label="Settings" className="duo-btn lg:hidden w-8 h-8 sm:w-9 sm:h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] flex items-center justify-center shrink-0 text-[var(--text-muted)]">
                 <Settings size={16} strokeWidth={1.5} />
               </button>
+              {!authUser && (
+                <button type="button" onClick={() => { playSfx("tap"); openAuthModal("login"); }} aria-label="Sign in" className="duo-btn lg:hidden h-8 sm:h-9 px-2.5 rounded-lg bg-[var(--cta-bg)] text-[var(--cta-text)] text-xs font-medium inline-flex items-center gap-1 shrink-0">
+                  <LogIn size={14} strokeWidth={1.6} /> Sign in
+                </button>
+              )}
+              {isAdminUser && (
+                <button type="button" onClick={() => { playSfx("tap"); setTab("admin"); }} aria-label="Admin Dashboard" className="duo-btn lg:hidden w-8 h-8 sm:w-9 sm:h-9 rounded-lg border border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)] flex items-center justify-center shrink-0 text-[var(--accent-primary-ink)]">
+                  <ShieldCheck size={16} strokeWidth={1.6} />
+                </button>
+              )}
 
               <AnimatePresence>
                 {heartsMenuOpen && (
@@ -3346,12 +3693,15 @@ function AppInner() {
                     }}
                     onOpenTarget={handleOpenTarget}
                     onOpenCode100={handleOpenCode100}
+                    onOpenCode100Problem={handleOpenCode100Problem}
                     onOpenLabs={handleOpenLabs}
+                    onOpenCppLab={handleOpenCppLab}
+                    onAskAI={handleAskAI}
                   />
                 </motion.div>
               )}
 
-              {/* ── TAB 2: CODE 100 & PRACTICE ARENA ── */}
+              {/* ── TAB 2: PRACTICE & LABS ── */}
               {tab === "practice" && subject === "dsa" && (
                 <motion.div
                   key="practice-dsa"
@@ -3359,15 +3709,29 @@ function AppInner() {
                   initial="initial"
                   animate="animate"
                   exit="exit"
-                  className="space-y-6"
+                  className="space-y-5"
                 >
+                  <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="text-[var(--text-secondary)]">
+                      <span className="font-medium text-[var(--text-main)]">Guided practice ladder:</span> 1. See it in Visual Labs -&gt; 2. Poke it in C++ Sandbox -&gt; 3. Master patterns in Code 100
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleAskAI("I am in Practice & Labs for C++ DSA. Help me pick what to practice next based on where beginners usually start.")}
+                      className="inline-flex items-center gap-1.5 font-medium text-[var(--accent-primary-ink)] hover:underline shrink-0"
+                    >
+                      <MessageCircle size={13} /> Ask AI Mentor
+                    </button>
+                  </div>
+
                   <AppleSegmentedControl
                     layoutId="practice-subtabs-seg"
                     value={dsaPracticeTab}
                     onChange={(id) => { playSfx("tap"); setDsaPracticeTab(id); }}
                     items={[
-                      { id: "code100", label: "Code 100" },
-                      { id: "labs", label: "Visual labs", badge: VISUALIZER_COUNT },
+                      { id: "labs", label: "Visual Labs", shortLabel: "Visuals", badge: VISUALIZER_COUNT },
+                      { id: "cpplab", label: "C++ Sandbox", shortLabel: "Sandbox" },
+                      { id: "code100", label: "Code 100", shortLabel: "LeetCode" },
                       { id: "quizzes", label: "Quizzes" },
                       { id: "flashcards", label: "Flashcards" },
                       { id: "glossary", label: "Glossary", badge: GLOSSARY.length },
@@ -3380,9 +3744,17 @@ function AppInner() {
                     initial="initial"
                     animate="animate"
                   >
+                      {dsaPracticeTab === "cpplab" && (
+                        <Suspense fallback={LazyFallback}>
+                          <CppLabWorkbench playSfx={game.sound ? playSfx : null} onAskAI={handleAskAI} />
+                        </Suspense>
+                      )}
+
                       {dsaPracticeTab === "code100" && (
                         <Suspense fallback={LazyFallback}>
                           <CodingPracticeArena
+                            initialProblemId={initialCode100Id}
+                            onClearInitial={() => setInitialCode100Id(null)}
                             codingSolved={data.codingSolved || {}}
                             codingBookmarked={data.codingBookmarked || {}}
                             onToggleSolved={(pid) => {
@@ -3670,15 +4042,22 @@ function AppInner() {
                 </motion.div>
               )}
 
-              {/* ── TAB 4: AI TUTOR ── */}
+              {/* ── TAB 4: AI MENTOR ── */}
               {tab === "tutor" && (
                 <motion.div key="tab-tutor" variants={VIEW_VARIANTS} initial="initial" animate="animate" exit="exit" className="space-y-4">
                   <div>
-                    <div className="text-xs font-mono text-[var(--text-muted)]">{subjMeta.label}</div>
-                    <h1 className="font-studio text-3xl font-medium mt-1">Study buddy</h1>
-                    <p className="text-sm text-[var(--text-secondary)] mt-1">Ask anything in plain English — zero judgment, real-world examples first</p>
+                    <div className="text-xs font-mono text-[var(--text-muted)]">{subjMeta.label} · NVIDIA NIM</div>
+                    <h1 className="font-studio text-3xl font-medium mt-1">AI Mentor</h1>
+                    <p className="text-sm text-[var(--text-secondary)] mt-1">Guided plain-English explanations, LeetCode hints without spoilers, and step-by-step code help</p>
                   </div>
-                  <Tutor subjectLabel={subjMeta.label} actions={agentActions} />
+                  <Tutor
+                    subjectLabel={subjMeta.label}
+                    actions={agentActions}
+                    authUser={authUser}
+                    aiAccess={aiAccess}
+                    onOpenAuth={openAuthModal}
+                    onOpenAdmin={isAdminUser ? () => setTab("admin") : null}
+                  />
                 </motion.div>
               )}
 
@@ -3699,9 +4078,16 @@ function AppInner() {
                     <div className="flex items-center gap-4">
                       <StudioAvatarToken value={game.cosmetics.equipped.avatar || DEFAULT_AVATAR} size={56} />
                       <div className="min-w-0">
-                        <h1 className="font-studio text-2xl font-medium truncate">{data.profile?.name || "Student"}</h1>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h1 className="font-studio text-2xl font-medium truncate">{authUser?.name || data.profile?.name || "Student"}</h1>
+                          {authUser && (
+                            <span className="rounded-full border border-[var(--sem-positive-border)] bg-[var(--sem-positive-soft)] px-2 py-0.5 text-[10px] font-mono text-[var(--sem-positive)]">
+                              {authUser.role === "admin" ? "Admin" : "Verified"}
+                            </span>
+                          )}
+                        </div>
                         {game.cosmetics.equipped.title && <div className="text-xs font-mono text-[var(--accent-primary-ink)]">{game.cosmetics.equipped.title}</div>}
-                        {data.profile?.email && <div className="text-xs text-[var(--text-muted)] truncate">{data.profile.email}</div>}
+                        {authUser?.email && <div className="text-xs text-[var(--text-muted)] truncate">{authUser.email}</div>}
                       </div>
                     </div>
 
@@ -3755,13 +4141,13 @@ function AppInner() {
 
                     <div className="space-y-2">
                       <div className="text-xs font-mono text-[var(--text-muted)]">Leaderboard</div>
-                      {data.profile?.email ? <Leaderboard meKey={emailKey(data.profile.email)} /> : <JoinLeaderboard onJoin={setProfile} />}
+                      {authUser?.email ? <Leaderboard meKey={emailKey(authUser.email)} /> : <JoinLeaderboard onOpenAuth={openAuthModal} />}
                     </div>
 
-                    {data.profile?.email === ADMIN_EMAIL && (
+                    {isAdminUser && (
                       <div className="space-y-2">
                         <div className="text-xs font-mono text-[var(--sem-negative)]">Admin</div>
-                        <AdminPanel />
+                        <AdminPanel onOpenAdmin={() => setTab("admin")} />
                       </div>
                     )}
 
@@ -3819,10 +4205,13 @@ function AppInner() {
                       </div>
                     </div>
 
-                    <div className="studio-card p-4 flex gap-3">
-                      <Btn onClick={signOut}>Switch account</Btn>
-                      <Btn kind="danger" onClick={signOut}>Sign out</Btn>
-                    </div>
+                    <AccountSecurityCard
+                      authUser={authUser}
+                      aiAccess={aiAccess}
+                      onOpenAuth={openAuthModal}
+                      onSignOut={signOut}
+                      onFlash={showFlash}
+                    />
                   </motion.div>
                 );
               })()}
@@ -3864,6 +4253,26 @@ function AppInner() {
                       <label className="duo-btn inline-flex items-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] h-10 px-4 text-sm font-medium cursor-pointer transition-colors"><Upload size={16} strokeWidth={1.5} /> Restore<input type="file" accept="application/json,.json" className="hidden" onChange={(e) => { importData(e.target.files?.[0]); e.target.value = ""; }} /></label>
                     </div>
                   </div>
+                </motion.div>
+              )}
+
+              {/* ── TAB 7: ADMIN DASHBOARD ── */}
+              {tab === "admin" && (
+                <motion.div key="tab-admin" variants={VIEW_VARIANTS} initial="initial" animate="animate" exit="exit">
+                  {isAdminUser ? (
+                    <Suspense fallback={LazyFallback}>
+                      <AdminDashboard adminEmail={ADMIN_EMAIL} authUser={authUser} onAccessChanged={refreshAiAccess} />
+                    </Suspense>
+                  ) : (
+                    <div className="studio-card p-6 space-y-3">
+                      <div className="text-sm text-[var(--text-secondary)]">
+                        Sign in with an administrator account to access Admin Dashboard controls.
+                      </div>
+                      <Btn kind="primary" onClick={() => openAuthModal("login")}>
+                        <LogIn size={15} strokeWidth={1.6} /> Sign in
+                      </Btn>
+                    </div>
+                  )}
                 </motion.div>
               )}
 
@@ -3988,6 +4397,7 @@ function AppInner() {
           })}
         </div>
       </nav>
+      {authOverlay}
     </div>
   );
 }

@@ -3,17 +3,17 @@
 
 export const CPP_BASICS_SECTION = {
   id: "basics",
-  badge: "C++ 0",
+  badge: "Kickstart",
   optional: true,
-  title: "Optional Kickstart: C++ Basics & Code Glancing",
-  subtitle: "Learn variables, vectors, references, arrows & 5-second code reading from zero",
+  title: "C++17 Kickstart",
+  subtitle: "Variables, vectors, references, pointer arrows & 5-second code reading from zero",
   units: [
     {
       id: "u0",
       unitNum: 0,
       section: "basics",
       color: "teal",
-      title: "Unit 0 · C++ Basics & Code Glancing",
+      title: "C++ Syntax, Vectors & Pointers",
       subtitle: "Zero prior coding needed · 10-minute C++ kickstart",
       guidebook: {
         summary:
@@ -241,10 +241,11 @@ export const CPP_BASICS_SECTION = {
         },
         {
           id: "u0-boss",
-          title: "Unit 0 Boss: Ready for C++ DSA",
-          subtitle: "Prove you can glance and read C++17 effortlessly",
+          title: "Coding Boss: Lockers & References",
+          subtitle: "Write C++17 vector loops and in-place & swaps",
           kind: "boss",
-          xp: 35,
+          codingLabId: "u0-boss",
+          xp: 45,
           vizId: "cppglance",
           challenges: [
             {
@@ -304,16 +305,16 @@ export const CPP_BASICS_SECTION = {
 export const DSA_SECTIONS = [
   {
     id: "dsa1",
-    badge: "DSA 1",
-    title: "Section 1: DSA 1 — Foundations",
-    subtitle: "Complexity, Arrays, Searching, Sorting, Stacks, Queues & Basic Trees",
+    badge: "Core DS",
+    title: "Part 1 · Core Data Structures",
+    subtitle: "Complexity, Arrays, Binary Search, Sorting, Stack, Queue, Deque, Linked List & Trees",
     units: [
       {
         id: "u1",
         unitNum: 1,
         section: "dsa1",
         color: "emerald",
-        title: "Unit 1 · Big-O & Thinking",
+        title: "Big-O & Complexity Thinking",
         subtitle: "Complexity growth, pseudocode & invariants",
         guidebook: {
           summary:
@@ -436,9 +437,10 @@ export const DSA_SECTIONS = [
           },
           {
             id: "u1-boss",
-            title: "Unit 1 Boss Challenge",
-            subtitle: "Prove your Big-O & space complexity instincts",
+            title: "Coding Boss: O(n) Pair Lookup",
+            subtitle: "Write an O(n) unordered_set single pass in C++17",
             kind: "boss",
+            codingLabId: "u1-boss",
             xp: 50,
             vizId: "complexity",
             challenges: [
@@ -478,11 +480,11 @@ export const DSA_SECTIONS = [
         unitNum: 2,
         section: "dsa1",
         color: "sky",
-        title: "Unit 2 · Arrays & Binary Search",
-        subtitle: "Contiguous indexing, Linear vs Binary Search",
+        title: "Arrays & Binary Search",
+        subtitle: "Contiguous RAM indexing, dynamic vector growth & Binary Search",
         guidebook: {
           summary:
-            "Arrays pack elements contiguously in RAM so arr[i] computes base + i * size in O(1). When sorted, Binary Search cuts the candidate zone in half every single comparison.",
+            "Arrays pack elements contiguously in RAM so arr[i] computes base + i * size in O(1). Dynamic vectors double capacity on resize for amortized O(1) push_back, and Binary Search cuts sorted arrays in half per step.",
           mentalModels: [
             "Array indexing is instant elevator access; inserting in the middle forces everyone behind to shift right.",
             "Binary Search is flipping a dictionary open at the midpoint and tearing away the useless half.",
@@ -502,6 +504,60 @@ export const DSA_SECTIONS = [
           ],
         },
         lessons: [
+          {
+            id: "u2-l0",
+            title: "Arrays & Dynamic Vectors Under the Hood",
+            subtitle: "Contiguous O(1) indexing, middle shifts & 2x capacity doubling",
+            kind: "lesson",
+            xp: 25,
+            vizId: "arrayinternals",
+            vizPreset: "memory",
+            keyIdea: {
+              summary: "Arrays calculate address = base + index * bytes for instant O(1) reads, while std::vector doubles capacity when full so appends average O(1).",
+              invariant: "Contiguous memory guarantees O(1) random access a[i], at the cost of O(n) middle shifts.",
+              time: "O(1) read, amortized O(1) append",
+              space: "O(n) contiguous",
+            },
+            challenges: [
+              {
+                type: "predict",
+                prompt: "An int array (4 bytes per element) starts at RAM address 0x1000. Which single math operation reads a[5] in O(1)?",
+                stateBox: "addr = base + index * 4",
+                options: ["0x1000 + 5 * 4 = 0x1014", "Walk 5 pointers from index 0", "Binary search RAM slots", "Scan until value 5"],
+                answer: "0x1000 + 5 * 4 = 0x1014",
+                explain: "Contiguous storage turns any random index lookup a[i] into a single base + i * sizeof(T) calculation.",
+              },
+              {
+                type: "mcq",
+                prompt: "When a full std::vector<int> of capacity 4 executes push_back(50), what happens internally?",
+                options: [
+                  "Allocates capacity 8, copies all 4 items over, then appends 50",
+                  "Overwrites element 0",
+                  "Links a detached heap node with a pointer",
+                  "Crashes immediately",
+                ],
+                answer: "Allocates capacity 8, copies all 4 items over, then appends 50",
+                explain: "Geometric 2x growth keeps total copied elements proportional to n, making push_back amortized O(1).",
+              },
+              {
+                type: "truefalse",
+                prompt: "True or False: Inserting a new element at index 0 of a 10,000-item vector shifts all 10,000 existing items right.",
+                code: "nums.insert(nums.begin(), 99);",
+                answer: true,
+                hint: "Think of tightly packed lockers: opening slot 0 forces every neighbor to move down.",
+                explain: "Front or middle insertion into an array/vector runs in O(n) time.",
+              },
+              {
+                type: "fillblank",
+                prompt: "Pre-allocate exact capacity for 10,000 items to avoid repeated vector reallocations:",
+                codeBefore: "vector<int> a; a.",
+                codeAfter: "(10000);",
+                options: ["reserve", "sort", "pop_back", "clear"],
+                answer: "reserve",
+                explain: "a.reserve(n) allocates capacity n upfront without changing a.size().",
+              },
+            ],
+          },
           {
             id: "u2-l1",
             title: "Binary Search vs Linear Scan",
@@ -559,9 +615,10 @@ export const DSA_SECTIONS = [
           },
           {
             id: "u2-boss",
-            title: "Unit 2 Boss Challenge",
-            subtitle: "Arrays, Strings & Binary Search mastery",
+            title: "Coding Boss: Binary Search",
+            subtitle: "Code overflow-safe lo/hi searchInsert in C++17",
             kind: "boss",
+            codingLabId: "u2-boss",
             xp: 50,
             vizId: "search",
             challenges: [
@@ -606,7 +663,7 @@ export const DSA_SECTIONS = [
         unitNum: 3,
         section: "dsa1",
         color: "amber",
-        title: "Unit 3 · Sorting Fundamentals",
+        title: "Sorting Algorithms",
         subtitle: "Bubble, Selection, Insertion & Merge Sort",
         guidebook: {
           summary:
@@ -678,9 +735,10 @@ export const DSA_SECTIONS = [
           },
           {
             id: "u3-boss",
-            title: "Unit 3 Boss Challenge",
-            subtitle: "Stability, best-cases & trade-offs",
+            title: "Coding Boss: Linear Merge",
+            subtitle: "Implement the O(n + m) two-finger merge step",
             kind: "boss",
+            codingLabId: "u3-boss",
             xp: 50,
             vizId: "sorting",
             challenges: [
@@ -712,8 +770,8 @@ export const DSA_SECTIONS = [
         unitNum: 4,
         section: "dsa1",
         color: "teal",
-        title: "Unit 4 · Stacks, Queues & Linked Lists",
-        subtitle: "LIFO, FIFO, and node pointer chains",
+        title: "Stack, Queue, Deque & Linked List",
+        subtitle: "LIFO, FIFO, double-ended queues & pointer chains",
         guidebook: {
           summary:
             "Stacks enforce Last-In First-Out (LIFO) for backtracking and brackets; Queues enforce First-In First-Out (FIFO) for BFS and scheduling; Linked Lists connect scattered nodes via next pointers.",
@@ -828,10 +886,64 @@ export const DSA_SECTIONS = [
             ],
           },
           {
+            id: "u4-l3",
+            title: "Deque (Double-Ended Queue)",
+            subtitle: "O(1) push & pop from both front and back ends",
+            kind: "lesson",
+            xp: 25,
+            vizId: "stackqueue",
+            vizPreset: "deque",
+            keyIdea: {
+              summary: "std::deque combines O(1) push/pop at BOTH front and back with O(1) random indexing, powering sliding-window maximums and monotonic queues.",
+              invariant: "Both ends stay O(1) without shifting internal array blocks.",
+              time: "O(1) front/back ops",
+              space: "O(n)",
+            },
+            challenges: [
+              {
+                type: "predict",
+                prompt: "Start empty deque dq. Run push_back(10), push_front(5), push_back(20), pop_front(). Remaining order?",
+                stateBox: "push_back(10) -> push_front(5) -> push_back(20) -> pop_front()",
+                options: ["[10, 20]", "[5, 10]", "[20, 10]", "[5, 20]"],
+                answer: "[10, 20]",
+                explain: "After push_front(5) & push_back(20), dq holds [5, 10, 20]. pop_front() removes 5 leaving [10, 20].",
+              },
+              {
+                type: "mcq",
+                prompt: "Why does `std::deque<int>` beat `std::vector<int>` when you frequently call `push_front` and `pop_front`?",
+                options: [
+                  "deque updates front in O(1), while vector shifts all elements in O(n)",
+                  "deque stores integers sorted automatically",
+                  "vector forbids push_back",
+                  "deque uses zero memory",
+                ],
+                answer: "deque updates front in O(1), while vector shifts all elements in O(n)",
+                explain: "std::vector only has O(1) push/pop at the back; deque supports O(1) on both ends.",
+              },
+              {
+                type: "fillblank",
+                prompt: "Add item `x` to the LEFT front of a C++17 `deque<int> dq` in O(1):",
+                codeBefore: "dq.",
+                codeAfter: "(x);",
+                options: ["push_front", "push_top", "enqueue", "append_left"],
+                answer: "push_front",
+                explain: "std::deque provides push_front(), push_back(), pop_front(), and pop_back().",
+              },
+              {
+                type: "truefalse",
+                prompt: "True or False: A monotonic deque lets you find every k-length Sliding Window Maximum in O(n) total time.",
+                answer: true,
+                hint: "Old indices drop from the front while weaker values pop from the back.",
+                explain: "Each element enters and leaves the deque at most once, guaranteeing linear O(n) time.",
+              },
+            ],
+          },
+          {
             id: "u4-boss",
-            title: "Unit 4 Boss Challenge",
-            subtitle: "Linear ADTs under pressure",
+            title: "Coding Boss: Balanced Brackets",
+            subtitle: "Write LIFO std::stack validation in C++17",
             kind: "boss",
+            codingLabId: "u4-boss",
             xp: 50,
             vizId: "stackqueue",
             challenges: [
@@ -864,8 +976,8 @@ export const DSA_SECTIONS = [
         unitNum: 5,
         section: "dsa1",
         color: "purple",
-        title: "Unit 5 · Binary Trees & BST Basics",
-        subtitle: "Hierarchical trees, DFS orders & BST invariant",
+        title: "Trees & Binary Search Trees",
+        subtitle: "Hierarchical nodes, DFS traversals & ordered BST search",
         guidebook: {
           summary:
             "Trees organize data hierarchically. Binary Search Trees enforce left < node < right so searching drops to O(log n) when balanced.",
@@ -889,16 +1001,16 @@ export const DSA_SECTIONS = [
         lessons: [
           {
             id: "u5-l1",
-            title: "Tree Traversals & BST Basics",
-            subtitle: "Insert keys and watch In/Pre/Post order fire",
+            title: "Trees: Anatomy, Height & Traversals",
+            subtitle: "Roots, leaves & Pre / In / Post-order walks",
             kind: "lesson",
             xp: 25,
             vizId: "treebst",
             vizPreset: "traversals",
             keyIdea: {
               summary: "DFS visits left and right subtrees recursively; In-order prints a BST sorted, while Pre-order prints root first.",
-              invariant: "Left < Root < Right holds at every BST node.",
-              time: "O(n) traversal, O(h) BST search",
+              invariant: "Every node in a tree has one unique parent (except root) and zero cycles.",
+              time: "O(n) traversal",
               space: "O(h) call stack",
             },
             challenges: [
@@ -912,15 +1024,10 @@ export const DSA_SECTIONS = [
               },
               {
                 type: "mcq",
-                prompt: "What happens if you insert sorted keys [1, 2, 3, 4, 5] into an unbalanced BST?",
-                options: [
-                  "It degenerates into a right-skewed linked list with O(n) search",
-                  "It balances itself automatically",
-                  "Search remains O(log n)",
-                  "Left children fill first",
-                ],
-                answer: "It degenerates into a right-skewed linked list with O(n) search",
-                explain: "Skewed BSTs motivated self-balancing AVL and Red-Black Trees in DSA 2!",
+                prompt: "Which traversal visits children BEFORE visiting the parent node (used when deleting a tree or summing subtree sizes)?",
+                options: ["Post-order (Left -> Right -> Root)", "Pre-order", "Level-order", "Reverse In-order"],
+                answer: "Post-order (Left -> Right -> Root)",
+                explain: "Post-order resolves left and right subtrees first, then returns their results to the root.",
               },
               {
                 type: "glance",
@@ -946,11 +1053,65 @@ export const DSA_SECTIONS = [
             ],
           },
           {
+            id: "u5-l2",
+            title: "Binary Search Tree (BST) Invariant",
+            subtitle: "Search, insert & compare balanced O(log n) vs skewed O(n)",
+            kind: "lesson",
+            xp: 25,
+            vizId: "treebst",
+            vizPreset: "bst",
+            keyIdea: {
+              summary: "Every BST node enforces left subtree < node->val < right subtree, cutting half the tree per comparison just like Binary Search.",
+              invariant: "Left descendants < node->val < right descendants.",
+              time: "O(log n) balanced, O(n) skewed",
+              space: "O(h)",
+            },
+            challenges: [
+              {
+                type: "predict",
+                prompt: "Insert key 25 into BST rooted at 40 (left child 20 has right child 30). Where does 25 land?",
+                stateBox: "25 < 40 (left) -> 25 > 20 (right) -> 25 < 30 (?)",
+                options: ["Left child of 30", "Right child of 40", "Left child of 20", "Right child of 30"],
+                answer: "Left child of 30",
+                explain: "25 < 40 goes left to 20; 25 > 20 goes right to 30; 25 < 30 attaches as 30->left.",
+              },
+              {
+                type: "mcq",
+                prompt: "What happens if you insert sorted keys [1, 2, 3, 4, 5] into an unbalanced BST?",
+                options: [
+                  "It degenerates into a right-skewed linked list with O(n) search",
+                  "It balances itself automatically",
+                  "Search remains O(log n)",
+                  "Left children fill first",
+                ],
+                answer: "It degenerates into a right-skewed linked list with O(n) search",
+                explain: "Skewed BSTs motivated self-balancing AVL and Red-Black Trees in Part 2!",
+              },
+              {
+                type: "fillblank",
+                prompt: "Choose the next BST pointer step while searching for `target` iteratively:",
+                codeBefore: "root = (target < root->val) ? ",
+                codeAfter: ";",
+                options: ["root->left : root->right", "root->right : root->left", "nullptr : root", "root : nullptr"],
+                answer: "root->left : root->right",
+                explain: "Smaller targets belong strictly in the left subtree; larger ones go right.",
+              },
+              {
+                type: "truefalse",
+                prompt: "True or False: Finding the minimum key in any non-empty BST simply follows `left` pointers until `node->left == nullptr`.",
+                answer: true,
+                hint: "Smallest values always sit as far left as possible.",
+                explain: "Every left child is smaller than its parent, so the leftmost node holds the minimum value.",
+              },
+            ],
+          },
+          {
             id: "u5-boss",
-            title: "DSA 1 Finale Boss",
-            subtitle: "Ready to advance into DSA 2?",
+            title: "Coding Boss: Trees & BST",
+            subtitle: "Code TreeNode* maxDepth & BST target search",
             kind: "boss",
-            xp: 50,
+            codingLabId: "u5-boss",
+            xp: 60,
             vizId: "treebst",
             vizPreset: "bst",
             challenges: [
@@ -981,16 +1142,16 @@ export const DSA_SECTIONS = [
   // ══════════════════════════════════════════════════════════════════════════════
   {
     id: "dsa2",
-    badge: "DSA 2",
-    title: "Section 2: DSA 2 — Advanced",
-    subtitle: "Modules I–V: Array Optimization, Advanced LL, AVL/Heaps, Hashing & Graph Algorithms",
+    badge: "Advanced & Systems",
+    title: "Part 2 · Patterns, Graphs & Systems DS",
+    subtitle: "Array Patterns, Pointer Surgery, Balanced Trees & Heaps, Hash Map/Set, Graphs & Systems DS",
     units: [
       {
         id: "u6",
         unitNum: 6,
         section: "dsa2",
         color: "emerald",
-        title: "Unit 6 · Module I: Array Optimization",
+        title: "Array Patterns: Two Pointers, Window & Kadane",
         subtitle: "Two-Pointer, Sliding Window, Prefix/Suffix/Diff Arrays & Kadane's",
         guidebook: {
           summary:
@@ -1251,10 +1412,11 @@ export const DSA_SECTIONS = [
           },
           {
             id: "u6-boss",
-            title: "Module I Boss: Array Optimization",
-            subtitle: "Synthesize Two-Pointer, Window, Prefix & Kadane's",
+            title: "Coding Boss: Kadane & Window",
+            subtitle: "Write Kadane's DP & O(1) sliding window in C++17",
             kind: "boss",
-            xp: 50,
+            codingLabId: "u6-boss",
+            xp: 55,
             vizId: "twopointer",
             challenges: [
               {
@@ -1293,7 +1455,7 @@ export const DSA_SECTIONS = [
         unitNum: 7,
         section: "dsa2",
         color: "sky",
-        title: "Unit 7 · Module II: Advanced Linked Lists",
+        title: "Linked List Pointer Surgery",
         subtitle: "Merge, Reverse, K-Group, Floyd's Cycle Detection & Removal, Fast/Slow",
         guidebook: {
           summary:
@@ -1509,10 +1671,11 @@ export const DSA_SECTIONS = [
           },
           {
             id: "u7-boss",
-            title: "Module II Boss: Pointer Surgery",
-            subtitle: "Cycle removal, rotations & k-groups",
+            title: "Coding Boss: Pointer Surgery",
+            subtitle: "Code 3-pointer in-place ListNode* reversal",
             kind: "boss",
-            xp: 50,
+            codingLabId: "u7-boss",
+            xp: 55,
             vizId: "advll",
             vizPreset: "floyd",
             challenges: [
@@ -1544,7 +1707,7 @@ export const DSA_SECTIONS = [
         unitNum: 8,
         section: "dsa2",
         color: "purple",
-        title: "Unit 8 · Module III: Advanced Trees & Heaps",
+        title: "Balanced Trees & Heaps",
         subtitle: "Call-Stack Traversals, BST 3-Case Delete, AVL/Red-Black & Heaps/HeapSort",
         guidebook: {
           summary:
@@ -1737,11 +1900,12 @@ export const DSA_SECTIONS = [
           },
           {
             id: "u8-boss",
-            title: "Module III Boss: Trees & Heaps",
-            subtitle: "BST deletion, AVL vs Red-Black & Heapify",
+            title: "Coding Boss: Min-Heap Kth",
+            subtitle: "Code size-k priority_queue streaming top-k",
             kind: "boss",
-            xp: 50,
-            vizId: "balanced",
+            codingLabId: "u8-boss",
+            xp: 55,
+            vizId: "heap",
             challenges: [
               {
                 type: "mcq",
@@ -1766,8 +1930,8 @@ export const DSA_SECTIONS = [
         unitNum: 9,
         section: "dsa2",
         color: "amber",
-        title: "Unit 9 · Module IV: Hashing & Graph Representation",
-        subtitle: "Probing vs Chaining, Adjacency Matrix vs List",
+        title: "Hash Map, Hash Set & Graph Representation",
+        subtitle: "Probing vs Chaining, O(1) Hash Sets & Graph Matrices/Lists",
         guidebook: {
           summary:
             "Module IV covers O(1) Hash Tables under collisions (Linear Probing, Quadratic Probing, Separate Chaining) and choosing between Adjacency Matrices and Adjacency Lists for Directed, Undirected, and Weighted graphs.",
@@ -1801,7 +1965,7 @@ export const DSA_SECTIONS = [
         lessons: [
           {
             id: "u9-l1",
-            title: "Hashing & Collision Handling",
+            title: "Hash Map & Collision Handling",
             subtitle: "Compare Linear Probing, Quadratic Probing & Chaining",
             kind: "lesson",
             xp: 25,
@@ -1843,6 +2007,52 @@ export const DSA_SECTIONS = [
                 answer: false,
                 hint: "unordered_map hashes keys into buckets for O(1) lookup.",
                 explain: "`unordered_map` uses hashes (unsorted O(1) average), while `std::map` keeps keys sorted in O(log n).",
+              },
+            ],
+          },
+          {
+            id: "u9-l1b",
+            title: "Hash Set: O(1) Membership & Deduplication",
+            subtitle: "Store unique keys in unordered_set with instant .count() checks",
+            kind: "lesson",
+            xp: 25,
+            vizId: "hashing",
+            vizPreset: "hashset",
+            keyIdea: {
+              summary: "A Hash Set stores only keys (no mapped values), rejecting duplicates and answering membership tests in O(1) expected time.",
+              invariant: "Every distinct key appears at most once across all buckets.",
+              time: "O(1) expected insert/erase/count",
+              space: "O(n)",
+            },
+            challenges: [
+              {
+                type: "predict",
+                prompt: "Insert [14, 21, 14, 7, 21] into an empty `unordered_set<int> s`. Final `s.size()`?",
+                stateBox: "Duplicates 14 and 21 inserted twice",
+                options: ["3", "5", "2", "1"],
+                answer: "3",
+                explain: "Only unique keys {14, 21, 7} remain in the Hash Set.",
+              },
+              {
+                type: "fillblank",
+                prompt: "Check in C++17 whether `seen.insert(x)` added a brand-new key (false means `x` was already present):",
+                codeBefore: "if (!seen.insert(x).",
+                codeAfter: ") return true; // duplicate found!",
+                options: ["second", "first", "front", "size"],
+                answer: "second",
+                explain: "unordered_set::insert returns pair<iterator, bool>, where .second is true only on new insertions.",
+              },
+              {
+                type: "mcq",
+                prompt: "When should you pick `unordered_set<int>` over `unordered_map<int, int>`?",
+                options: [
+                  "When you only need yes/no membership or uniqueness (no extra value per key)",
+                  "When you need keys kept sorted",
+                  "When storing key -> index pairs",
+                  "When looking up by integer index",
+                ],
+                answer: "When you only need yes/no membership or uniqueness (no extra value per key)",
+                explain: "unordered_set avoids wasting memory on dummy values when tracking visited/seen items.",
               },
             ],
           },
@@ -1895,11 +2105,12 @@ export const DSA_SECTIONS = [
           },
           {
             id: "u9-boss",
-            title: "Module IV Boss: Hashing & Graphs",
-            subtitle: "Space trade-offs & collision mastery",
+            title: "Coding Boss: Hash Map Two Sum",
+            subtitle: "Write O(n) unordered_map complement lookup",
             kind: "boss",
-            xp: 50,
-            vizId: "graphrep",
+            codingLabId: "u9-boss",
+            xp: 55,
+            vizId: "hashing",
             challenges: [
               {
                 type: "mcq",
@@ -1929,7 +2140,7 @@ export const DSA_SECTIONS = [
         unitNum: 10,
         section: "dsa2",
         color: "teal",
-        title: "Unit 10 · Module V: Graph Algorithms",
+        title: "Graph Algorithms: BFS, DFS, Shortest Path & MST",
         subtitle: "BFS, DFS, Connected Components, Dijkstra, Bellman-Ford, Kruskal & Prim",
         guidebook: {
           summary:
@@ -2086,10 +2297,11 @@ export const DSA_SECTIONS = [
           },
           {
             id: "u10-boss",
-            title: "DSA 2 Grand Boss Challenge",
-            subtitle: "Complete Module V & DSA 2 mastery",
+            title: "Coding Boss: Graph BFS Shortest Path",
+            subtitle: "Build adjacency list & shortest path BFS in C++17",
             kind: "boss",
-            xp: 50,
+            codingLabId: "u10-boss",
+            xp: 75,
             vizId: "graphalgo",
             vizPreset: "mst",
             challenges: [
@@ -2119,6 +2331,257 @@ export const DSA_SECTIONS = [
                 options: ["-2", "0", "2", "-4"],
                 answer: "-2",
                 explain: "2 + (-4) = -2 improves dist[v] from 0 to -2.",
+              },
+            ],
+          },
+        ],
+      },
+      {
+        id: "u11",
+        unitNum: 11,
+        section: "dsa2",
+        color: "emerald",
+        title: "Systems Data Structures",
+        subtitle: "Trie, Disjoint Set (Union-Find), Bloom Filter & LRU Cache",
+        guidebook: {
+          summary:
+            "Production software and senior coding interviews rely on four specialized structures beyond basic arrays and trees: Trie (prefix autocomplete), Union-Find (dynamic connectivity), Bloom Filter (compact probabilistic filtering), and LRU Cache (O(1) bounded eviction).",
+          mentalModels: [
+            "Trie = branching letter hallways sharing common word prefixes so lookup depends only on word length L.",
+            "Union-Find = nametag groups where Path Compression points every member directly at their group leader.",
+            "Bloom Filter = k stamped UV spots on a tiny bit array: 0 guarantees absence, all 1s means probably present.",
+            "LRU Cache = unordered_map (O(1) lookup) + doubly linked list (O(1) move-to-front and tail eviction).",
+          ],
+          comparisonTable: {
+            headers: ["Structure", "Primary Op", "Time", "Signature Trade-off"],
+            rows: [
+              ["Trie", "Prefix / word lookup", "O(L)", "Fast prefix scan vs pointer RAM per char"],
+              ["Disjoint Set", "find(x) / unite(a,b)", "O(α(n)) ≈ O(1)", "Dynamic connectivity without storing edges"],
+              ["Bloom Filter", "add / mightContain", "O(k hashes)", "~10 bits/item, 0% false negatives, small FP%"],
+              ["LRU Cache", "get(k) / put(k,v)", "O(1) worst-case", "Exact recency eviction via map + list"],
+            ],
+          },
+          labProblems: [
+            "LeetCode 208: Implement Trie (Prefix Tree)",
+            "LeetCode 323 / 547: Connected Components via Union-Find",
+            "LeetCode 146: LRU Cache (Hash Map + Doubly Linked List)",
+          ],
+          references: [
+            { label: "VisuAlgo: Union-Find Disjoint Sets", url: "https://visualgo.net/en/ufds" },
+            { label: "LeetCode 208: Implement Trie", url: "https://leetcode.com/problems/implement-trie-prefix-tree/" },
+            { label: "LeetCode 146: LRU Cache", url: "https://leetcode.com/problems/lru-cache/" },
+          ],
+        },
+        lessons: [
+          {
+            id: "u11-l1",
+            title: "Trie (Prefix Tree)",
+            subtitle: "Walk character-by-character branches for O(L) prefix search",
+            kind: "lesson",
+            xp: 25,
+            vizId: "trie",
+            vizPreset: "search",
+            keyIdea: {
+              summary: "A Trie splits keys one character per edge so words like 'car' and 'card' share nodes up to 'r', with isEnd marking real complete words.",
+              invariant: "Every path from root of length d represents one exact prefix of length d.",
+              time: "O(L) insert/search",
+              space: "O(total chars * alphabet)",
+            },
+            challenges: [
+              {
+                type: "predict",
+                prompt: "Insert 'cat', 'car', 'card' into an empty Trie. How many nodes represent the shared 'ca' prefix?",
+                stateBox: "root -> 'c' -> 'a' -> ('t', 'r' -> 'd')",
+                options: ["2 shared nodes ('c' and 'a')", "6 duplicate nodes", "1 root only", "3 separate trees"],
+                answer: "2 shared nodes ('c' and 'a')",
+                explain: "Shared prefixes fold into one branch, saving memory and enabling instant autocomplete.",
+              },
+              {
+                type: "mcq",
+                prompt: "If only 'card' was inserted, why does `search(\"car\")` return false while `startsWith(\"car\")` returns true?",
+                options: [
+                  "The node at 'r' has isEnd == false",
+                  "The Trie deleted 'r'",
+                  "startsWith only checks the first letter",
+                  "Hashing collided on 'r'",
+                ],
+                answer: "The node at 'r' has isEnd == false",
+                explain: "Every Trie node tracks `bool isEnd` so partial prefixes aren't mistaken for whole inserted words.",
+              },
+              {
+                type: "fillblank",
+                prompt: "Map lowercase ASCII character `c` (`'a'..'z'`) to child array index `0..25` in C++17:",
+                codeBefore: "int idx = ",
+                codeAfter: ";",
+                options: ["c - 'a'", "c - 0", "c + 'a'", "(int)c % 10"],
+                answer: "c - 'a'",
+                explain: "Subtracting 'a' converts 'a'->0, 'b'->1, ..., 'z'->25 cleanly.",
+              },
+              {
+                type: "truefalse",
+                prompt: "True or False: Looking up a 5-letter word in a Trie of 10,000,000 dictionary words still visits at most 5 edges.",
+                answer: true,
+                hint: "Lookup cost depends on query word length L, not total dictionary size N.",
+                explain: "Trie lookup is O(L), completely independent of how many other words live in the Trie.",
+              },
+            ],
+          },
+          {
+            id: "u11-l2",
+            title: "Disjoint Set (Union-Find)",
+            subtitle: "Merge dynamic groups & flatten chains via Path Compression",
+            kind: "lesson",
+            xp: 25,
+            vizId: "unionfind",
+            keyIdea: {
+              summary: "Represent disjoint sets in a flat parent[] array. Pairing Union by Rank with Path Compression shrinks find() & unite() to O(α(n)) ≈ O(1).",
+              invariant: "A node is its set's leader iff parent[x] == x.",
+              time: "O(α(n)) amortized",
+              space: "O(n)",
+            },
+            challenges: [
+              {
+                type: "predict",
+                prompt: "Before Path Compression, 4 points to 5 and 5 points to root 0. After calling `find(4)`, what does `parent[4]` store?",
+                stateBox: "parent[4] = find(parent[4])",
+                options: ["0 (points directly to root)", "5", "4", "-1"],
+                answer: "0 (points directly to root)",
+                explain: "Path Compression rewires every visited node along the chain straight to the root leader.",
+              },
+              {
+                type: "codeblocks",
+                prompt: "Build the recursive Path Compression `find(int x)` one-liner:",
+                tokens: ["int find(int x) {", "if (parent[x] == x) return x;", "return parent[x] = find(parent[x]); }"],
+                answerTokens: ["int find(int x) {", "if (parent[x] == x) return x;", "return parent[x] = find(parent[x]); }"],
+                explain: "Assigning parent[x] = find(parent[x]) compresses the path on the recursive unwind.",
+              },
+              {
+                type: "mcq",
+                prompt: "During Kruskal's MST, how does Union-Find reject an edge `(u, v)` that would create a cycle?",
+                options: [
+                  "find(u) == find(v) proves u and v already share a component",
+                  "rank[u] > rank[v]",
+                  "u + v == 0",
+                  "Running full DFS per edge",
+                ],
+                answer: "find(u) == find(v) proves u and v already share a component",
+                explain: "Equal roots mean u and v are already connected, so adding edge (u, v) would form a cycle.",
+              },
+            ],
+          },
+          {
+            id: "u11-l3",
+            title: "Bloom Filter (Probabilistic Set)",
+            subtitle: "Bit-array hash probes: 0% false negatives in tiny RAM",
+            kind: "lesson",
+            xp: 25,
+            vizId: "bloomfilter",
+            keyIdea: {
+              summary: "Flip k hashed bit slots to 1 per inserted key without saving the key itself. Any 0 bit guarantees absence; all 1s means possibly present.",
+              invariant: "Bits only flip 0 -> 1 on insert (standard Bloom filters never report false negatives).",
+              time: "O(k) per op",
+              space: "O(m) bits (tiny)",
+            },
+            challenges: [
+              {
+                type: "predict",
+                prompt: "For query `'zebra'`, the 3 hash bits hit indices [2, 9, 14] and `bits[9] == 0`. What do we know with 100% certainty?",
+                stateBox: "bits[2]=1, bits[9]=0, bits[14]=1",
+                options: [
+                  "'zebra' was NEVER inserted",
+                  "'zebra' is definitely inside",
+                  "False positive occurred",
+                  "We must rehash the whole array",
+                ],
+                answer: "'zebra' was NEVER inserted",
+                explain: "If 'zebra' had been inserted, bits[9] would have been flipped to 1. Zero false negatives!",
+              },
+              {
+                type: "mcq",
+                prompt: "Why can a Bloom Filter falsely say 'probably present' for an item never inserted?",
+                options: [
+                  "Other inserted keys happened to flip all k of the query's bit slots to 1",
+                  "Bits randomly flip to 1 over time",
+                  "It deletes keys automatically",
+                  "It uses a sorted array",
+                ],
+                answer: "Other inserted keys happened to flip all k of the query's bit slots to 1",
+                explain: "Bit collisions create false positives, tunable via bit-array size m and hash count k.",
+              },
+              {
+                type: "truefalse",
+                prompt: "True or False: You can safely delete a single key from a standard 1-bit-per-slot Bloom Filter by setting its k bits back to 0.",
+                answer: false,
+                hint: "What if another inserted key shares one of those bit positions?",
+                explain: "Zeroing shared bits could break other keys and create illegal false negatives!",
+              },
+            ],
+          },
+          {
+            id: "u11-l4",
+            title: "LRU Cache (Hash Map + Doubly Linked List)",
+            subtitle: "Combine O(1) key lookup with O(1) recency reordering",
+            kind: "lesson",
+            xp: 30,
+            vizId: "lrulab",
+            keyIdea: {
+              summary: "Pair an unordered_map (key -> list iterator) with a doubly linked list ordered from most-recent (front) to least-recent (back) for O(1) get, put, and eviction.",
+              invariant: "Front holds the newest touched key; back holds the exact eviction victim when capacity overflows.",
+              time: "O(1) get & put",
+              space: "O(capacity)",
+            },
+            challenges: [
+              {
+                type: "predict",
+                prompt: "Capacity = 2. Cache order (MRU -> LRU) is [B, A]. Call `get(A)` (hit), then `put(C)`. Which key gets evicted?",
+                stateBox: "get(A) refreshes A -> order becomes [A, B]",
+                options: ["B", "A", "C", "None"],
+                answer: "B",
+                explain: "get(A) promotes A to MRU front, making B the new LRU victim when C arrives.",
+              },
+              {
+                type: "mcq",
+                prompt: "Why does an O(1) LRU Cache require BOTH a Hash Map and a Doubly Linked List?",
+                options: [
+                  "Hash Map finds any key in O(1); Doubly Linked List moves/evicts nodes in O(1) via splice",
+                  "Arrays move elements in O(1) when promoting",
+                  "Singly linked list can delete middle nodes in O(1) without prev",
+                  "Heaps track exact insertion recency in O(1)",
+                ],
+                answer: "Hash Map finds any key in O(1); Doubly Linked List moves/evicts nodes in O(1) via splice",
+                explain: "Map handles O(1) lookup by key; doubly linked list handles O(1) relinking without shifting.",
+              },
+              {
+                type: "fillblank",
+                prompt: "In C++17 `std::list`, move existing node iterator `it` to the front in O(1) without reallocating:",
+                codeBefore: "order.",
+                codeAfter: "(order.begin(), order, it);",
+                options: ["splice", "sort", "resize", "binary_search"],
+                answer: "splice",
+                explain: "std::list::splice relinks list node pointers in strict O(1) time and keeps iterators valid!",
+              },
+            ],
+          },
+          {
+            id: "u11-boss",
+            title: "Coding Boss: Trie & LRU Cache",
+            subtitle: "Build class Trie and O(1) class LRUCache in C++17",
+            kind: "boss",
+            codingLabId: "u11-boss",
+            xp: 80,
+            vizId: "trie",
+            challenges: [
+              {
+                type: "mcq",
+                prompt: "Which two STL structures implement C++17 O(1) LRUCache cleanly?",
+                options: [
+                  "list<pair<int,int>> + unordered_map<int, list<pair<int,int>>::iterator>",
+                  "vector<int> + priority_queue<int>",
+                  "stack<int> + set<int>",
+                  "Two sorted arrays",
+                ],
+                answer: "list<pair<int,int>> + unordered_map<int, list<pair<int,int>>::iterator>",
+                explain: "list::splice gives O(1) promotion while unordered_map stores stable list iterators.",
               },
             ],
           },

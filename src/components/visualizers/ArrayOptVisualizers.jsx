@@ -361,7 +361,7 @@ export function SlidingWindowViz({ initialMode = "fixed" }) {
                 type="button"
                 onClick={() => setK(kv)}
                 className={`px-2.5 py-1 rounded-lg font-mono border ${
-                  k === kv ? "bg-[#58CC02] text-white border-[#46A302]" : "bg-white dark:bg-[#1B2B33] border-stone-200 dark:border-[#2B3F4A]"
+                  k === kv ? "bg-[var(--cta-bg)] text-[var(--cta-text)] border-transparent" : "bg-[var(--bg-surface)] text-[var(--text-main)] border-[var(--border-soft)]"
                 }`}
               >
                 {kv}
@@ -377,7 +377,7 @@ export function SlidingWindowViz({ initialMode = "fixed" }) {
                 type="button"
                 onClick={() => setStr(s)}
                 className={`px-2.5 py-1 rounded-lg font-mono border ${
-                  str === s ? "bg-[#1CB0F6] text-white border-[#1899D6]" : "bg-white dark:bg-[#1B2B33] border-stone-200 dark:border-[#2B3F4A]"
+                  str === s ? "bg-[var(--accent-primary)] text-white border-transparent" : "bg-[var(--bg-surface)] text-[var(--text-main)] border-[var(--border-soft)]"
                 }`}
               >
                 {s}
@@ -420,7 +420,7 @@ export function SlidingWindowViz({ initialMode = "fixed" }) {
                       ? "bg-[#58CC02] text-white border-[#46A302] scale-105"
                       : inWin
                       ? "bg-teal-50 dark:bg-teal-950/50 border-[#00CD9C] text-teal-800 dark:text-teal-200 scale-105"
-                      : "bg-white dark:bg-[#22343D] border-stone-200 dark:border-[#2B3F4A] text-stone-500 dark:text-slate-400"
+                      : "bg-[var(--bg-surface)] border-[var(--border-soft)] text-[var(--text-secondary)]"
                   }`}
                 >
                   {val}
@@ -564,8 +564,8 @@ export function PrefixSuffixViz({ initialMode = "prefix" }) {
                 }}
                 className={`px-2.5 py-1 rounded-lg font-mono border ${
                   qL === l && qR === r
-                    ? "bg-[#58CC02] text-white border-[#46A302]"
-                    : "bg-white dark:bg-[#1B2B33] border-stone-200 dark:border-[#2B3F4A]"
+                    ? "bg-[var(--cta-bg)] text-[var(--cta-text)] border-transparent"
+                    : "bg-[var(--bg-surface)] text-[var(--text-main)] border-[var(--border-soft)]"
                 }`}
               >
                 [{l}..{r}]
@@ -602,7 +602,7 @@ export function PrefixSuffixViz({ initialMode = "prefix" }) {
                       ? "bg-[#58CC02]/20 border-[#58CC02] text-stone-900 dark:text-white"
                       : isAct
                       ? "bg-amber-100 dark:bg-amber-900/50 border-[#FFC800] text-amber-900 dark:text-amber-100"
-                      : "bg-white dark:bg-[#22343D] border-stone-200 dark:border-[#2B3F4A] text-stone-700 dark:text-slate-200"
+                      : "bg-[var(--bg-surface)] border-[var(--border-soft)] text-[var(--text-main)]"
                   }`}
                 >
                   <span>{v}</span>

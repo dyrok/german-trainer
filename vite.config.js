@@ -3,6 +3,14 @@ import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   plugins: [react()],
+  server: {
+    proxy: {
+      "/api": {
+        target: "http://127.0.0.1:8787",
+        changeOrigin: true,
+      },
+    },
+  },
   build: {
     target: "es2020",
     chunkSizeWarningLimit: 600,
@@ -10,6 +18,9 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes("node_modules")) {
+            if (id.includes("@codemirror") || id.includes("@lezer")) {
+              return "vendor-codemirror";
+            }
             if (id.includes("react-dom") || id.includes("/react/") || id.includes("scheduler")) {
               return "vendor-react";
             }
@@ -45,6 +56,13 @@ export default defineConfig({
           }
           if (id.includes("/src/data/fromScratchLessons")) {
             return "data-scratch";
+          }
+          if (
+            id.includes("/src/data/cppBossLabs") ||
+            id.includes("/src/data/code100Harnesses") ||
+            id.includes("/src/data/harnesses")
+          ) {
+            return "data-harnesses";
           }
           if (id.endsWith("/src/data.js")) {
             return "data-core";

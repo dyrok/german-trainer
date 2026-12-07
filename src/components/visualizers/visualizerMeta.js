@@ -1,11 +1,12 @@
-export const VISUALIZER_COUNT = 22;
+export const VISUALIZER_COUNT = 26;
 
 export const VISUALIZER_LABELS = {
   cppglance: "Coding symbols decoded",
   complexity: "How fast does work grow",
+  arrayinternals: "Contiguous lockers & 2x growth",
   search: "Phonebook halving vs page-by-page",
   sorting: "Tidying messy cards",
-  stackqueue: "Plate stacks vs coffee lines",
+  stackqueue: "Plate stacks, lines & two-door buses",
   linkedlist: "Scavenger-hunt chains",
   twopointer: "Two friends closing in",
   slidingwindow: "The moving picture frame",
@@ -15,9 +16,12 @@ export const VISUALIZER_LABELS = {
   treebst: "Sorted family trees",
   balanced: "Self-leveling trees",
   heap: "ER triage priority board",
-  hashing: "Magic coat-check hooks",
+  hashing: "Magic coat-check hooks & sets",
   graphrep: "Giant map grid vs address book",
   graphalgo: "Coffee ripples and GPS routes",
+  trie: "Shared-prefix word tree",
+  unionfind: "Friend circles & path compression",
+  bloomfilter: "Tiny bit-filter membership check",
   promptlab: "Clear AI recipes & safety gates",
   sepmlab: "Dinner-party bottlenecks",
   mllab: "Pattern learning vs cramming",

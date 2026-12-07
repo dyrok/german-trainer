@@ -1,13 +1,17 @@
-import React, { useState, useMemo, useDeferredValue, useEffect, useRef } from "react";
+import React, { useState, useMemo, useDeferredValue, useEffect, useRef, useCallback } from "react";
 import { AnimatePresence, motion, useMotionValue, useTransform } from "framer-motion";
 import {
   Search, Check, Star, ExternalLink, Lightbulb, Layers, Code2,
   Copy, ArrowLeft, ChevronLeft, ChevronRight, Shuffle, MessageCircle,
 } from "lucide-react";
 import { CODING_PROBLEMS, PROBLEM_CATEGORIES } from "../../data/codingProblems.js";
+import { getCode100Harness } from "../../data/code100Harnesses.js";
+import { judgeCppProblem, loadCodeDraft, saveCodeDraft, clearCodeDraft } from "../../utils/cppLabApi.js";
 import { AnimatedPseudocode } from "./AnimatedPseudocode.jsx";
+import { JudgeServerBanner } from "./JudgeServerBanner.jsx";
+import { CppJudgePanel } from "./CppJudgePanel.jsx";
 import { DuoBtn, DuoProgressBar } from "../duolingo/Mascot.jsx";
-import { CppBlock, detectCppStlTags } from "../duolingo/CppCode.jsx";
+import { CppBlock, detectCppStlTags, InlineCodeText } from "../duolingo/CppCode.jsx";
 import { AppleSegmentedControl, useLongPressMenu } from "../duolingo/ApplePrimitives.jsx";
 import { VIEW_VARIANTS, APPLE_SPRING_SNAPPY } from "../../utils/appleMotion.js";
 
@@ -133,6 +137,8 @@ const ProblemRow = React.memo(function ProblemRow({ p, solved, star, onOpen, onT
 });
 
 export const CodingPracticeArena = React.memo(function CodingPracticeArena({
+  initialProblemId = null,
+  onClearInitial,
   codingSolved = {},
   codingBookmarked = {},
   onToggleSolved,
@@ -143,6 +149,7 @@ export const CodingPracticeArena = React.memo(function CodingPracticeArena({
   const [category, setCategory] = useState("All");
   const [difficulty, setDifficulty] = useState("All");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [guidedOrder, setGuidedOrder] = useState(true);
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
   const [activeId, setActiveId] = useState(null);
@@ -151,6 +158,9 @@ export const CodingPracticeArena = React.memo(function CodingPracticeArena({
   const [lang, setLang] = useState("cpp");
   const [copied, setCopied] = useState(false);
   const [renderLimit, setRenderLimit] = useState(25);
+  const [editorCode, setEditorCode] = useState("");
+  const [judgeRes, setJudgeRes] = useState(null);
+  const [judging, setJudging] = useState(false);
   const { bindMenu, menuNode } = useLongPressMenu();
 
   const { solvedCount, hrSolved, lcSolved } = useMemo(() => {
@@ -169,7 +179,7 @@ export const CodingPracticeArena = React.memo(function CodingPracticeArena({
 
   const filtered = useMemo(() => {
     const q = deferredQuery.trim().toLowerCase();
-    return CODING_PROBLEMS.filter((p) => {
+    const list = CODING_PROBLEMS.filter((p) => {
       if (platform !== "all" && p.platform !== platform) return false;
       if (category !== "All" && p.category !== category) return false;
       if (difficulty !== "All" && p.difficulty !== difficulty) return false;
@@ -179,7 +189,29 @@ export const CodingPracticeArena = React.memo(function CodingPracticeArena({
       if (q && !(p.title + " " + p.topic + " " + p.pattern + " #" + p.num).toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [platform, category, difficulty, statusFilter, deferredQuery, codingSolved, codingBookmarked]);
+    if (guidedOrder) {
+      return [...list].sort((a, b) => {
+        const diffRank = (d) => (d === "Easy" ? 0 : d === "Medium" ? 1 : 2);
+        return diffRank(a.difficulty) - diffRank(b.difficulty);
+      });
+    }
+    return list;
+  }, [platform, category, difficulty, statusFilter, deferredQuery, codingSolved, codingBookmarked, guidedOrder]);
+
+  useEffect(() => {
+    if (!initialProblemId) return;
+    const prob = CODING_PROBLEMS.find((x) => x.id === initialProblemId);
+    if (prob) {
+      const hSpec = getCode100Harness(prob.id);
+      const fallback = hSpec?.starterCode || prob?.hint3?.cpp || "";
+      setActiveId(prob.id);
+      setHintLevel(0);
+      setCopied(false);
+      setJudgeRes(null);
+      setEditorCode(loadCodeDraft(`c100_${prob.id}`, fallback));
+      onClearInitial && onClearInitial();
+    }
+  }, [initialProblemId, onClearInitial]);
 
   // Progressively hydrate rows past the first 25 across idle animation frames so opening Code 100 never drops a frame
   useEffect(() => {
@@ -194,10 +226,33 @@ export const CodingPracticeArena = React.memo(function CodingPracticeArena({
   const visibleRows = filtered.length > renderLimit ? filtered.slice(0, renderLimit) : filtered;
 
   const openProblem = (id) => {
+    const prob = CODING_PROBLEMS.find((x) => x.id === id);
+    const hSpec = getCode100Harness(id);
+    const fallback = hSpec?.starterCode || prob?.hint3?.cpp || "";
     setActiveId(id);
     setHintLevel(0);
     setCopied(false);
+    setJudgeRes(null);
+    setEditorCode(loadCodeDraft(`c100_${id}`, fallback));
   };
+
+  const handleEditorChange = useCallback(
+    (next) => {
+      setEditorCode(next);
+      if (activeId) saveCodeDraft(`c100_${activeId}`, next);
+    },
+    [activeId]
+  );
+
+  const handleResetStarter = useCallback(() => {
+    if (!activeId) return;
+    const hSpec = getCode100Harness(activeId);
+    const prob = CODING_PROBLEMS.find((x) => x.id === activeId);
+    const fallback = hSpec?.starterCode || prob?.hint3?.cpp || "";
+    clearCodeDraft(`c100_${activeId}`);
+    setEditorCode(fallback);
+    setJudgeRes(null);
+  }, [activeId]);
 
   const pickRandomUnsolved = () => {
     const pool = CODING_PROBLEMS.filter((p) => !codingSolved[p.id]);
@@ -219,6 +274,25 @@ export const CodingPracticeArena = React.memo(function CodingPracticeArena({
     const prevP = idx > 0 ? filtered[idx - 1] : null;
     const nextP = idx >= 0 && idx < filtered.length - 1 ? filtered[idx + 1] : null;
     const codeText = lang === "cpp" ? p.hint3.cpp : p.hint3.python;
+    const hSpec = getCode100Harness(p.id);
+
+    const runCode100Judge = async (mode) => {
+      if (!hSpec) return null;
+      setJudging(true);
+      const res = await judgeCppProblem({
+        problemId: p.id,
+        code: editorCode,
+        mode,
+        harness: hSpec.harness,
+        tests: hSpec.tests,
+      });
+      setJudgeRes(res);
+      setJudging(false);
+      if (mode === "submit" && res.verdict === "Accepted" && !isSolved) {
+        onToggleSolved && onToggleSolved(p.id);
+      }
+      return res;
+    };
 
     const copyCode = async () => {
       try {
@@ -264,8 +338,10 @@ export const CodingPracticeArena = React.memo(function CodingPracticeArena({
           </div>
         </div>
 
+        <JudgeServerBanner />
+
         {/* Problem Header Card */}
-        <div className="studio-card p-6 space-y-4">
+        <div className="studio-card p-5 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center gap-2">
             <span className="studio-keycap studio-keycap-accent h-6 px-2 text-[11px] font-medium">
               {p.platform === "hackerrank" ? `HackerRank #${p.num}` : `LeetCode #${p.num}`}
@@ -300,7 +376,18 @@ export const CodingPracticeArena = React.memo(function CodingPracticeArena({
 
           <div className="space-y-2">
             <h2 className="font-studio text-2xl font-medium text-[var(--text-main)] leading-snug">{p.title}</h2>
-            <p className="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">{p.summary}</p>
+            <p className="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
+              <InlineCodeText text={p.summary} />
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)]/50 px-4 py-3 text-xs space-y-1">
+            <div className="font-mono text-[var(--accent-primary-ink)] font-medium">
+              Pattern signal: {p.pattern}
+            </div>
+            <div className="text-[var(--text-secondary)]">
+              <strong className="text-[var(--text-main)]">How to spot &amp; start:</strong> {p.hint1}
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -312,6 +399,22 @@ export const CodingPracticeArena = React.memo(function CodingPracticeArena({
               <Check size={16} strokeWidth={1.5} className={isSolved ? "text-[var(--sem-positive)]" : ""} />
               {isSolved ? "Solved · toggle" : "Mark solved · +30 XP"}
             </DuoBtn>
+            {onAskAI && (
+              <button
+                type="button"
+                onClick={() => {
+                  const lastErr = judgeRes && !judgeRes.ok
+                    ? `\nMy latest judge verdict: ${judgeRes.verdict}${judgeRes.diagnostics?.[0]?.message ? ` (${judgeRes.diagnostics[0].message})` : ""}`
+                    : "";
+                  onAskAI(
+                    `${askAIPrompt(p)}${lastErr}\nMy current C++ attempt:\n\`\`\`cpp\n${editorCode}\n\`\`\`\nCoach me step-by-step without spoiling the whole answer upfront.`
+                  );
+                }}
+                className="inline-flex items-center gap-2 rounded-lg border border-[var(--accent-primary-border)] bg-[var(--bg-surface)] h-9 px-3 text-xs font-medium text-[var(--accent-primary-ink)] hover:border-[var(--accent-primary)] transition-colors"
+              >
+                <MessageCircle size={15} strokeWidth={1.5} /> Ask AI Mentor
+              </button>
+            )}
             <a
               href={p.url}
               target="_blank"
@@ -322,6 +425,34 @@ export const CodingPracticeArena = React.memo(function CodingPracticeArena({
             </a>
           </div>
         </div>
+
+        {/* Hands-On C++17 Coding IDE & Live Judge */}
+        {hSpec && (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between px-1">
+              <span className="inline-flex items-center gap-1.5 text-xs font-mono text-[var(--accent-primary-ink)]">
+                <Code2 size={14} strokeWidth={1.5} /> Hands-On C++17 Practice IDE
+              </span>
+              <span className="text-[11px] font-mono text-[var(--text-muted)]">
+                Submit Accepted auto-marks solved (+30 XP)
+              </span>
+            </div>
+            <CppJudgePanel
+              code={editorCode}
+              onChangeCode={handleEditorChange}
+              onResetCode={handleResetStarter}
+              harness={hSpec.harness}
+              tests={hSpec.tests}
+              result={judgeRes}
+              running={judging}
+              onRun={() => runCode100Judge("run")}
+              onSubmit={() => runCode100Judge("submit")}
+              editorLabel={`${p.id}.cpp`}
+              editorHeight="300px"
+              submitLabel="Submit Solution"
+            />
+          </div>
+        )}
 
         {/* Progressive 3-Tier Hint Ladder */}
         <div className="space-y-3">
@@ -424,13 +555,24 @@ export const CodingPracticeArena = React.memo(function CodingPracticeArena({
                 </div>
 
                 <div className="relative">
-                  <button
-                    type="button"
-                    onClick={copyCode}
-                    className="absolute right-3 top-3 z-10 inline-flex items-center gap-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[#ededed] h-7 px-2.5 text-xs font-medium transition-colors"
-                  >
-                    {copied ? <Check size={14} strokeWidth={1.5} /> : <Copy size={14} strokeWidth={1.5} />} {copied ? "Copied" : "Copy"}
-                  </button>
+                  <div className="absolute right-3 top-3 z-10 flex items-center gap-1.5">
+                    {lang === "cpp" && hSpec && (
+                      <button
+                        type="button"
+                        onClick={() => handleEditorChange(codeText)}
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#f06438]/20 hover:bg-[#f06438]/35 text-[#f47c54] h-7 px-2.5 text-xs font-medium transition-colors"
+                      >
+                        <Code2 size={13} strokeWidth={1.5} /> Load in IDE
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={copyCode}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[#ededed] h-7 px-2.5 text-xs font-medium transition-colors"
+                    >
+                      {copied ? <Check size={14} strokeWidth={1.5} /> : <Copy size={14} strokeWidth={1.5} />} {copied ? "Copied" : "Copy"}
+                    </button>
+                  </div>
                   {lang === "cpp" ? (
                     <CppBlock code={codeText} className="pr-24" />
                   ) : (
@@ -487,9 +629,22 @@ export const CodingPracticeArena = React.memo(function CodingPracticeArena({
               {solvedCount}/100 solved
             </h2>
           </div>
-          <DuoBtn variant="ghost" size="sm" onClick={pickRandomUnsolved}>
-            <Shuffle size={16} strokeWidth={1.5} className="text-[var(--text-muted)]" /> Random unsolved
-          </DuoBtn>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setGuidedOrder((g) => !g)}
+              className={`h-9 px-3 rounded-lg border text-xs font-medium transition-colors ${
+                guidedOrder
+                  ? "border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary-ink)]"
+                  : "border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-secondary)]"
+              }`}
+            >
+              {guidedOrder ? "Guided Order: Easy First" : "Platform # Order"}
+            </button>
+            <DuoBtn variant="ghost" size="sm" onClick={pickRandomUnsolved}>
+              <Shuffle size={16} strokeWidth={1.5} className="text-[var(--text-muted)]" /> Random unsolved
+            </DuoBtn>
+          </div>
         </div>
 
         <DuoProgressBar value={solvedCount} max={100} color="green" height="h-2" />

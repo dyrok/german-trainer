@@ -1,0 +1,76 @@
+services:
+  algolingo-api:
+    build:
+      context: ./server/cpp-lab-rs
+      dockerfile: Dockerfile
+    container_name: algolingo-api
+    env_file:
+      - ${API_ENV_FILE:-./server/cpp-lab-rs/.env}
+    environment:
+      - PORT=8787
+      - CPP_COMPILER=g++
+      - CPP_LAB_MAX_CONCURRENT=4
+      - CPP_LAB_COMPILE_TIMEOUT_MS=8000
+      - CPP_LAB_EXEC_TIMEOUT_MS=2000
+      - DATA_DIR=/app/data
+    volumes:
+      - ${DATA_HOST_DIR:-./server/cpp-lab-rs/data}:/app/data
+    read_only: true
+    tmpfs:
+      - /tmp:rw,exec,nosuid,nodev,size=256m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 512m
+    cpus: "1.0"
+    networks:
+      - private
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8787/health"]
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
+
+  algolingo-web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    container_name: algolingo-web
+    depends_on:
+      algolingo-api:
+        condition: service_healthy
+    mem_limit: 128m
+    cpus: "0.5"
+    networks:
+      private: {}
+      kyloth-edge:
+        aliases:
+          - algolingo-web
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/healthz"]
+      interval: 15s
+      timeout: 5s
+      start_period: 5s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
+
+networks:
+  private:
+    internal: true
+  kyloth-edge:
+    external: true
+    name: kyloth-edge

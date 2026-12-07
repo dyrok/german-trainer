@@ -1,0 +1,843 @@
+/**
+ * Hands-on C++17 harnesses, starter templates, and visible+hidden test suites
+ * for LeetCode #1 – #50 (lc-1 .. lc-50).
+ */
+
+export const HARNESSES_LC = {
+  "lc-1": {
+    starterCode: `vector<int> twoSum(vector<int>& nums, int target) {\n    unordered_map<int, int> seen;\n    // Return {i, j} such that nums[i] + nums[j] == target\n    return {};\n}`,
+    harness: {
+      mode: "function",
+      fnName: "twoSum",
+      params: [{ name: "nums", type: "vec_int" }, { name: "target", type: "int" }],
+      returnType: "vec_int",
+      compare: "unordered",
+    },
+    tests: [
+      { id: "t1", label: "Sample 1", args: [[2, 7, 11, 15], 9], expected: [0, 1], hidden: false },
+      { id: "t2", label: "Sample 2", args: [[3, 2, 4], 6], expected: [1, 2], hidden: false },
+      { id: "t3", label: "Duplicates", args: [[3, 3], 6], expected: [0, 1], hidden: true },
+      { id: "t4", label: "Negatives", args: [[-3, 4, 3, 90], 0], expected: [0, 2], hidden: true },
+    ],
+  },
+  "lc-2": {
+    starterCode: `bool isPalindrome(int x) {\n    // Return true if x reads the same forward and backward without string conversion\n    return false;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "isPalindrome",
+      params: [{ name: "x", type: "int" }],
+      returnType: "bool",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "121", args: [121], expected: true, hidden: false },
+      { id: "t2", label: "-121", args: [-121], expected: false, hidden: false },
+      { id: "t3", label: "10", args: [10], expected: false, hidden: true },
+      { id: "t4", label: "0", args: [0], expected: true, hidden: true },
+      { id: "t5", label: "12321", args: [12321], expected: true, hidden: true },
+    ],
+  },
+  "lc-3": {
+    starterCode: `int romanToInt(string s) {\n    // Convert Roman numeral string s to integer\n    return 0;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "romanToInt",
+      params: [{ name: "s", type: "string" }],
+      returnType: "int",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "III", args: ["III"], expected: 3, hidden: false },
+      { id: "t2", label: "LVIII", args: ["LVIII"], expected: 58, hidden: false },
+      { id: "t3", label: "MCMXCIV", args: ["MCMXCIV"], expected: 1994, hidden: true },
+      { id: "t4", label: "IV", args: ["IV"], expected: 4, hidden: true },
+    ],
+  },
+  "lc-4": {
+    starterCode: `string longestCommonPrefix(vector<string>& strs) {\n    // Find longest common prefix across all strings in strs\n    return "";\n}`,
+    harness: {
+      mode: "function",
+      fnName: "longestCommonPrefix",
+      params: [{ name: "strs", type: "vec_string" }],
+      returnType: "string",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "fl", args: [["flower", "flow", "flight"]], expected: "fl", hidden: false },
+      { id: "t2", label: "None", args: [["dog", "racecar", "car"]], expected: "", hidden: false },
+      { id: "t3", label: "Single", args: [["solo"]], expected: "solo", hidden: true },
+      { id: "t4", label: "Short mid", args: [["ab", "a"]], expected: "a", hidden: true },
+    ],
+  },
+  "lc-5": {
+    starterCode: `bool isValid(string s) {\n    stack<char> st;\n    // Validate balanced (), {}, [] brackets\n    return false;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "isValid",
+      params: [{ name: "s", type: "string" }],
+      returnType: "bool",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "()", args: ["()"], expected: true, hidden: false },
+      { id: "t2", label: "()[]{}", args: ["()[]{}"], expected: true, hidden: false },
+      { id: "t3", label: "(]", args: ["(]"], expected: false, hidden: false },
+      { id: "t4", label: "([)]", args: ["([)]"], expected: false, hidden: true },
+      { id: "t5", label: "Only closer", args: ["]"], expected: false, hidden: true },
+    ],
+  },
+  "lc-6": {
+    starterCode: `ListNode* mergeTwoLists(ListNode* l1, ListNode* l2) {\n    ListNode dummy(0), *tail = &dummy;\n    // Splice smaller node from l1/l2 onto tail\n    return dummy.next;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "mergeTwoLists",
+      structKind: "list_node",
+      params: [{ name: "l1", type: "list_node" }, { name: "l2", type: "list_node" }],
+      returnType: "list_node",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "Standard", args: [[1, 2, 4], [1, 3, 4]], expected: [1, 1, 2, 3, 4, 4], hidden: false },
+      { id: "t2", label: "Both empty", args: [[], []], expected: [], hidden: false },
+      { id: "t3", label: "One empty", args: [[], [0]], expected: [0], hidden: true },
+    ],
+  },
+  "lc-7": {
+    starterCode: `int removeDuplicates(vector<int>& nums) {\n    // Remove duplicates in-place and return new unique count k\n    return 0;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "removeDuplicates",
+      params: [{ name: "nums", type: "vec_int" }],
+      returnType: "int",
+      mutateParamIndex: 0,
+      compare: "prefix_k",
+    },
+    tests: [
+      { id: "t1", label: "[1,1,2]", args: [[1, 1, 2]], expected: [1, 2], hidden: false },
+      { id: "t2", label: "Long sorted", args: [[0, 0, 1, 1, 1, 2, 2, 3, 3, 4]], expected: [0, 1, 2, 3, 4], hidden: false },
+      { id: "t3", label: "Single", args: [[5]], expected: [5], hidden: true },
+      { id: "t4", label: "Empty", args: [[]], expected: [], hidden: true },
+    ],
+  },
+  "lc-8": {
+    starterCode: `int removeElement(vector<int>& nums, int val) {\n    // Compact elements != val into nums[0..k-1] and return k\n    return 0;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "removeElement",
+      params: [{ name: "nums", type: "vec_int" }, { name: "val", type: "int" }],
+      returnType: "int",
+      mutateParamIndex: 0,
+      compare: "unordered_prefix_k",
+    },
+    tests: [
+      { id: "t1", label: "Sample 1", args: [[3, 2, 2, 3], 3], expected: [2, 2], hidden: false },
+      { id: "t2", label: "Sample 2", args: [[0, 1, 2, 2, 3, 0, 4, 2], 2], expected: [0, 1, 3, 0, 4], hidden: false },
+      { id: "t3", label: "All removed", args: [[7, 7], 7], expected: [], hidden: true },
+    ],
+  },
+  "lc-9": {
+    starterCode: `int strStr(string haystack, string needle) {\n    // Return first index of needle in haystack, or -1\n    return -1;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "strStr",
+      params: [{ name: "haystack", type: "string" }, { name: "needle", type: "string" }],
+      returnType: "int",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "sadbutsad", args: ["sadbutsad", "sad"], expected: 0, hidden: false },
+      { id: "t2", label: "leetcode", args: ["leetcode", "leeto"], expected: -1, hidden: false },
+      { id: "t3", label: "Overlap", args: ["mississippi", "issip"], expected: 4, hidden: true },
+    ],
+  },
+  "lc-10": {
+    starterCode: `int searchInsert(vector<int>& nums, int target) {\n    int lo = 0, hi = (int)nums.size() - 1;\n    // Binary search returning index or insertion point\n    return lo;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "searchInsert",
+      params: [{ name: "nums", type: "vec_int" }, { name: "target", type: "int" }],
+      returnType: "int",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "Found", args: [[1, 3, 5, 6], 5], expected: 2, hidden: false },
+      { id: "t2", label: "Insert mid", args: [[1, 3, 5, 6], 2], expected: 1, hidden: false },
+      { id: "t3", label: "Insert end", args: [[1, 3, 5, 6], 7], expected: 4, hidden: true },
+      { id: "t4", label: "Insert start", args: [[1, 3, 5, 6], 0], expected: 0, hidden: true },
+    ],
+  },
+  "lc-11": {
+    starterCode: `int lengthOfLastWord(string s) {\n    // Scan backwards past trailing spaces to measure last word\n    return 0;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "lengthOfLastWord",
+      params: [{ name: "s", type: "string" }],
+      returnType: "int",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "Hello World", args: ["Hello World"], expected: 5, hidden: false },
+      { id: "t2", label: "Trailing spaces", args: ["   fly me   to   the moon  "], expected: 4, hidden: false },
+      { id: "t3", label: "luffy", args: ["luffy is still joyboy"], expected: 6, hidden: true },
+    ],
+  },
+  "lc-12": {
+    starterCode: `vector<int> plusOne(vector<int>& digits) {\n    // Add 1 to big integer represented as digits\n    return digits;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "plusOne",
+      params: [{ name: "digits", type: "vec_int" }],
+      returnType: "vec_int",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "123", args: [[1, 2, 3]], expected: [1, 2, 4], hidden: false },
+      { id: "t2", label: "4321", args: [[4, 3, 2, 1]], expected: [4, 3, 2, 2], hidden: false },
+      { id: "t3", label: "999", args: [[9, 9, 9]], expected: [1, 0, 0, 0], hidden: true },
+      { id: "t4", label: "199", args: [[1, 9, 9]], expected: [2, 0, 0], hidden: true },
+    ],
+  },
+  "lc-13": {
+    starterCode: `string addBinary(string a, string b) {\n    // Add two binary strings and return their binary sum\n    return "";\n}`,
+    harness: {
+      mode: "function",
+      fnName: "addBinary",
+      params: [{ name: "a", type: "string" }, { name: "b", type: "string" }],
+      returnType: "string",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "11 + 1", args: ["11", "1"], expected: "100", hidden: false },
+      { id: "t2", label: "1010 + 1011", args: ["1010", "1011"], expected: "10101", hidden: false },
+      { id: "t3", label: "0 + 0", args: ["0", "0"], expected: "0", hidden: true },
+    ],
+  },
+  "lc-14": {
+    starterCode: `int mySqrt(int x) {\n    // Return floor(sqrt(x)) without overflow\n    return 0;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "mySqrt",
+      params: [{ name: "x", type: "int" }],
+      returnType: "int",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "4", args: [4], expected: 2, hidden: false },
+      { id: "t2", label: "8", args: [8], expected: 2, hidden: false },
+      { id: "t3", label: "0", args: [0], expected: 0, hidden: true },
+      { id: "t4", label: "Large", args: [2147395599], expected: 46339, hidden: true },
+    ],
+  },
+  "lc-15": {
+    starterCode: `int climbStairs(int n) {\n    // Count distinct ways to climb n stairs taking 1 or 2 steps\n    return 0;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "climbStairs",
+      params: [{ name: "n", type: "int" }],
+      returnType: "int",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "n=2", args: [2], expected: 2, hidden: false },
+      { id: "t2", label: "n=3", args: [3], expected: 3, hidden: false },
+      { id: "t3", label: "n=5", args: [5], expected: 8, hidden: true },
+      { id: "t4", label: "n=10", args: [10], expected: 89, hidden: true },
+    ],
+  },
+  "lc-16": {
+    starterCode: `ListNode* deleteDuplicates(ListNode* head) {\n    // Remove duplicate nodes from sorted linked list\n    return head;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "deleteDuplicates",
+      structKind: "list_node",
+      params: [{ name: "head", type: "list_node" }],
+      returnType: "list_node",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "[1,1,2]", args: [[1, 1, 2]], expected: [1, 2], hidden: false },
+      { id: "t2", label: "[1,1,2,3,3]", args: [[1, 1, 2, 3, 3]], expected: [1, 2, 3], hidden: false },
+      { id: "t3", label: "All same", args: [[7, 7, 7]], expected: [7], hidden: true },
+      { id: "t4", label: "Empty", args: [[]], expected: [], hidden: true },
+    ],
+  },
+  "lc-17": {
+    starterCode: `void merge(vector<int>& nums1, int m, vector<int>& nums2, int n) {\n    // Merge nums2 into nums1 from back to front in O(m+n)\n}`,
+    harness: {
+      mode: "function",
+      fnName: "merge",
+      params: [
+        { name: "nums1", type: "vec_int" },
+        { name: "m", type: "int" },
+        { name: "nums2", type: "vec_int" },
+        { name: "n", type: "int" },
+      ],
+      returnType: "void",
+      mutateParamIndex: 0,
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "Standard", args: [[1, 2, 3, 0, 0, 0], 3, [2, 5, 6], 3], expected: [1, 2, 2, 3, 5, 6], hidden: false },
+      { id: "t2", label: "n=0", args: [[1], 1, [], 0], expected: [1], hidden: false },
+      { id: "t3", label: "m=0", args: [[0], 0, [1], 1], expected: [1], hidden: true },
+    ],
+  },
+  "lc-18": {
+    starterCode: `vector<int> inorderTraversal(TreeNode* root) {\n    vector<int> out;\n    // Left -> Root -> Right traversal\n    return out;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "inorderTraversal",
+      structKind: "tree_node",
+      params: [{ name: "root", type: "tree_node" }],
+      returnType: "vec_int",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "Sample 1", args: [[1, null, 2, 3]], expected: [1, 3, 2], hidden: false },
+      { id: "t2", label: "Empty", args: [[]], expected: [], hidden: false },
+      { id: "t3", label: "Full", args: [[4, 2, 6, 1, 3, 5, 7]], expected: [1, 2, 3, 4, 5, 6, 7], hidden: true },
+    ],
+  },
+  "lc-19": {
+    starterCode: `bool isSameTree(TreeNode* p, TreeNode* q) {\n    // Return true if p and q are structurally identical with equal values\n    return false;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "isSameTree",
+      structKind: "tree_node",
+      params: [{ name: "p", type: "tree_node" }, { name: "q", type: "tree_node" }],
+      returnType: "bool",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "Identical", args: [[1, 2, 3], [1, 2, 3]], expected: true, hidden: false },
+      { id: "t2", label: "Mirrored", args: [[1, 2], [1, null, 2]], expected: false, hidden: false },
+      { id: "t3", label: "Diff vals", args: [[1, 2, 1], [1, 1, 2]], expected: false, hidden: true },
+    ],
+  },
+  "lc-20": {
+    starterCode: `bool isSymmetric(TreeNode* root) {\n    // Check if binary tree is a mirror of itself\n    return false;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "isSymmetric",
+      structKind: "tree_node",
+      params: [{ name: "root", type: "tree_node" }],
+      returnType: "bool",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "Symmetric", args: [[1, 2, 2, 3, 4, 4, 3]], expected: true, hidden: false },
+      { id: "t2", label: "Asymmetric", args: [[1, 2, 2, null, 3, null, 3]], expected: false, hidden: false },
+      { id: "t3", label: "Single", args: [[1]], expected: true, hidden: true },
+    ],
+  },
+  "lc-21": {
+    starterCode: `int maxDepth(TreeNode* root) {\n    // Return maximum root-to-leaf depth\n    return 0;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "maxDepth",
+      structKind: "tree_node",
+      params: [{ name: "root", type: "tree_node" }],
+      returnType: "int",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "Depth 3", args: [[3, 9, 20, null, null, 15, 7]], expected: 3, hidden: false },
+      { id: "t2", label: "Right skew", args: [[1, null, 2]], expected: 2, hidden: false },
+      { id: "t3", label: "Empty", args: [[]], expected: 0, hidden: true },
+    ],
+  },
+  "lc-22": {
+    starterCode: `TreeNode* sortedArrayToBST(vector<int>& nums) {\n    // Pick mid = l + (r - l) / 2 to build a height-balanced BST\n    return nullptr;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "sortedArrayToBST",
+      structKind: "tree_node",
+      params: [{ name: "nums", type: "vec_int" }],
+      returnType: "tree_node",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "5 elements", args: [[-10, -3, 0, 5, 9]], expected: [0, -10, 5, null, -3, null, 9], hidden: false },
+      { id: "t2", label: "[1,3]", args: [[1, 3]], expected: [1, null, 3], hidden: false },
+      { id: "t3", label: "Single", args: [[7]], expected: [7], hidden: true },
+    ],
+  },
+  "lc-23": {
+    starterCode: `bool isBalanced(TreeNode* root) {\n    // Return true if left and right heights differ by at most 1 everywhere\n    return false;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "isBalanced",
+      structKind: "tree_node",
+      params: [{ name: "root", type: "tree_node" }],
+      returnType: "bool",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "Balanced", args: [[3, 9, 20, null, null, 15, 7]], expected: true, hidden: false },
+      { id: "t2", label: "Unbalanced", args: [[1, 2, 2, 3, 3, null, null, 4, 4]], expected: false, hidden: false },
+      { id: "t3", label: "Empty", args: [[]], expected: true, hidden: true },
+    ],
+  },
+  "lc-24": {
+    starterCode: `int minDepth(TreeNode* root) {\n    // Nearest leaf distance (watch out for one-child nodes!)\n    return 0;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "minDepth",
+      structKind: "tree_node",
+      params: [{ name: "root", type: "tree_node" }],
+      returnType: "int",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "Balanced", args: [[3, 9, 20, null, null, 15, 7]], expected: 2, hidden: false },
+      { id: "t2", label: "Right chain", args: [[2, null, 3, null, 4, null, 5, null, 6]], expected: 5, hidden: false },
+      { id: "t3", label: "Empty", args: [[]], expected: 0, hidden: true },
+    ],
+  },
+  "lc-25": {
+    starterCode: `bool hasPathSum(TreeNode* root, int targetSum) {\n    // Check if any root-to-leaf path sums to targetSum\n    return false;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "hasPathSum",
+      structKind: "tree_node",
+      params: [{ name: "root", type: "tree_node" }, { name: "targetSum", type: "int" }],
+      returnType: "bool",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "Valid path", args: [[5, 4, 8, 11, null, 13, 4, 7, 2, null, null, null, 1], 22], expected: true, hidden: false },
+      { id: "t2", label: "Invalid", args: [[1, 2, 3], 5], expected: false, hidden: false },
+      { id: "t3", label: "Empty", args: [[], 0], expected: false, hidden: true },
+    ],
+  },
+  "lc-26": {
+    starterCode: `vector<vector<int>> generate(int numRows) {\n    // Return first numRows rows of Pascal's triangle\n    return {};\n}`,
+    harness: {
+      mode: "function",
+      fnName: "generate",
+      params: [{ name: "numRows", type: "int" }],
+      returnType: "vec_vec_int",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "5 rows", args: [5], expected: [[1], [1, 1], [1, 2, 1], [1, 3, 3, 1], [1, 4, 6, 4, 1]], hidden: false },
+      { id: "t2", label: "1 row", args: [1], expected: [[1]], hidden: false },
+      { id: "t3", label: "3 rows", args: [3], expected: [[1], [1, 1], [1, 2, 1]], hidden: true },
+    ],
+  },
+  "lc-27": {
+    starterCode: `int maxProfit(vector<int>& prices) {\n    // Track minimum price seen so far and best profit\n    return 0;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "maxProfit",
+      params: [{ name: "prices", type: "vec_int" }],
+      returnType: "int",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "Profit 5", args: [[7, 1, 5, 3, 6, 4]], expected: 5, hidden: false },
+      { id: "t2", label: "Falling", args: [[7, 6, 4, 3, 1]], expected: 0, hidden: false },
+      { id: "t3", label: "Single", args: [[3]], expected: 0, hidden: true },
+    ],
+  },
+  "lc-28": {
+    starterCode: `int singleNumber(vector<int>& nums) {\n    // XOR cancels pairs leaving the single unique number\n    return 0;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "singleNumber",
+      params: [{ name: "nums", type: "vec_int" }],
+      returnType: "int",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "[2,2,1]", args: [[2, 2, 1]], expected: 1, hidden: false },
+      { id: "t2", label: "[4,1,2,1,2]", args: [[4, 1, 2, 1, 2]], expected: 4, hidden: false },
+      { id: "t3", label: "Negative", args: [[-3, 5, -3]], expected: 5, hidden: true },
+    ],
+  },
+  "lc-29": {
+    starterCode: `int majorityElement(vector<int>& nums) {\n    // Boyer-Moore Voting in O(n) time and O(1) space\n    return 0;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "majorityElement",
+      params: [{ name: "nums", type: "vec_int" }],
+      returnType: "int",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "[3,2,3]", args: [[3, 2, 3]], expected: 3, hidden: false },
+      { id: "t2", label: "[2,2,1,1,1,2,2]", args: [[2, 2, 1, 1, 1, 2, 2]], expected: 2, hidden: false },
+      { id: "t3", label: "Single", args: [[9]], expected: 9, hidden: true },
+    ],
+  },
+  "lc-30": {
+    starterCode: `bool containsDuplicate(vector<int>& nums) {\n    // Return true if any value appears at least twice\n    return false;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "containsDuplicate",
+      params: [{ name: "nums", type: "vec_int" }],
+      returnType: "bool",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "Has dup", args: [[1, 2, 3, 1]], expected: true, hidden: false },
+      { id: "t2", label: "Distinct", args: [[1, 2, 3, 4]], expected: false, hidden: false },
+      { id: "t3", label: "Empty", args: [[]], expected: false, hidden: true },
+    ],
+  },
+  "lc-31": {
+    starterCode: `int missingNumber(vector<int>& nums) {\n    // Find the single missing number in 0..n\n    return 0;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "missingNumber",
+      params: [{ name: "nums", type: "vec_int" }],
+      returnType: "int",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "[3,0,1]", args: [[3, 0, 1]], expected: 2, hidden: false },
+      { id: "t2", label: "[0,1]", args: [[0, 1]], expected: 2, hidden: false },
+      { id: "t3", label: "9 items", args: [[9, 6, 4, 2, 3, 5, 7, 0, 1]], expected: 8, hidden: true },
+    ],
+  },
+  "lc-32": {
+    starterCode: `vector<int> intersection(vector<int>& nums1, vector<int>& nums2) {\n    // Return unique elements present in both arrays\n    return {};\n}`,
+    harness: {
+      mode: "function",
+      fnName: "intersection",
+      params: [{ name: "nums1", type: "vec_int" }, { name: "nums2", type: "vec_int" }],
+      returnType: "vec_int",
+      compare: "unordered",
+    },
+    tests: [
+      { id: "t1", label: "Sample 1", args: [[1, 2, 2, 1], [2, 2]], expected: [2], hidden: false },
+      { id: "t2", label: "Sample 2", args: [[4, 9, 5], [9, 4, 9, 8, 4]], expected: [4, 9], hidden: false },
+      { id: "t3", label: "Disjoint", args: [[1, 3], [2, 4]], expected: [], hidden: true },
+    ],
+  },
+  "lc-33": {
+    starterCode: `void moveZeroes(vector<int>& nums) {\n    // Shift all non-zeros forward in-place while preserving relative order\n}`,
+    harness: {
+      mode: "function",
+      fnName: "moveZeroes",
+      params: [{ name: "nums", type: "vec_int" }],
+      returnType: "void",
+      mutateParamIndex: 0,
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "Sample 1", args: [[0, 1, 0, 3, 12]], expected: [1, 3, 12, 0, 0], hidden: false },
+      { id: "t2", label: "[0]", args: [[0]], expected: [0], hidden: false },
+      { id: "t3", label: "No zeros", args: [[4, 2, 1]], expected: [4, 2, 1], hidden: true },
+    ],
+  },
+  "lc-34": {
+    starterCode: `void reverseString(vector<char>& s) {\n    // Reverse character vector in-place\n}`,
+    harness: {
+      mode: "function",
+      fnName: "reverseString",
+      params: [{ name: "s", type: "vec_char" }],
+      returnType: "void",
+      mutateParamIndex: 0,
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "hello", args: [["h", "e", "l", "l", "o"]], expected: ["o", "l", "l", "e", "h"], hidden: false },
+      { id: "t2", label: "Hannah", args: [["H", "a", "n", "n", "a", "h"]], expected: ["h", "a", "n", "n", "a", "H"], hidden: false },
+    ],
+  },
+  "lc-35": {
+    starterCode: `string reverseVowels(string s) {\n    // Reverse only vowels (a, e, i, o, u case-insensitive) using two pointers\n    return s;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "reverseVowels",
+      params: [{ name: "s", type: "string" }],
+      returnType: "string",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "IceCreAm", args: ["IceCreAm"], expected: "AceCreIm", hidden: false },
+      { id: "t2", label: "leetcode", args: ["leetcode"], expected: "leotcede", hidden: false },
+      { id: "t3", label: "No vowels", args: ["bcdfg"], expected: "bcdfg", hidden: true },
+    ],
+  },
+  "lc-36": {
+    starterCode: `bool isAnagram(string s, string t) {\n    // Return true if t is an anagram of s\n    return false;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "isAnagram",
+      params: [{ name: "s", type: "string" }, { name: "t", type: "string" }],
+      returnType: "bool",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "anagram", args: ["anagram", "nagaram"], expected: true, hidden: false },
+      { id: "t2", label: "rat/car", args: ["rat", "car"], expected: false, hidden: false },
+      { id: "t3", label: "Diff len", args: ["ab", "a"], expected: false, hidden: true },
+    ],
+  },
+  "lc-37": {
+    starterCode: `int firstUniqChar(string s) {\n    // Return index of first non-repeating character, or -1\n    return -1;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "firstUniqChar",
+      params: [{ name: "s", type: "string" }],
+      returnType: "int",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "leetcode", args: ["leetcode"], expected: 0, hidden: false },
+      { id: "t2", label: "loveleetcode", args: ["loveleetcode"], expected: 2, hidden: false },
+      { id: "t3", label: "aabb", args: ["aabb"], expected: -1, hidden: true },
+    ],
+  },
+  "lc-38": {
+    starterCode: `bool canConstruct(string ransomNote, string magazine) {\n    // Return true if ransomNote can be built from letters in magazine\n    return false;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "canConstruct",
+      params: [{ name: "ransomNote", type: "string" }, { name: "magazine", type: "string" }],
+      returnType: "bool",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "a / b", args: ["a", "b"], expected: false, hidden: false },
+      { id: "t2", label: "aa / ab", args: ["aa", "ab"], expected: false, hidden: false },
+      { id: "t3", label: "aa / aab", args: ["aa", "aab"], expected: true, hidden: true },
+    ],
+  },
+  "lc-39": {
+    starterCode: `bool isIsomorphic(string s, string t) {\n    // Enforce bijection between characters in s and t\n    return false;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "isIsomorphic",
+      params: [{ name: "s", type: "string" }, { name: "t", type: "string" }],
+      returnType: "bool",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "egg / add", args: ["egg", "add"], expected: true, hidden: false },
+      { id: "t2", label: "foo / bar", args: ["foo", "bar"], expected: false, hidden: false },
+      { id: "t3", label: "paper / title", args: ["paper", "title"], expected: true, hidden: true },
+      { id: "t4", label: "badc / baba", args: ["badc", "baba"], expected: false, hidden: true },
+    ],
+  },
+  "lc-40": {
+    starterCode: `bool wordPattern(string pattern, string s) {\n    // Split s on spaces and check bijection with pattern letters\n    return false;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "wordPattern",
+      params: [{ name: "pattern", type: "string" }, { name: "s", type: "string" }],
+      returnType: "bool",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "abba", args: ["abba", "dog cat cat dog"], expected: true, hidden: false },
+      { id: "t2", label: "mismatch", args: ["abba", "dog cat cat fish"], expected: false, hidden: false },
+      { id: "t3", label: "aaaa", args: ["aaaa", "dog cat cat dog"], expected: false, hidden: true },
+    ],
+  },
+  "lc-41": {
+    starterCode: `class MyQueue {\n    stack<int> in, out;\npublic:\n    void push(int x) {\n        \n    }\n    int pop() {\n        return 0;\n    }\n    int peek() {\n        return 0;\n    }\n    bool empty() {\n        return true;\n    }\n};`,
+    harness: {
+      mode: "class_ops",
+      className: "MyQueue",
+      methods: { push: "void", pop: "int", peek: "int", empty: "bool" },
+      compare: "exact",
+    },
+    tests: [
+      {
+        id: "t1",
+        label: "Basic FIFO",
+        ops: ["MyQueue", "push", "push", "peek", "pop", "empty"],
+        args: [[], [1], [2], [], [], []],
+        expected: [null, null, null, 1, 1, false],
+        hidden: false,
+      },
+      {
+        id: "t2",
+        label: "Drain empty",
+        ops: ["MyQueue", "push", "pop", "empty"],
+        args: [[], [9], [], []],
+        expected: [null, null, 9, true],
+        hidden: true,
+      },
+    ],
+  },
+  "lc-42": {
+    starterCode: `class MyStack {\n    queue<int> q;\npublic:\n    void push(int x) {\n        \n    }\n    int pop() {\n        return 0;\n    }\n    int top() {\n        return 0;\n    }\n    bool empty() {\n        return true;\n    }\n};`,
+    harness: {
+      mode: "class_ops",
+      className: "MyStack",
+      methods: { push: "void", pop: "int", top: "int", empty: "bool" },
+      compare: "exact",
+    },
+    tests: [
+      {
+        id: "t1",
+        label: "Basic LIFO",
+        ops: ["MyStack", "push", "push", "top", "pop", "empty"],
+        args: [[], [1], [2], [], [], []],
+        expected: [null, null, null, 2, 2, false],
+        hidden: false,
+      },
+      {
+        id: "t2",
+        label: "Single pop",
+        ops: ["MyStack", "push", "pop", "empty"],
+        args: [[], [7], [], []],
+        expected: [null, null, 7, true],
+        hidden: true,
+      },
+    ],
+  },
+  "lc-43": {
+    starterCode: `class MinStack {\n    stack<pair<int,int>> st;\npublic:\n    void push(int val) {\n        \n    }\n    void pop() {\n        \n    }\n    int top() {\n        return 0;\n    }\n    int getMin() {\n        return 0;\n    }\n};`,
+    harness: {
+      mode: "class_ops",
+      className: "MinStack",
+      methods: { push: "void", pop: "void", top: "int", getMin: "int" },
+      compare: "exact",
+    },
+    tests: [
+      {
+        id: "t1",
+        label: "Sample",
+        ops: ["MinStack", "push", "push", "push", "getMin", "pop", "top", "getMin"],
+        args: [[], [-2], [0], [-3], [], [], [], []],
+        expected: [null, null, null, null, -3, null, 0, -2],
+        hidden: false,
+      },
+    ],
+  },
+  "lc-44": {
+    starterCode: `bool hasCycle(ListNode *head) {\n    // Floyd's slow & fast pointers\n    return false;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "hasCycle",
+      structKind: "list_node",
+      params: [{ name: "head", type: "list_node" }],
+      returnType: "bool",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "Cycle at pos 1", args: [{ vals: [3, 2, 0, -4], cyclePos: 1 }], expected: true, hidden: false },
+      { id: "t2", label: "No cycle", args: [{ vals: [1, 2], cyclePos: -1 }], expected: false, hidden: false },
+      { id: "t3", label: "Self loop", args: [{ vals: [1], cyclePos: 0 }], expected: true, hidden: true },
+      { id: "t4", label: "Empty", args: [{ vals: [], cyclePos: -1 }], expected: false, hidden: true },
+    ],
+  },
+  "lc-45": {
+    starterCode: `ListNode* reverseList(ListNode* head) {\n    // Iterative or recursive linked list reversal\n    return head;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "reverseList",
+      structKind: "list_node",
+      params: [{ name: "head", type: "list_node" }],
+      returnType: "list_node",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "[1..5]", args: [[1, 2, 3, 4, 5]], expected: [5, 4, 3, 2, 1], hidden: false },
+      { id: "t2", label: "[1,2]", args: [[1, 2]], expected: [2, 1], hidden: false },
+      { id: "t3", label: "Empty", args: [[]], expected: [], hidden: true },
+    ],
+  },
+  "lc-46": {
+    starterCode: `ListNode* removeElements(ListNode* head, int val) {\n    // Remove all nodes with node->val == val\n    return head;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "removeElements",
+      structKind: "list_node",
+      params: [{ name: "head", type: "list_node" }, { name: "val", type: "int" }],
+      returnType: "list_node",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "Remove 6", args: [[1, 2, 6, 3, 4, 5, 6], 6], expected: [1, 2, 3, 4, 5], hidden: false },
+      { id: "t2", label: "All match", args: [[7, 7, 7, 7], 7], expected: [], hidden: false },
+      { id: "t3", label: "Empty", args: [[], 1], expected: [], hidden: true },
+    ],
+  },
+  "lc-47": {
+    starterCode: `ListNode* middleNode(ListNode* head) {\n    // Return middle node (second middle when even length)\n    return head;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "middleNode",
+      structKind: "list_node",
+      params: [{ name: "head", type: "list_node" }],
+      returnType: "list_node",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "Odd length", args: [[1, 2, 3, 4, 5]], expected: [3, 4, 5], hidden: false },
+      { id: "t2", label: "Even length", args: [[1, 2, 3, 4, 5, 6]], expected: [4, 5, 6], hidden: false },
+      { id: "t3", label: "Single", args: [[10]], expected: [10], hidden: true },
+    ],
+  },
+  "lc-48": {
+    starterCode: `int search(vector<int>& nums, int target) {\n    // Binary search returning index or -1\n    return -1;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "search",
+      params: [{ name: "nums", type: "vec_int" }, { name: "target", type: "int" }],
+      returnType: "int",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "Found 9", args: [[-1, 0, 3, 5, 9, 12], 9], expected: 4, hidden: false },
+      { id: "t2", label: "Missing 2", args: [[-1, 0, 3, 5, 9, 12], 2], expected: -1, hidden: false },
+      { id: "t3", label: "Single", args: [[5], 5], expected: 0, hidden: true },
+    ],
+  },
+  "lc-49": {
+    starterCode: `// bool isBadVersion(int version) is provided by the judge!\nint firstBadVersion(int n) {\n    // Binary search for earliest version where isBadVersion(v) is true\n    return 1;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "firstBadVersion",
+      helperCode: `static int _lab_bad = 1;\ninline bool isBadVersion(int version) { return version >= _lab_bad; }`,
+      params: [
+        { name: "n", type: "int" },
+        { name: "bad", type: "int", globalVar: "_lab_bad" },
+      ],
+      returnType: "int",
+      compare: "exact",
+    },
+    tests: [
+      { id: "t1", label: "n=5, bad=4", args: [5, 4], expected: 4, hidden: false },
+      { id: "t2", label: "n=1, bad=1", args: [1, 1], expected: 1, hidden: false },
+      { id: "t3", label: "Large", args: [2126753390, 1702766719], expected: 1702766719, hidden: true },
+    ],
+  },
+  "lc-50": {
+    starterCode: `vector<vector<int>> floodFill(vector<vector<int>>& image, int sr, int sc, int color) {\n    // DFS or BFS 4-directional connected recolor\n    return image;\n}`,
+    harness: {
+      mode: "function",
+      fnName: "floodFill",
+      params: [
+        { name: "image", type: "vec_vec_int" },
+        { name: "sr", type: "int" },
+        { name: "sc", type: "int" },
+        { name: "color", type: "int" },
+      ],
+      returnType: "vec_vec_int",
+      compare: "exact",
+    },
+    tests: [
+      {
+        id: "t1",
+        label: "Sample 1",
+        args: [[[1, 1, 1], [1, 1, 0], [1, 0, 1]], 1, 1, 2],
+        expected: [[2, 2, 2], [2, 2, 0], [2, 0, 1]],
+        hidden: false,
+      },
+      {
+        id: "t2",
+        label: "Already target color",
+        args: [[[0, 0, 0], [0, 0, 0]], 0, 0, 0],
+        expected: [[0, 0, 0], [0, 0, 0]],
+        hidden: false,
+      },
+    ],
+  },
+};

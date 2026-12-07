@@ -166,3 +166,59 @@ A clean, geometric SVG companion owl-bot with code-bracket wing motifs and 5 dis
   - Extended token palette to support both C++17 STL and Python / NumPy / Pandas / Scikit-Learn code snippets inside the same zero-dependency syntax highlighter.
 - **Unified Visual Lab Architecture (`20` Total Labs)**:
   - Three new domain-native labs (`PromptWorkflowViz`, `SepmProjectViz`, `MlFundamentalsViz`) built inside `VizShell` with synchronized `useFramePlayer` play/pause/scrub controls, responsive SVG diagrams, and high-contrast data tables.
+
+
+---
+
+## v6.0.0 Addendum — C++17 Hands-On Coding Lab, Live Simulations & Module Bosses (`ui_agent`)
+
+- **Tactile Drafting Studio C++17 Workbench**:
+  - Pairs CodeMirror 6 in the shared graphite IDE surface (`#141415` editor well, `rgba(237, 237, 237, 0.10)` hairline border, Vermilion `#f06438` keywords, Sky `#60a5fa` STL/types, Emerald `#4cc38a` literals, Amber `#e5a93b` numbers) with Tactile Drafting light/dark outer cards (`.studio-card`, `.studio-keycap`).
+  - **Split-Pane Responsive Shell**: Desktop renders problem/simulation spec beside the editor + live results (`lg:grid-cols-12`); viewports `< 1024px` stack cleanly with zero horizontal overflow at `375px`.
+- **Live Simulation Canvas (`CppSimulationPlayer`)**:
+  - Driven deterministically by compiled C++17 trace frames emitted from `lab_trace.hpp` (`SIM_ARRAY`, `SIM_PTRS`, `SIM_LIST`, `SIM_TREE`, `SIM_MAP`, `SIM_STACK`, `SIM_QUEUE`, `SIM_GRAPH`, `TRACE`).
+  - Active executing source line highlights inside CodeMirror with `#f06438/18` Vermilion rail indicator in sync with `Play/Pause/Step/Scrubber` controls.
+- **Verdict & Hands-On Boss Identity**:
+  - Verdict pills strictly pair color + icon + text label (`Accepted` `--sem-positive`, `Wrong Answer` `--sem-negative`, `Compile Error` `--sem-warn`, `TLE` `--sem-warn`, `Runtime Error` `--sem-negative`).
+  - DSA unit boss nodes and 2-module synthesis checkpoint cards use `Code2`/`Terminal` keycaps with `Coding Boss` and `2-Module Checkpoint` badges replacing quiz-only trophies.
+
+
+---
+
+## v6.1.0 Addendum — Complete 15-Data-Structure Visual Labs & Clean Module Naming (`ui_agent`)
+
+- **Zero-Redundancy Module Naming**:
+  - Because every module header renders its numbered keycap (`00`–`11`) on the left, unit titles drop redundant `"Unit X · Module Y:"` prefixes in favor of direct topic titles (`C++ Syntax, Vectors & Pointers`, `Big-O & Complexity Thinking`, `Arrays & Binary Search`, `Stack, Queue, Deque & Linked List`, `Trees & Binary Search Trees`, `Systems Data Structures: Trie, Union-Find, Bloom Filter & LRU Cache`).
+- **Four New & Expanded Visualizers (`26` Total Visual Labs)**:
+  - **Array & Dynamic Vector Internals (`ArrayInternalsViz`)**: Hex RAM offsets (`0x1000` + `i * 4`) paired with live `std::vector` capacity-doubling bars (`size` vs `capacity`).
+  - **Deque (`StackQueueViz` 3rd tab)** & **Hash Set (`HashingViz` 4th tab)**: Colorblind-safe front/back badges and distinct/duplicate probe feedback.
+  - **Systems Data Structures (`SystemsDsVisualizers.jsx`)**: Clean SVG prefix-tree highlights (`TrieViz`), animated path-compressing parent-pointer forests (`UnionFindViz`), and 16-bit hash probe bit-vectors flagging True Positives, Guaranteed Negatives, and False Positive collisions (`BloomFilterViz`).
+
+
+---
+
+## v7.0.0 Addendum — Guided Mentorship Studio, Plain-English Visuals & Admin Surface (`ui_agent`)
+
+- **Calm Guided Navigation Hierarchy**:
+  - Primary tabs use learner-friendly language (`Journey`, `Practice & Labs`, `Quick Review`, `AI Mentor`, `Progress`, `Settings`, plus `Admin` for `dyrokg@gmail.com`).
+  - **Mentor Compass Strip (`LearningPath.jsx`)**: A gentle, dismissible 3-step guide (`1. Read the everyday story -> 2. Play with the visual lab -> 3. Practice the LeetCode pattern`) sits cleanly at the top of the Journey alongside an expandable **"See How Everything Connects"** roadmap.
+  - **Connected Unit Cards**: Each expanded unit surfaces a warm **Why it exists -> When to use on LeetCode -> Linked LeetCode Problems** box so learners see the thread tying every module together.
+- **Plain-English Visualizer Studio (`VizShell.jsx` & `VisualizerRegistry.jsx`)**:
+  - Always displays the 1-line **Real-Life Analogy** and **"Use on LeetCode when..."** cue at the top of every Visual Lab.
+  - Adds a **`Hide Code` / `Show Code`** toggle in `VizShell` so beginners can focus on the moving picture first without syntax overwhelm.
+  - Eliminates legacy hardcoded light-only Tailwind classes (`bg-white`, `border-stone-200`, `dark:bg-[#1B2B33]`) across all DSA visualizers in favor of semantic Studio tokens (`--bg-surface`, `--text-main`, `--border-soft`, `--cta-bg`, `--cta-text`) for crisp dark & light legibility.
+- **Dedicated Admin Dashboard (`AdminDashboard.jsx`)**:
+  - Clean 3-panel Studio layout for email allowlisting (Add/Pause/Resume/Remove users with plan tags ready for future billing), live NVIDIA NIM connection diagnostics, and Firestore learner sync.
+
+
+---
+
+## v7.1.0 Addendum — Cryptographic Account Auth, Modal & Security Surface (`ui_agent`)
+
+- **Auth Surface (`AuthModal.jsx` & `DuoOnboarding.jsx`)**:
+  - Compact modal & Step-3 onboarding card with segmented **Sign in** / **Create account** tabs, Name (register), Email, Password (min 8 characters with Lucide `Eye`/`EyeOff` reveal toggle and subtle strength guidance), inline error banners, and a **Continue as guest (local only)** escape hatch.
+- **Verified Identity Chip & Account Security (`App.jsx`)**:
+  - Sidebar footer & Mobile top bar show a verified account chip (`name`, role pill `Admin` / `Student`) when signed in or a clear **Sign in** button when browsing as guest.
+  - Replaced passwordless email-only `JoinLeaderboard` with a verified Sign-In callout; added an **Account & Security** card on `Progress` showing verified email, role, AI Mentor authorization state, inline **Change Password** form, and full **Sign out** control.
+- **Unified Admin Console (`AdminDashboard.jsx`)**:
+  - Auto-unlocks for verified `role === "admin"` sessions cleanly (retaining passcode fallback when accessed offline/unauthenticated) and adds a **Registered Accounts** section with AI grant/revoke, Enable/Disable toggle, and inline Admin password reset.

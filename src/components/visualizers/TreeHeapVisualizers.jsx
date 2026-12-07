@@ -130,28 +130,28 @@ export function TreeTraversalBSTViz({ initialMode = "traversals" }) {
 
   return (
     <VizShell
-      title="Tree Traversals & BST Lab"
-      subtitle="Recursive call-stack frames + 3-Case BST Deletion"
+      title="Tree Walks & Binary Search Tree"
+      subtitle="Watch how trees visit every room or insert sorted keys"
       tabs={[
-        ["traversals", "DFS + Call Stack"],
-        ["bst", "BST Insert & 3-Case Delete"],
+        ["traversals", "Tree Walk (Order)"],
+        ["bst", "Add & Remove (BST)"],
       ]}
       activeTab={mode}
       onTab={setMode}
       extraToolbar={
         mode === "traversals" ? (
-          <div className="flex gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
             {[
-              ["in", "In-order"],
-              ["pre", "Pre-order"],
-              ["post", "Post-order"],
+              ["in", "In-order (Sorted)"],
+              ["pre", "Pre-order (Top-Down)"],
+              ["post", "Post-order (Kids First)"],
             ].map(([o, lbl]) => (
               <button
                 key={o}
                 type="button"
                 onClick={() => setOrder(o)}
-                className={`px-3 py-1 rounded-xl text-xs font-extrabold border ${
-                  order === o ? "bg-[#58CC02] text-white border-[#46A302]" : "bg-white dark:bg-[#1B2B33] border-stone-200 dark:border-[#2B3F4A]"
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                  order === o ? "bg-[var(--cta-bg)] text-[var(--cta-text)] border-transparent" : "bg-[var(--bg-surface)] text-[var(--text-main)] border-[var(--border-soft)]"
                 }`}
               >
                 {lbl}
@@ -164,8 +164,9 @@ export function TreeTraversalBSTViz({ initialMode = "traversals" }) {
               type="number"
               value={valInput}
               onChange={(e) => setValInput(e.target.value)}
-              placeholder="key"
-              className="w-20 rounded-xl border border-stone-200 dark:border-[#2B3F4A] px-2.5 py-1 text-xs font-mono"
+              placeholder="Number..."
+              aria-label="Number to insert or delete in BST"
+              className="w-24 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] px-2.5 py-1.5 text-xs font-mono"
             />
             <button
               type="button"
@@ -177,7 +178,7 @@ export function TreeTraversalBSTViz({ initialMode = "traversals" }) {
                   setValInput("");
                 }
               }}
-              className="inline-flex items-center gap-1 rounded-xl bg-[#58CC02] text-white px-2.5 py-1 text-xs font-extrabold"
+              className="inline-flex items-center gap-1 rounded-lg bg-[var(--cta-bg)] hover:bg-[var(--cta-bg-hover)] text-[var(--cta-text)] px-3 py-1.5 text-xs font-medium"
             >
               <Plus size={12} /> Insert
             </button>
@@ -190,17 +191,17 @@ export function TreeTraversalBSTViz({ initialMode = "traversals" }) {
                   setValInput("");
                 }
               }}
-              className="inline-flex items-center gap-1 rounded-xl bg-[#FF4B4B] text-white px-2.5 py-1 text-xs font-extrabold"
+              className="inline-flex items-center gap-1 rounded-lg bg-[var(--sem-negative)] text-white px-3 py-1.5 text-xs font-medium"
             >
               <Trash2 size={12} /> Delete
             </button>
-            <button type="button" onClick={() => deleteKey(20)} className="rounded-lg border border-stone-200 dark:border-[#2B3F4A] px-2 py-1 text-[11px] font-bold">
+            <button type="button" onClick={() => deleteKey(20)} className="rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] px-2.5 py-1.5 text-[11px] font-medium">
               Del Leaf (20)
             </button>
-            <button type="button" onClick={() => deleteKey(50)} className="rounded-lg border border-stone-200 dark:border-[#2B3F4A] px-2 py-1 text-[11px] font-bold">
-              Del 2-Child Root (50)
+            <button type="button" onClick={() => deleteKey(50)} className="rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] px-2.5 py-1.5 text-[11px] font-medium">
+              Del Root (50)
             </button>
-            <button type="button" onClick={resetTree} className="rounded-lg border border-stone-200 dark:border-[#2B3F4A] px-2 py-1 text-[11px] font-bold">
+            <button type="button" onClick={resetTree} className="rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] px-2.5 py-1.5 text-[11px] font-medium">
               Reset
             </button>
           </div>
@@ -260,24 +261,24 @@ export function TreeTraversalBSTViz({ initialMode = "traversals" }) {
 
         {mode === "traversals" && (
           <div className="sm:col-span-4 space-y-2">
-            <div className="rounded-xl border border-stone-200 dark:border-[#2B3F4A] bg-stone-50 dark:bg-[#131F24] p-2.5">
-              <div className="text-[10px] font-extrabold uppercase text-stone-400 mb-1.5">Call Stack</div>
+            <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] p-2.5">
+              <div className="text-[10px] font-mono uppercase text-[var(--text-muted)] mb-1.5">Waiting Visits (Call Stack)</div>
               <div className="flex flex-col-reverse gap-1 min-h-[80px]">
                 {(f.stack || []).length === 0 ? (
-                  <span className="text-[11px] font-mono text-stone-400">(empty)</span>
+                  <span className="text-[11px] font-mono text-[var(--text-muted)]">(empty)</span>
                 ) : (
                   (f.stack || []).map((s, idx) => (
-                    <div key={idx} className="rounded-lg bg-[#1CB0F6]/20 border border-[#1CB0F6] px-2 py-1 text-[11px] font-mono font-bold text-sky-900 dark:text-sky-200">
+                    <div key={idx} className="rounded-lg bg-[var(--sem-info-soft)] border border-[var(--sem-info-border)] px-2 py-1 text-[11px] font-mono font-bold text-[var(--sem-info)]">
                       {s}
                     </div>
                   ))
                 )}
               </div>
             </div>
-            <div className="rounded-xl border border-stone-200 dark:border-[#2B3F4A] bg-stone-50 dark:bg-[#131F24] p-2">
-              <div className="text-[10px] font-extrabold uppercase text-[#58CC02]">Output</div>
-              <div className="text-xs font-mono font-bold text-stone-800 dark:text-slate-100 mt-0.5">
-                {(f.output || []).length ? f.output.join(" → ") : "—"}
+            <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] p-2">
+              <div className="text-[10px] font-mono uppercase text-[var(--sem-positive)]">Visited Order</div>
+              <div className="text-xs font-mono font-bold text-[var(--text-main)] mt-0.5">
+                {(f.output || []).length ? f.output.join(" -> ") : "—"}
               </div>
             </div>
           </div>
@@ -409,7 +410,7 @@ export function BalancedTreeViz() {
                 type="button"
                 onClick={() => setCaseType(k)}
                 className={`px-3 py-1 rounded-xl text-xs font-extrabold border ${
-                  caseType === k ? "bg-[#CE82FF] text-white border-[#A560E8]" : "bg-white dark:bg-[#1B2B33] border-stone-200 dark:border-[#2B3F4A]"
+                  caseType === k ? "bg-[var(--cta-bg)] text-[var(--cta-text)] border-transparent" : "bg-[var(--bg-surface)] text-[var(--text-main)] border-[var(--border-soft)]"
                 }`}
               >
                 {p.label}
@@ -593,7 +594,7 @@ export function HeapViz() {
                 type="button"
                 onClick={() => setKind(k)}
                 className={`px-3 py-1 rounded-xl text-xs font-extrabold border ${
-                  kind === k ? "bg-[#58CC02] text-white border-[#46A302]" : "bg-white dark:bg-[#1B2B33] border-stone-200 dark:border-[#2B3F4A]"
+                  kind === k ? "bg-[var(--cta-bg)] text-[var(--cta-text)] border-transparent" : "bg-[var(--bg-surface)] text-[var(--text-main)] border-[var(--border-soft)]"
                 }`}
               >
                 {k === "min" ? "Min-Heap" : "Max-Heap"}
@@ -667,8 +668,8 @@ export function HeapViz() {
                   isSwap
                     ? "bg-[#FF4B4B] text-white border-[#EA2B2B]"
                     : sortedOut || f.done
-                    ? "bg-[#58CC02] text-white border-[#46A302]"
-                    : "bg-white dark:bg-[#22343D] border-stone-200 dark:border-[#2B3F4A]"
+                    ? "bg-[var(--sem-positive)] text-white border-[var(--sem-positive)]"
+                    : "bg-[var(--bg-surface)] text-[var(--text-main)] border-[var(--border-soft)]"
                 }`}
               >
                 <span>{val}</span>

@@ -90,3 +90,52 @@
   1. Fidelity first: derive every Unit, Lesson, Practical, Reference, and Certificate directly from the official Sem 3 `.xlsx` syllabi.
   2. Strict ASD-STE100 clarity across all 45 new from-scratch lesson walkthroughs and 3 new visual lab narrations.
   3. Zero regression on C++ DSA (`38` lessons + `100` practice problems), German A1, React, Aptitude, Firebase sync, and Apple Liquid Glass UI.
+
+
+---
+
+## v6.0.0 Addendum — Rust C++17 Sandbox Backend vs. In-Browser WASM (`founders_agent`)
+
+- **Systems Hacker ("Real Compiler + Real Sandboxing")**:
+  - In-browser WASM C++ compilers weigh 40–100 MB, crawl on mobile Safari, and lack full C++17 STL/POSIX parity. A lightweight **Rust (`axum` + `tokio`) backend** driving native `g++`/`clang++` compiles user solutions in `< 250 ms`, enforces strict POSIX `rlimit` + process-group `SIGKILL` timeouts + static header/syscall sanitization, and feeds structured JSON simulation events back to the browser.
+- **Consumer Growth Strategist ("Zero Friction Deployment")**:
+  - Pairing a standalone `server/cpp-lab-rs/` binary + `Dockerfile` + `docker-compose.yml` with Vite proxy dev mode and a runtime-configurable custom backend URL (`VITE_CPP_LAB_API_URL` + UI URL override) lets the static frontend stay deployable anywhere while plugging straight into the user's custom domain and VPS/container host.
+- **P0 Executive Mandate**:
+  1. Replace all 11 DSA module boss quizzes (`u0-boss`–`u10-boss`) with authentic C++17 coding bosses + add 4 multi-module checkpoints (`cap-dsa1-12`, `cap-dsa1-34`, `cap-dsa2-67`, `cap-dsa2-89`).
+  2. Upgrade all 100 problems in Code 100 (`50 HR + 50 LC`) to real compile-and-judge LeetCode-style execution with live sample/hidden test cases while preserving Hints 1–3.
+  3. Ship editable live C++17 simulation programs (`C++ Lab`) compiled and traced end-to-end by Rust.
+
+
+---
+
+## v6.1.0 Addendum — Full 15-DS Curriculum Completeness & Naming Polish (`founders_agent`)
+
+- **Systems Hacker**: "Students who only learn Arrays/Lists/Trees get blindsided in interviews and systems work by `Deque`, `Hash Set`, `Trie`, `Union-Find`, `Bloom Filter`, and `LRU Cache`. Closing all 15 data structures inside one unified C++17 curriculum + coding boss (`u11-boss`) + Union-Find capstone (`cap-dsa2-1011`) turns AlgoLingo into a complete DS workbench."
+- **Consumer Growth Strategist**: "Cleaning up cluttered `Unit X · Module Y:` prefixes and organizing the track pills (`00 · Kickstart`, `Part 1 · Core DS`, `Part 2 · Advanced & Systems`) makes the curriculum immediately scannable."
+- **P0 Mandate**: Deliver dedicated interactive labs, plain-English stories, C++17 STL blueprints, live simulation presets, and compiled Rust judge challenges across all 15 data structures with zero regressions.
+
+
+---
+
+## v7.0.0 Addendum — Email-Allowlisted NVIDIA NIM Proxy & Hardened Sandbox Moat (`founders_agent`)
+
+- **Commercial Growth Strategist ("Pre-Billing Access Gate + Steepness Fix")**:
+  - Beginners quit platforms that feel like dry reference manuals or throw them into LeetCode Medium cold. Making AlgoLingo feel like a patient human mentor—explaining *why* each data structure exists, *how* everything connects, and giving Socratic AI nudges—directly unlocks beginner completion and LeetCode readiness.
+  - Keeping the NVIDIA NIM API key server-side and gating `/api/ai/chat` by an admin-managed **Email Allowlist** (`authorized_users.json`) protects API budget immediately while preparing user records (`plan`, `active`, `requests_count`) for future Stripe/Razorpay billing.
+- **Systems Hacker ("Zero-Trust C++ Sandbox & Secret Isolation")**:
+  - A public C++ compiler backend running alongside an AI API key MUST assume untrusted input tries to exfiltrate `NVIDIA_NIM_API_KEY` or abuse processes/files/network. Moving to **multi-layer isolation** (`validate_source` comment-stripped static scanner + strict STL `<header>` allowlist, `cmd.env_clear()` on compiler & binary, per-job `run/` `cwd`, anti-template-bomb compiler flags, macOS Seatbelt `sandbox-exec` / Linux `PR_SET_NO_NEW_PRIVS` + `RLIMIT_AS/NPROC/FSIZE`, and per-IP rate limiting) guarantees arbitrary user C++ code cannot read `.env`, touch `/etc/passwd`, fork, or reach the network.
+- **P0 Executive Mandate**:
+  1. Harden `server/cpp-lab-rs` against source-level, filesystem, env-var, network, and fork/bomb exploits without breaking any of the `21` Boss/Capstone tasks or `14` Simulation presets.
+  2. Proxy NVIDIA NIM exclusively through Rust `/api/ai/chat` gated by authorized emails managed via `/api/admin/*` and `AdminDashboard.jsx`.
+  3. Overhaul onboarding, Journey, Lessons, Visualizers, Bosses, C++ Sandbox, and Code 100 into a single guided, plain-English mentored flow to LeetCode mastery.
+
+
+---
+
+## v7.1.0 Addendum — Closing Email Spoofing & Hardening Auth Moat (`founders_agent`)
+
+- **Systems Security Mandate ("Identity Must Never Come from Client JSON")**:
+  - Previously, checking `?email=` or trusting `req.email` meant anyone inspecting network calls could spoof an allowlisted email to invoke the paid NVIDIA NIM key or surface client-side admin UI (`localStorage` email edit).
+  - Moving identity into Rust **Argon2id + SHA-256-hashed opaque session cookies (`HttpOnly; SameSite=Lax`)** ensures **zero trust in client claims**: `/api/ai/access`, `/api/ai/chat`, `/api/auth/progress`, and `/api/admin/*` derive `email` and `role` strictly from verified server sessions.
+- **Commercial Growth Strategist ("Friction-Light Onboarding + Billing Readiness")**:
+  - Keeping passwordless guest exploration intact avoids onboarding drop-off, while real accounts give learners cross-device progress snapshots (`/api/auth/progress` + Firestore) and establish the verified user identity needed before adding Stripe/Razorpay subscriptions.

@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { ArrowRight, ChevronLeft, Flame, Check, Bell } from "lucide-react";
 import { AlgoMascot, DuoBtn, DuoProgressBar } from "./Mascot.jsx";
 import { VIEW_VARIANTS } from "../../utils/appleMotion.js";
+import { AuthForm } from "../auth/AuthModal.jsx";
 
 const GOALS = [
   { xp: 20, label: "Light", time: "5 min / day", tag: "One coffee-break story" },
@@ -23,32 +24,30 @@ export function DuoOnboarding({ initialProfile, onComplete, playSfx }) {
   const [dsaSection, setDsaSection] = useState("basics");
   const [dailyGoalXp, setDailyGoalXp] = useState(50);
   const [reminderEnabled, setReminderEnabled] = useState(true);
-  const [name, setName] = useState(initialProfile?.name || "");
-  const [email, setEmail] = useState(initialProfile?.email || "");
+  const [authMode, setAuthMode] = useState("register");
 
-  const emailOk = !email.trim() || /\S+@\S+\.\S+/.test(email.trim());
-  const canSubmitProfile = name.trim().length > 0 && /\S+@\S+\.\S+/.test(email.trim());
-
-  const goStep = (n) => {
+  const goStep = (n, nextAuthMode) => {
     playSfx && playSfx("whoosh");
+    if (nextAuthMode) setAuthMode(nextAuthMode);
     setStep(n);
   };
 
-  async function finish(asGuest = false) {
+  async function finish(asGuest = false, verifiedUser = null) {
     playSfx && playSfx("unlock");
     if (reminderEnabled && typeof window !== "undefined" && "Notification" in window && Notification.permission === "default") {
       try {
         await Notification.requestPermission();
       } catch {}
     }
-    const cleanName = asGuest ? name.trim() || "Student" : name.trim() || "Student";
-    const cleanEmail = asGuest ? "" : email.trim().toLowerCase();
+    const cleanName = !asGuest && verifiedUser?.name ? verifiedUser.name : "Student";
+    const cleanEmail = !asGuest && verifiedUser?.email ? verifiedUser.email : "";
     onComplete({
       dsaSection,
       dailyGoalXp,
       reminderEnabled,
       name: cleanName,
       email: cleanEmail,
+      authUser: !asGuest ? verifiedUser : null,
     });
   }
 
@@ -133,10 +132,10 @@ export function DuoOnboarding({ initialProfile, onComplete, playSfx }) {
               </div>
 
               <div className="flex flex-col sm:flex-row items-center gap-3 pt-1">
-                <DuoBtn variant="primary" size="lg" full onClick={() => goStep(1)}>
+                <DuoBtn variant="primary" size="lg" full onClick={() => goStep(1, "register")}>
                   Let's begin <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" />
                 </DuoBtn>
-                <DuoBtn variant="ghost" size="lg" full onClick={() => goStep(3)}>
+                <DuoBtn variant="ghost" size="lg" full onClick={() => goStep(3, "login")}>
                   Sign in
                 </DuoBtn>
               </div>
@@ -275,13 +274,13 @@ export function DuoOnboarding({ initialProfile, onComplete, playSfx }) {
                 <span className="font-mono">{reminderEnabled ? "On" : "Off"}</span>
               </button>
 
-              <DuoBtn variant="primary" size="lg" full onClick={() => goStep(3)}>
+              <DuoBtn variant="primary" size="lg" full onClick={() => goStep(3, "register")}>
                 Continue <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" />
               </DuoBtn>
             </div>
           )}
 
-          {/* Step 3: Profile or guest */}
+          {/* Step 3: Authenticated account or guest */}
           {step === 3 && (
             <div className="studio-card p-6 space-y-4">
               <div className="space-y-1">
@@ -289,55 +288,21 @@ export function DuoOnboarding({ initialProfile, onComplete, playSfx }) {
                   Keep your progress safe
                 </h1>
                 <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-                  Sync your streaks across devices, or skip the form and keep everything on this browser.
+                  Create a password-protected account or sign in to sync progress, leaderboard rank, and authorized AI Mentor access.
                 </p>
               </div>
 
-              <div className="space-y-3">
-                <div>
-                  <label htmlFor="onb-name" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                    Name
-                  </label>
-                  <input
-                    id="onb-name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Ada Lovelace"
-                    autoComplete="name"
-                    autoFocus
-                    className="w-full h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-main)]"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="onb-email" className="block text-xs font-medium text-[var(--text-secondary)] mb-1">
-                    Email address
-                  </label>
-                  <input
-                    id="onb-email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    type="email"
-                    placeholder="you@university.edu"
-                    autoComplete="email"
-                    aria-invalid={!emailOk}
-                    aria-describedby={!emailOk ? "onb-email-err" : undefined}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && canSubmitProfile) finish(false);
-                    }}
-                    className="w-full h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-main)]"
-                  />
-                  {!emailOk && (
-                    <p id="onb-email-err" className="mt-1 text-xs font-medium text-[var(--sem-negative)]">
-                      Enter a valid email address for cloud sync
-                    </p>
-                  )}
-                </div>
-              </div>
+              <AuthForm
+                key={authMode}
+                initialMode={authMode}
+                initialEmail={initialProfile?.email || ""}
+                initialName={initialProfile?.name || ""}
+                submitLabelLogin="Sign in and start"
+                submitLabelRegister="Create account and start"
+                onSuccess={(user) => finish(false, user)}
+              />
 
-              <div className="space-y-2 pt-1">
-                <DuoBtn variant="primary" size="lg" full disabled={!canSubmitProfile} onClick={() => finish(false)}>
-                  Create profile and start <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" />
-                </DuoBtn>
+              <div className="pt-1 border-t border-[var(--border-soft)]">
                 <DuoBtn variant="ghost" size="md" full onClick={() => finish(true)}>
                   Continue as guest (local only)
                 </DuoBtn>

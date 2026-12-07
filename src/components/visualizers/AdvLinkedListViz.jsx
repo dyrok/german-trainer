@@ -212,17 +212,17 @@ export function AdvLinkedListViz({ initialMode = "floyd" }) {
             ["List B", f.l2 || [], f.j],
           ].map(([label, arr, ptr]) => (
             <div key={label} className="flex items-center gap-2 overflow-x-auto">
-              <span className="w-14 font-extrabold text-stone-500 shrink-0">{label}</span>
+              <span className="w-14 font-semibold text-[var(--text-secondary)] shrink-0">{label}</span>
               <div className="flex items-center gap-1.5">
                 {arr.map((v, idx) => (
                   <div
                     key={idx}
                     className={`px-3 py-1.5 rounded-xl border-2 font-mono font-bold ${
                       idx < ptr
-                        ? "opacity-30 border-stone-200 bg-stone-100 dark:bg-[#131F24]"
+                        ? "opacity-30 border-[var(--border-soft)] bg-[var(--bg-subtle)] text-[var(--text-muted)]"
                         : idx === ptr
-                        ? "bg-[#1CB0F6] text-white border-[#1899D6]"
-                        : "bg-white dark:bg-[#22343D] border-stone-200 dark:border-[#2B3F4A]"
+                        ? "bg-[var(--accent-primary)] text-white border-transparent"
+                        : "bg-[var(--bg-surface)] text-[var(--text-main)] border-[var(--border-soft)]"
                     }`}
                   >
                     {v}
@@ -316,10 +316,10 @@ export function AdvLinkedListViz({ initialMode = "floyd" }) {
                   <div
                     className={`px-3.5 py-2 rounded-xl border-2 font-mono text-sm font-extrabold ${
                       f.doneIdx?.includes(idx) || f.done
-                        ? "bg-[#58CC02] text-white border-[#46A302]"
+                        ? "bg-[var(--sem-positive)] text-white border-[var(--sem-positive)]"
                         : isCurr
-                        ? "bg-sky-50 dark:bg-sky-950/60 border-[#1CB0F6] text-sky-900 dark:text-sky-100"
-                        : "bg-white dark:bg-[#22343D] border-stone-200 dark:border-[#2B3F4A] text-stone-800 dark:text-slate-100"
+                        ? "bg-[var(--sem-info-soft)] border-[var(--sem-info)] text-[var(--sem-info)]"
+                        : "bg-[var(--bg-surface)] border-[var(--border-soft)] text-[var(--text-main)]"
                     }`}
                   >
                     {v}

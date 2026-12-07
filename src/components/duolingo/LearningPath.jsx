@@ -1,10 +1,13 @@
 import React, { useState, useRef, useMemo } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  BookOpen, Check, Crown, Gift, Play, Trophy,
+  BookOpen, Check, Crown, Gift, Play, Trophy, Code2,
   Lock, ArrowRight, Terminal, ChevronDown, ChevronUp, ExternalLink, Loader2, Layers, RotateCcw,
+  Lightbulb, MessageCircle, Compass, X,
 } from "lucide-react";
 import { DSA_SECTIONS, CPP_BASICS_SECTION, SUBJECT_PATHS } from "../../data/dsaCurriculum.js";
+import { MULTI_MODULE_CAPSTONES } from "../../data/cppBossLabs.js";
+import { UNIT_MENTOR_META, LEETCODE_PATTERN_COMPASS, LINKED_PROBLEM_LABELS } from "../../data/mentorRoadmap.js";
 import { DuoBtn, DuoProgressBar } from "./Mascot.jsx";
 import { AppleSegmentedControl, useLongPressMenu } from "./ApplePrimitives.jsx";
 import { StoryIllustration, hasStoryIllustration } from "./StoryIllustrations.jsx";
@@ -23,11 +26,14 @@ const LESSON_STORY_HOOKS = {
   "u0-l3": "You do not read every word on a restaurant menu to find pizza. Scan code in three quick jumps instead.",
   "u1-l1": "Opening one locker takes a second. Shaking hands with every guest at a 500-person wedding ruins your weekend.",
   "u1-l2": "When a task pauses to ask a smaller copy of itself for help, sticky notes pile up on your desk fast.",
+  "u2-l0": "A row of numbered lockers glued side-by-side in RAM — jump to locker #4 in one step, or double the building when std::vector fills up.",
   "u2-l1": "Nobody hunts for 'Zebra' starting on page 1. Rip the phonebook in half until the answer surrenders.",
   "u3-l1": "Bubble sort awkwardly swaps neighbors all night. Merge sort splits the deck and zips neat piles back together.",
   "u4-l1": "Cafeteria plates come off the top; coffee lines serve from the front. Mix those up and everyone gets angry.",
   "u4-l2": "Forget neatly numbered lockers. A linked list is a scavenger hunt where each clue hides the next address.",
+  "u4-l3": "A two-door subway car where riders can hop on or step off from BOTH the front and the back in O(1).",
   "u5-l1": "Think of a family tree with one strict seating rule: smaller numbers sit left, bigger numbers sit right.",
+  "u5-l2": "An iron invariant turns a branching tree into a sorted highway: strictly smaller keys left, strictly larger keys right.",
   "u6-l1": "Two friends start at opposite ends of a sorted bookshelf and walk inward until their books hit the exact price.",
   "u6-l2": "Slide a picture frame along a fence: add the new slat entering on the right, drop the one leaving on the left.",
   "u6-l3": "Your car odometer already tracks total miles — one quick subtraction tells you how far any leg of the trip was.",
@@ -41,10 +47,15 @@ const LESSON_STORY_HOOKS = {
   "u8-l3": "A hanging baby mobile that swings heavy branches back up whenever one side starts tilting too far.",
   "u8-l4": "An ER triage board where the biggest emergency always stays at the top without sorting the whole waiting room.",
   "u9-l1": "Coat-check hooks numbered by remainder math — and what happens when ticket 14 hits busy hook #2 and probes to #3.",
+  "u9-l1b": "A coat-check wall with no values at all — only VIP wrist-bands: 'Have I seen this key before?' answered instantly in O(1).",
   "u9-l2": "A giant spreadsheet of every city pair on Earth versus a tidy address book listing only actual roads.",
   "u10-l1": "Spilled coffee spreads in neat rings; a maze explorer picks one hallway and commits until hitting a dead end.",
   "u10-l2": "GPS routing with toll roads — plus why one shady road that pays you to drive on it breaks normal maps.",
   "u10-l3": "Wiring Wi-Fi across five neighborhoods using the cheapest cables possible without building useless loops.",
+  "u11-l1": "Autocorrect's secret spellbook: follow one letter per branch ('c' -> 'a' -> 't') so shared prefixes take zero extra rooms.",
+  "u11-l2": "Tracking party cliques: two strangers shake hands to merge groups, and path compression wires everyone straight to the boss.",
+  "u11-l3": "A club bouncer with a tiny bit checklist and 3 stamps: guaranteed 'Never seen them!' on a 0, 'Probably yes' when all bits glow.",
+  "u11-l4": "A compact workbench keeping only your freshest items — touch one to pull it to the front, evict the dustiest one when full.",
   "pp-u1-l1": "Estimating placement odds from 215 real seniors using 12 pre-interview facts — never claiming destiny.",
   "pp-u1-l2": "All 67 blank salaries belong to Not Placed students. Drop salary and sl_no so the model cannot cheat.",
   "pp-u2-l1": "148 Placed (68.8%) vs 67 Not Placed (31.2%), a +14.2-point 10th-marks gap, and Mkt&Fin 79.2% vs Mkt&HR 55.8%.",
@@ -70,6 +81,7 @@ const LESSON_STORY_HOOKS = {
 const VIZ_STORY_HOOKS = {
   cppglance: "Translate strange coding symbols into lockers, nicknames, and street signs in ten calm minutes.",
   complexity: "Opening one locker takes a second. Shaking hands with every wedding guest ruins your evening.",
+  arrayinternals: "Why contiguous RAM lets arr[i] teleport in O(1) — and why std::vector doubles capacity instead of adding one slot.",
   search: "Nobody flips a dictionary page by page for 'Zebra'. Cut the book in half and finish in seconds.",
   sorting: "How to tidy a messy stack of receipts without losing your afternoon.",
   stackqueue: "Cafeteria plate stacks versus morning coffee lines — order changes everything.",
@@ -85,6 +97,9 @@ const VIZ_STORY_HOOKS = {
   hashing: "Magic coat-check math that jumps straight to your jacket without checking every hanger.",
   graphrep: "How computers draw road maps, social networks, and flight routes behind the scenes.",
   graphalgo: "Water ripples, cave tunnels, and GPS shortcuts explained visually step by step.",
+  trie: "Shared-letter trees that power smartphone autocomplete and prefix search in word length O(L).",
+  unionfind: "Merging social cliques in nearly O(1) time with union by rank and path compression.",
+  bloomfilter: "Checking millions of blocked URLs in kilobytes — zero false negatives, tunable false positives.",
   promptlab: "Give AI a clear recipe and a safety checklist so it stops improvising wild answers.",
   sepmlab: "Why chopping onions faster will not serve dinner sooner if the roast still needs an hour.",
   mllab: "Teaching a computer to spot real patterns instead of memorizing last year's practice test.",
@@ -107,13 +122,24 @@ export const LearningPath = React.memo(function LearningPath({
   onClaimChest,
   onOpenTarget,
   onOpenCode100,
+  onOpenCode100Problem,
   onOpenLabs,
+  onOpenCppLab,
+  onAskAI,
   playSfx,
 }) {
   const [selectedId, setSelectedId] = useState(null);
   const [showAllDsa, setShowAllDsa] = useState(false);
   const [expandedUnits, setExpandedUnits] = useState({});
   const [lockedChestNotice, setLockedChestNotice] = useState(null);
+  const [showSyllabusMap, setShowSyllabusMap] = useState(false);
+  const [showMentorStrip, setShowMentorStrip] = useState(() => {
+    try {
+      return window.localStorage.getItem("algolingo_hide_guide_strip_v1") !== "1";
+    } catch {
+      return true;
+    }
+  });
   const currentRef = useRef(null);
 
   const dsaStats = useMemo(() => {
@@ -194,8 +220,8 @@ export const LearningPath = React.memo(function LearningPath({
     items: [
       {
         id: "start",
-        label: isDone ? "Review lesson" : "Start lesson",
-        icon: isDone ? RotateCcw : Play,
+        label: isDone ? (lesson.codingLabId ? "Code again" : "Review lesson") : (lesson.codingLabId ? "Code boss" : "Start lesson"),
+        icon: isDone ? RotateCcw : lesson.codingLabId ? Code2 : Play,
         tone: "accent",
         onSelect: () => {
           sfx("whoosh");
@@ -431,17 +457,49 @@ export const LearningPath = React.memo(function LearningPath({
         <div className="flex flex-wrap items-start justify-between gap-3 sm:gap-4">
           <div className="min-w-0 space-y-1">
             <div className="text-[11px] sm:text-xs font-mono text-[var(--text-muted)]">
-              {sem3Course ? `${sem3Course.credits} · Real-life examples first` : "Zero jargon · Stories before code"}
+              {sem3Course ? `${sem3Course.credits} · Real-life examples first` : "Guided C++ -> LeetCode Mentor Path"}
             </div>
             <h1 className="font-studio text-2xl sm:text-3xl font-medium text-[var(--text-main)] leading-tight">
               {sem3Course ? sem3Course.title : "Data Structures & Algorithms"}
             </h1>
-            <p className="text-xs sm:text-sm text-[var(--text-secondary)] max-w-[60ch] leading-relaxed">
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)] max-w-[62ch] leading-relaxed">
               {sem3Course
                 ? sem3Course.subtitle
-                : "One short story, one moving picture, and one quick check at a time — zero textbook overload."}
+                : "Everything builds one calm step at a time: everyday story -> interactive picture -> guided C++ LeetCode problem."}
             </p>
           </div>
+
+          {!sem3Course && (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  playSfx && playSfx("tap");
+                  setShowSyllabusMap((v) => !v);
+                }}
+                className={`duo-btn inline-flex items-center gap-1.5 rounded-lg border h-9 px-3 text-xs font-medium transition-colors ${
+                  showSyllabusMap
+                    ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary-ink)]"
+                    : "border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] hover:border-[var(--border-strong)]"
+                }`}
+              >
+                <Compass size={14} strokeWidth={1.6} />
+                {showSyllabusMap ? "Hide Roadmap & Patterns" : "How Everything Connects"}
+              </button>
+              {!showMentorStrip && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMentorStrip(true);
+                    try { window.localStorage.removeItem("algolingo_hide_guide_strip_v1"); } catch {}
+                  }}
+                  className="duo-btn inline-flex items-center gap-1 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] h-9 px-2.5 text-xs text-[var(--text-muted)] hover:text-[var(--text-main)]"
+                >
+                  <Lightbulb size={13} /> Guide
+                </button>
+              )}
+            </div>
+          )}
 
           {sem3Course && (
             <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
@@ -487,9 +545,9 @@ export const LearningPath = React.memo(function LearningPath({
                 }
               }}
               items={[
-                { id: "basics", label: "Start here", shortLabel: "Start", badge: `${s0Stats.done}/${s0Stats.total}` },
-                { id: "dsa1", label: "Part 1", badge: `${s1Stats.done}/${s1Stats.total}` },
-                { id: "dsa2", label: "Part 2", badge: `${s2Stats.done}/${s2Stats.total}` },
+                { id: "basics", label: "00 · Kickstart", shortLabel: "Start", badge: `${s0Stats.done}/${s0Stats.total}` },
+                { id: "dsa1", label: "Part 1 · Core DS", shortLabel: "Core", badge: `${s1Stats.done}/${s1Stats.total}` },
+                { id: "dsa2", label: "Part 2 · Advanced & Systems", shortLabel: "Advanced", badge: `${s2Stats.done}/${s2Stats.total}` },
                 { id: "all", label: "All", badge: `${totalAllDone}/${totalAllLessons}` },
               ]}
             />
@@ -497,26 +555,140 @@ export const LearningPath = React.memo(function LearningPath({
             <div className="hidden sm:block" />
           )}
 
-          <div className="flex items-center gap-2.5 w-full sm:w-52">
-            <DuoProgressBar value={courseDoneCount} max={courseTotalCount} color="green" height="h-1.5" className="flex-1" />
-            <span className="text-xs font-mono text-[var(--text-muted)] tabular-nums shrink-0">
-              {courseDoneCount}/{courseTotalCount}
-            </span>
+          <div className="flex items-center gap-2.5 w-full sm:w-auto">
+            {!sem3Course && onOpenCppLab && (
+              <button
+                type="button"
+                onClick={() => {
+                  playSfx && playSfx("tap");
+                  onOpenCppLab();
+                }}
+                className="duo-btn inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] h-8 px-2.5 text-xs font-medium text-[var(--accent-primary-ink)] shrink-0"
+              >
+                <Code2 size={14} strokeWidth={1.5} aria-hidden="true" /> C++ Lab
+              </button>
+            )}
+            <div className="flex items-center gap-2.5 flex-1 sm:w-48">
+              <DuoProgressBar value={courseDoneCount} max={courseTotalCount} color="green" height="h-1.5" className="flex-1" />
+              <span className="text-xs font-mono text-[var(--text-muted)] tabular-nums shrink-0">
+                {courseDoneCount}/{courseTotalCount}
+              </span>
+            </div>
           </div>
         </div>
       </header>
 
+      {/* Guided 3-Step Mentor Strip (Dismissible) */}
+      {!sem3Course && showMentorStrip && (
+        <div className="rounded-2xl border border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)]/50 p-4 space-y-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-mono text-[var(--accent-primary-ink)] font-medium">
+              <Lightbulb size={15} strokeWidth={1.6} /> How to Learn Without Feeling Overwhelmed
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setShowMentorStrip(false);
+                try { window.localStorage.setItem("algolingo_hide_guide_strip_v1", "1"); } catch {}
+              }}
+              aria-label="Hide learning guide"
+              className="text-[var(--text-muted)] hover:text-[var(--text-main)] p-0.5"
+            >
+              <X size={14} />
+            </button>
+          </div>
+          <div className="grid sm:grid-cols-3 gap-2.5 text-xs">
+            {[
+              ["01 · Intuition first", "Read the 30-second story & poke the picture (toggle C++ off anytime)."],
+              ["02 · No-stress check", "Try a gentle quiz or ask the AI Mentor for a small clue — never stuck alone."],
+              ["03 · Real LeetCode", "Open each unit's linked starter problems using the exact pattern you learned."],
+            ].map(([h, b]) => (
+              <div key={h} className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3.5 py-2.5 space-y-0.5">
+                <div className="font-medium text-[var(--text-main)]">{h}</div>
+                <div className="text-[var(--text-secondary)] leading-relaxed">{b}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Expandable Connected Syllabus & LeetCode Pattern Compass */}
+      <AnimatePresence>
+        {!sem3Course && showSyllabusMap && (
+          <motion.section
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0, transition: { duration: 0.2, ease: STUDIO_EASE } }}
+            exit={{ opacity: 0, y: -6, transition: { duration: 0.14 } }}
+            className="studio-card p-5 space-y-5"
+          >
+            <div className="space-y-1">
+              <div className="text-xs font-mono text-[var(--accent-primary-ink)]">Big Picture · How Every Topic Unlocks the Next</div>
+              <h2 className="font-studio text-xl font-medium text-[var(--text-main)]">Your Connected Road to LeetCode Confidence</h2>
+              <p className="text-xs text-[var(--text-secondary)] leading-relaxed max-w-[68ch]">
+                You never memorize 500 random puzzles. Learn why each data structure solves the flaw of the previous one, then match LeetCode problem clues to the 10 reusable templates below.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
+              {[
+                "00 Tools ->",
+                "01 Big-O ->",
+                "02 Arrays & Search ->",
+                "03 Sorting ->",
+                "04 Stack/Queue/List ->",
+                "05 Trees/BST ->",
+                "06–07 Patterns & Pointers ->",
+                "08–09 Heaps & Hashing ->",
+                "10–11 Graphs & Systems DS ->",
+                "100 LeetCode",
+              ].map((step) => (
+                <span key={step} className="rounded-lg border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-2.5 py-1 text-[var(--text-main)]">
+                  {step}
+                </span>
+              ))}
+            </div>
+
+            <div className="space-y-2">
+              <div className="text-xs font-medium text-[var(--text-main)]">LeetCode Pattern Compass (When a problem says X, use Y)</div>
+              <div className="grid sm:grid-cols-2 gap-2.5">
+                {LEETCODE_PATTERN_COMPASS.map((row) => (
+                  <div key={row.problemId} className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] p-3 flex flex-col justify-between gap-2 text-xs">
+                    <div className="space-y-1">
+                      <div className="text-[11px] font-mono text-[var(--text-muted)]">Clue: {row.clue}</div>
+                      <div className="font-medium text-[var(--accent-primary-ink)]">{row.structure}</div>
+                      <div className="text-[var(--text-secondary)] leading-relaxed">{row.why}</div>
+                    </div>
+                    {onOpenCode100Problem && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenCode100Problem(row.problemId)}
+                        className="self-start inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-main)] hover:border-[var(--accent-primary)] transition-colors"
+                      >
+                        Practice: {row.problemTitle} <ArrowRight size={12} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </motion.section>
+        )}
+      </AnimatePresence>
+
       {/* MOMENT 1: Up Next Interactive Studio Stage */}
-      {firstNextLesson && firstNextUnit && (
+      {firstNextLesson && firstNextUnit && (() => {
+        const nextMentor = !sem3Course ? UNIT_MENTOR_META[firstNextUnit.id] : null;
+        return (
         <section aria-label="Up next lesson" className="studio-card p-4 sm:p-6">
           <div className="grid gap-4 sm:gap-6 md:grid-cols-12 items-center">
             <div className="md:col-span-6 space-y-3 sm:space-y-4">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="studio-keycap studio-keycap-accent h-6 px-2 text-[11px] font-medium">
-                  Up next
+                  Next Guided Step
                 </span>
                 <span className="text-xs font-mono text-[var(--text-muted)] tabular-nums">
                   Unit {String(firstNextUnit.unitNum).padStart(2, "0")} · +{firstNextLesson.xp} XP
+                  {nextMentor?.estMins ? ` · ~${nextMentor.estMins} min` : ""}
                 </span>
               </div>
 
@@ -527,9 +699,14 @@ export const LearningPath = React.memo(function LearningPath({
                 <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
                   {nextStoryHook}
                 </p>
+                {nextMentor?.whyItExists && (
+                  <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+                    <strong className="text-[var(--text-main)]">Why now:</strong> {nextMentor.whyItExists}
+                  </p>
+                )}
               </div>
 
-              <div className="flex items-center gap-2.5 sm:gap-3 pt-0.5">
+              <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
                 <DuoBtn
                   variant="primary"
                   size="md"
@@ -539,7 +716,7 @@ export const LearningPath = React.memo(function LearningPath({
                     onStartLesson(firstNextLesson, firstNextUnit);
                   }}
                 >
-                  Start story <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" className="micro-arrow" />
+                  Continue with Mentor <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" className="micro-arrow" />
                 </DuoBtn>
                 <button
                   type="button"
@@ -551,6 +728,18 @@ export const LearningPath = React.memo(function LearningPath({
                 >
                   <BookOpen size={16} strokeWidth={1.5} aria-hidden="true" /> Notes
                 </button>
+                {onAskAI && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSfx && playSfx("tap");
+                      onAskAI(`Explain "${firstNextLesson.title}" from Unit ${firstNextUnit.unitNum} (${firstNextUnit.title}) using an everyday analogy first and tell me when it shows up on LeetCode.`);
+                    }}
+                    className="duo-btn inline-flex items-center justify-center gap-1.5 h-10 px-3 rounded-lg text-xs font-medium text-[var(--accent-primary-ink)] hover:bg-[var(--accent-primary-soft)]/50 shrink-0"
+                  >
+                    <MessageCircle size={15} strokeWidth={1.5} /> Ask Mentor
+                  </button>
+                )}
               </div>
             </div>
 
@@ -573,7 +762,8 @@ export const LearningPath = React.memo(function LearningPath({
             </div>
           </div>
         </section>
-      )}
+        );
+      })()}
 
       {/* Stepped Curriculum Units (Current unit open; upcoming units collapsed to avoid overload) */}
       <motion.div
@@ -606,7 +796,8 @@ export const LearningPath = React.memo(function LearningPath({
                   : unit.id === activeUnitId;
 
               return (
-                <section key={unit.id} className="space-y-3">
+                <React.Fragment key={unit.id}>
+                <section className="space-y-3">
                   <div
                     {...bindMenu(() => unitMenu(unit, isUnitOpen, unitDone))}
                     className="no-callout rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] px-4 py-3.5 flex items-center justify-between gap-3"
@@ -667,10 +858,55 @@ export const LearningPath = React.memo(function LearningPath({
                     className="overflow-hidden"
                   >
                   <div className="border-l border-[var(--border-soft)] ml-3 sm:ml-4 pl-3 sm:pl-4 space-y-2 py-0.5">
+                    {!sem3Course && UNIT_MENTOR_META[unit.id] && (() => {
+                      const uMeta = UNIT_MENTOR_META[unit.id];
+                      return (
+                        <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] p-3.5 space-y-2 text-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-mono text-[11px] text-[var(--accent-primary-ink)]">
+                              Why this comes next · Unlocks: {uMeta.bridgesTo}
+                            </span>
+                            {onAskAI && (
+                              <button
+                                type="button"
+                                onClick={() => onAskAI(`Walk me through Unit ${unit.unitNum} (${unit.title}): why do we need it, and what LeetCode clues tell me to use it?`)}
+                                className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent-primary-ink)] hover:underline"
+                              >
+                                <MessageCircle size={12} /> Ask Mentor
+                              </button>
+                            )}
+                          </div>
+                          <p className="text-[var(--text-secondary)] leading-relaxed">{uMeta.whyItExists}</p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {uMeta.whenToUse.map((cue, ci) => (
+                              <span key={ci} className="rounded-md border border-[var(--border-soft)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] text-[var(--text-main)]">
+                                {cue}
+                              </span>
+                            ))}
+                          </div>
+                          {onOpenCode100Problem && uMeta.linkedProblemIds?.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                              <span className="text-[11px] font-mono text-[var(--text-muted)]">Starter LeetCode:</span>
+                              {uMeta.linkedProblemIds.map((pid) => (
+                                <button
+                                  key={pid}
+                                  type="button"
+                                  onClick={() => onOpenCode100Problem(pid)}
+                                  className="rounded-md border border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)]/60 px-2 py-0.5 text-[11px] font-medium text-[var(--accent-primary-ink)] hover:opacity-90"
+                                >
+                                  {LINKED_PROBLEM_LABELS[pid] || pid}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                     {unit.lessons.map((lesson, idx) => {
                       const isDone = !!completedLessons[lesson.id];
                       const isCurrent = lesson.id === firstNextLessonId;
                       const isBoss = lesson.kind === "boss";
+                      const isCodingBoss = !!lesson.codingLabId;
                       const isSelected = selectedId === lesson.id;
                       const showChestHere = isBoss && unit.lessons.length >= 3;
                       const expanded = isSelected;
@@ -781,11 +1017,15 @@ export const LearningPath = React.memo(function LearningPath({
                                   }`}
                                 >
                                   {isDone ? (
-                                    isBoss ? (
+                                    isCodingBoss ? (
+                                      <Check size={16} strokeWidth={1.75} aria-hidden="true" />
+                                    ) : isBoss ? (
                                       <Crown size={16} strokeWidth={1.5} aria-hidden="true" />
                                     ) : (
                                       <Check size={16} strokeWidth={1.5} aria-hidden="true" />
                                     )
+                                  ) : isCodingBoss ? (
+                                    <Code2 size={16} strokeWidth={1.5} aria-hidden="true" />
                                   ) : isBoss ? (
                                     <Trophy size={16} strokeWidth={1.5} aria-hidden="true" />
                                   ) : isCurrent ? (
@@ -808,7 +1048,7 @@ export const LearningPath = React.memo(function LearningPath({
                                     )}
                                     {isBoss && (
                                       <span className="rounded-md bg-[var(--sem-warn-soft)] px-2 py-0.5 text-[11px] font-mono text-[var(--sem-warn)]">
-                                        Boss review
+                                        {isCodingBoss ? "Coding Boss" : "Boss review"}
                                       </span>
                                     )}
                                   </span>
@@ -833,7 +1073,13 @@ export const LearningPath = React.memo(function LearningPath({
                                       onStartLesson(lesson, unit);
                                     }}
                                   >
-                                    {isDone ? "Review · +10 XP" : `Start · +${lesson.xp} XP`}
+                                    {isDone
+                                      ? isCodingBoss
+                                        ? "Code again · +10 XP"
+                                        : "Review · +10 XP"
+                                      : isCodingBoss
+                                      ? `Code boss · +${lesson.xp} XP`
+                                      : `Start · +${lesson.xp} XP`}
                                     <ArrowRight size={14} strokeWidth={1.5} aria-hidden="true" className="micro-arrow" />
                                   </DuoBtn>
                                 ) : (
@@ -852,6 +1098,68 @@ export const LearningPath = React.memo(function LearningPath({
                   )}
                   </AnimatePresence>
                 </section>
+
+                {/* 2-Module Synthesis Coding Checkpoints placed after every 2 DSA modules */}
+                {!sem3Course &&
+                  subject === "dsa" &&
+                  MULTI_MODULE_CAPSTONES.filter((cap) => cap.afterUnitId === unit.id).map((cap) => {
+                    const capDone = !!completedLessons[cap.id];
+                    const readyModules = cap.requiresUnits.filter((uid) => {
+                      const uObj = sec.units.find((x) => x.id === uid);
+                      return uObj && uObj.lessons.every((l) => !!completedLessons[l.id]);
+                    }).length;
+
+                    return (
+                      <div
+                        key={cap.id}
+                        className={`rounded-2xl border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                          capDone
+                            ? "border-[var(--sem-positive-border)] bg-[var(--sem-positive-soft)]/50"
+                            : "border-[var(--accent-primary-border)] bg-[var(--bg-surface)]"
+                        }`}
+                      >
+                        <div className="flex items-start gap-3 min-w-0">
+                          <span
+                            className={`studio-keycap w-9 h-9 shrink-0 ${
+                              capDone
+                                ? "border-[var(--sem-positive-border)] bg-[var(--sem-positive-soft)] text-[var(--sem-positive)]"
+                                : "studio-keycap-accent"
+                            }`}
+                          >
+                            {capDone ? <Check size={16} strokeWidth={2} /> : <Terminal size={16} strokeWidth={1.5} />}
+                          </span>
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="rounded-md bg-[var(--accent-primary-soft)] px-2 py-0.5 text-[11px] font-mono text-[var(--accent-primary-ink)]">
+                                {cap.badge}
+                              </span>
+                              <span className="text-[11px] font-mono text-[var(--text-muted)] tabular-nums">
+                                {readyModules}/2 modules cleared
+                              </span>
+                            </div>
+                            <h3 className="font-studio text-base font-medium text-[var(--text-main)] leading-snug">
+                              {cap.title}
+                            </h3>
+                            <p className="text-xs text-[var(--text-secondary)]">{cap.subtitle}</p>
+                          </div>
+                        </div>
+
+                        <DuoBtn
+                          variant={capDone ? "ghost" : "primary"}
+                          size="sm"
+                          className="shrink-0 self-end sm:self-center"
+                          onClick={() => {
+                            playSfx && playSfx("whoosh");
+                            onStartLesson(cap, { id: cap.id, unitNum: unit.unitNum, title: cap.badge });
+                          }}
+                        >
+                          {capDone ? "Practice again" : `Code checkpoint · +${cap.xp} XP`}
+                          <ArrowRight size={14} strokeWidth={1.5} className="micro-arrow" />
+                        </DuoBtn>
+                      </div>
+                    );
+                  })}
+                </React.Fragment>
               );
             })}
           </div>

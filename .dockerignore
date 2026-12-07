@@ -1,0 +1,11 @@
+.git
+node_modules
+dist
+payload.json
+.env
+.env.*
+server/cpp-lab-rs/target
+server/cpp-lab-rs/.env
+server/cpp-lab-rs/data
+*.log
+.DS_Store

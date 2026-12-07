@@ -1,0 +1,31 @@
+services:
+  cpp-lab-rs:
+    build: .
+    ports:
+      - "8787:8787"
+    environment:
+      - PORT=8787
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-*}
+      - CPP_COMPILER=g++
+      - CPP_LAB_MAX_CONCURRENT=4
+      - CPP_LAB_COMPILE_TIMEOUT_MS=8000
+      - CPP_LAB_EXEC_TIMEOUT_MS=2000
+      - DATA_DIR=/app/data
+      - NVIDIA_NIM_API_KEY=${NVIDIA_NIM_API_KEY:-}
+      - NVIDIA_NIM_BASE_URL=${NVIDIA_NIM_BASE_URL:-https://integrate.api.nvidia.com/v1}
+      - NVIDIA_NIM_DEFAULT_MODEL=${NVIDIA_NIM_DEFAULT_MODEL:-nvidia/nemotron-3.5-bolt-e4b}
+      - ADMIN_EMAILS=${ADMIN_EMAILS:-dyrokg@gmail.com}
+      - ADMIN_PASSCODE=${ADMIN_PASSCODE:-change-me-admin-passcode}
+    volumes:
+      - ./data:/app/data
+    read_only: true
+    tmpfs:
+      - /tmp:rw,exec,nosuid,nodev,size=128m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 512m
+    cpus: "1.0"
+    restart: unless-stopped

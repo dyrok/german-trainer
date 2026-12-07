@@ -1,5 +1,5 @@
-// AlgoLingo v13 Service Worker — instant cache-first for hashed assets, network-first for HTML shell
-const CACHE = "algolingo-v17";
+// AlgoLingo v18 Service Worker — instant cache-first for hashed assets, network-first for HTML shell
+const CACHE = "algolingo-v18";
 const PRECACHE = [
   "/",
   "/index.html",
@@ -33,6 +33,7 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith("/api/")) return;
 
   // HTML navigation: network-first with offline cache fallback so deploys update immediately
   if (req.mode === "navigate") {

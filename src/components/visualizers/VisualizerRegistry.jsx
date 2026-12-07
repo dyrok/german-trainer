@@ -9,6 +9,7 @@ import { AppleSegmentedControl } from "../duolingo/ApplePrimitives.jsx";
 import { APPLE_SPRING_SNAPPY } from "../../utils/appleMotion.js";
 
 const CppGlanceViz = lazy(() => import("./CppGlanceVisualizer.jsx").then((m) => ({ default: m.CppGlanceViz })));
+const ArrayInternalsViz = lazy(() => import("./Dsa1Visualizers.jsx").then((m) => ({ default: m.ArrayInternalsViz })));
 const SortingViz = lazy(() => import("./Dsa1Visualizers.jsx").then((m) => ({ default: m.SortingViz })));
 const SearchViz = lazy(() => import("./Dsa1Visualizers.jsx").then((m) => ({ default: m.SearchViz })));
 const StackQueueViz = lazy(() => import("./Dsa1Visualizers.jsx").then((m) => ({ default: m.StackQueueViz })));
@@ -25,6 +26,9 @@ const HeapViz = lazy(() => import("./TreeHeapVisualizers.jsx").then((m) => ({ de
 const HashingViz = lazy(() => import("./HashGraphVisualizers.jsx").then((m) => ({ default: m.HashingViz })));
 const GraphRepViz = lazy(() => import("./HashGraphVisualizers.jsx").then((m) => ({ default: m.GraphRepViz })));
 const GraphAlgoViz = lazy(() => import("./HashGraphVisualizers.jsx").then((m) => ({ default: m.GraphAlgoViz })));
+const TrieViz = lazy(() => import("./SystemsDsVisualizers.jsx").then((m) => ({ default: m.TrieViz })));
+const UnionFindViz = lazy(() => import("./SystemsDsVisualizers.jsx").then((m) => ({ default: m.UnionFindViz })));
+const BloomFilterViz = lazy(() => import("./SystemsDsVisualizers.jsx").then((m) => ({ default: m.BloomFilterViz })));
 const PromptWorkflowViz = lazy(() => import("./Sem3Visualizers.jsx").then((m) => ({ default: m.PromptWorkflowViz })));
 const SepmProjectViz = lazy(() => import("./Sem3Visualizers.jsx").then((m) => ({ default: m.SepmProjectViz })));
 const MlFundamentalsViz = lazy(() => import("./Sem3Visualizers.jsx").then((m) => ({ default: m.MlFundamentalsViz })));
@@ -41,22 +45,26 @@ export const VISUALIZERS = {
     icon: Eye,
     component: CppGlanceViz,
   },
-  complexity: { id: "complexity", section: "dsa1", module: "Part 1 · Unit 01", label: "How fast does work grow", sub: "One locker check vs 500 wedding handshakes", icon: LineChart, component: ComplexityViz },
-  search: { id: "search", section: "dsa1", module: "Part 1 · Unit 02", label: "Phonebook halving vs page-by-page", sub: "Why cutting a sorted list in half wins every time", icon: Target, component: SearchViz },
-  sorting: { id: "sorting", section: "dsa1", module: "Part 1 · Unit 03", label: "Tidying messy cards", sub: "Awkward neighbor swaps vs split-and-zip sorting", icon: Binary, component: SortingViz },
-  stackqueue: { id: "stackqueue", section: "dsa1", module: "Part 1 · Unit 04", label: "Plate stacks vs coffee lines", sub: "Last-in first-out vs fair first-come first-served", icon: Layers, component: StackQueueViz },
-  linkedlist: { id: "linkedlist", section: "dsa1", module: "Part 1 · Unit 04", label: "Scavenger-hunt chains", sub: "Clues scattered around the house linked by arrows", icon: Network, component: LinkedListViz },
-  twopointer: { id: "twopointer", section: "dsa2", module: "Part 2 · Module I", label: "Two friends closing in", sub: "Walk inward from both ends of a sorted shelf", icon: ArrowLeftRight, component: TwoPointerViz },
-  slidingwindow: { id: "slidingwindow", section: "dsa2", module: "Part 2 · Module I", label: "The moving picture frame", sub: "Add the new right item, drop the old left one", icon: SlidersHorizontal, component: SlidingWindowViz },
-  prefixsuffix: { id: "prefixsuffix", section: "dsa2", module: "Part 2 · Module I", label: "Car odometer shortcuts", sub: "Find any slice total with one quick subtraction", icon: Sigma, component: PrefixSuffixViz },
-  kadane: { id: "kadane", section: "dsa2", module: "Part 2 · Module I", label: "Ditching a bad streak", sub: "Know when to drop debt and start fresh", icon: TrendingUp, component: KadaneViz },
-  advll: { id: "advll", section: "dsa2", module: "Part 2 · Module II", label: "Conga lines and roundabouts", sub: "Reversing chains and catching infinite loops", icon: Link2, component: AdvLinkedListViz },
-  treebst: { id: "treebst", section: "dsa2", module: "Part 2 · Module III", label: "Sorted family trees", sub: "Smaller on the left, bigger on the right", icon: GitBranch, component: TreeTraversalBSTViz },
-  balanced: { id: "balanced", section: "dsa2", module: "Part 2 · Module III", label: "Self-leveling trees", sub: "A hanging mobile that refuses to tip over", icon: Scale, component: BalancedTreeViz },
-  heap: { id: "heap", section: "dsa2", module: "Part 2 · Module III", label: "ER triage priority board", sub: "Keep the biggest priority on top in instant time", icon: Triangle, component: HeapViz },
-  hashing: { id: "hashing", section: "dsa2", module: "Part 2 · Module IV", label: "Magic coat-check hooks", sub: "Jump straight to your jacket and handle hook traffic", icon: Hash, component: HashingViz },
-  graphrep: { id: "graphrep", section: "dsa2", module: "Part 2 · Module IV", label: "Giant map grid vs address book", sub: "Two ways computers remember which cities connect", icon: Share2, component: GraphRepViz },
-  graphalgo: { id: "graphalgo", section: "dsa2", module: "Part 2 · Module V", label: "Coffee ripples and GPS routes", sub: "Exploring mazes, toll roads, and cheapest cables", icon: Route, component: GraphAlgoViz },
+  complexity: { id: "complexity", section: "dsa1", module: "Core DS · 01", label: "How fast does work grow", sub: "One locker check vs 500 wedding handshakes", icon: LineChart, component: ComplexityViz },
+  arrayinternals: { id: "arrayinternals", section: "dsa1", module: "Core DS · 02", label: "Arrays & dynamic vector memory", sub: "O(1) address math, middle shifts & 2x capacity doubling", icon: Layers, component: ArrayInternalsViz },
+  search: { id: "search", section: "dsa1", module: "Core DS · 02", label: "Phonebook halving vs page-by-page", sub: "Why cutting a sorted list in half wins every time", icon: Target, component: SearchViz },
+  sorting: { id: "sorting", section: "dsa1", module: "Core DS · 03", label: "Tidying messy cards", sub: "Awkward neighbor swaps vs split-and-zip sorting", icon: Binary, component: SortingViz },
+  stackqueue: { id: "stackqueue", section: "dsa1", module: "Core DS · 04", label: "Stacks, queues & two-ended deques", sub: "LIFO plate stacks, FIFO lines & O(1) double-ended deques", icon: Layers, component: StackQueueViz },
+  linkedlist: { id: "linkedlist", section: "dsa1", module: "Core DS · 04", label: "Scavenger-hunt chains", sub: "Clues scattered around the house linked by arrows", icon: Network, component: LinkedListViz },
+  twopointer: { id: "twopointer", section: "dsa2", module: "Advanced · 06", label: "Two friends closing in", sub: "Walk inward from both ends of a sorted shelf", icon: ArrowLeftRight, component: TwoPointerViz },
+  slidingwindow: { id: "slidingwindow", section: "dsa2", module: "Advanced · 06", label: "The moving picture frame", sub: "Add the new right item, drop the old left one", icon: SlidersHorizontal, component: SlidingWindowViz },
+  prefixsuffix: { id: "prefixsuffix", section: "dsa2", module: "Advanced · 06", label: "Car odometer shortcuts", sub: "Find any slice total with one quick subtraction", icon: Sigma, component: PrefixSuffixViz },
+  kadane: { id: "kadane", section: "dsa2", module: "Advanced · 06", label: "Ditching a bad streak", sub: "Know when to drop debt and start fresh", icon: TrendingUp, component: KadaneViz },
+  advll: { id: "advll", section: "dsa2", module: "Advanced · 07", label: "Conga lines and roundabouts", sub: "Reversing chains and catching infinite loops", icon: Link2, component: AdvLinkedListViz },
+  treebst: { id: "treebst", section: "dsa1", module: "Core DS · 05", label: "Sorted family trees", sub: "Tree anatomy, traversals, and BST left < root < right", icon: GitBranch, component: TreeTraversalBSTViz },
+  balanced: { id: "balanced", section: "dsa2", module: "Advanced · 08", label: "Self-leveling trees", sub: "A hanging mobile that refuses to tip over", icon: Scale, component: BalancedTreeViz },
+  heap: { id: "heap", section: "dsa2", module: "Advanced · 08", label: "ER triage priority board", sub: "Keep the biggest priority on top in instant time", icon: Triangle, component: HeapViz },
+  hashing: { id: "hashing", section: "dsa2", module: "Advanced · 09", label: "Hash maps, sets & collisions", sub: "Coat-check hooks, probing, chaining & unique Hash Sets", icon: Hash, component: HashingViz },
+  graphrep: { id: "graphrep", section: "dsa2", module: "Advanced · 09", label: "Giant map grid vs address book", sub: "Two ways computers remember which cities connect", icon: Share2, component: GraphRepViz },
+  graphalgo: { id: "graphalgo", section: "dsa2", module: "Advanced · 10", label: "Coffee ripples and GPS routes", sub: "Exploring mazes, toll roads, and cheapest cables", icon: Route, component: GraphAlgoViz },
+  trie: { id: "trie", section: "dsa2", module: "Systems DS · 11", label: "Trie prefix tree", sub: "Shared letter paths for O(L) autocomplete and word search", icon: GitBranch, component: TrieViz },
+  unionfind: { id: "unionfind", section: "dsa2", module: "Systems DS · 11", label: "Disjoint set (Union-Find)", sub: "Merge friend circles & flatten paths via Path Compression", icon: Network, component: UnionFindViz },
+  bloomfilter: { id: "bloomfilter", section: "dsa2", module: "Systems DS · 11", label: "Bloom filter bit-array", sub: "Zero-false-negative membership checks in tiny RAM", icon: Binary, component: BloomFilterViz },
   promptlab: { id: "promptlab", section: "sem3", module: "AI · Hands-on lab", label: "Clear AI recipes & safety gates", sub: "Stop AI from improvising with a 4-stage safety check", icon: Lightbulb, component: PromptWorkflowViz },
   sepmlab: { id: "sepmlab", section: "sem3", module: "Project Mgmt · Lab", label: "Dinner-party bottlenecks", sub: "Spot which delayed task actually pushes launch day", icon: Layers, component: SepmProjectViz },
   mllab: { id: "mllab", section: "sem3", module: "Machine Learning · Lab", label: "Pattern learning vs cramming", sub: "See why memorizing sample answers fails the real test", icon: LineChart, component: MlFundamentalsViz },
@@ -86,6 +94,17 @@ export const LAB_EXPLANATIONS = {
     ],
     watchFor: "Drag the crowd size slider up to 32 and watch O(n²) skyrocket past O(log n)",
     cppCue: "For 100,000 items, stick to O(n) or O(n log n)",
+  },
+  arrayinternals: {
+    character: "byte",
+    analogy: "Think of post-office lockers bolted in one solid row: knowing locker #3's address is instant math, but squeezing a new box into slot #1 forces everyone behind it to slide down.",
+    steps: [
+      "Static arrays multiply index * elementBytes from the base RAM address to read any item in O(1).",
+      "Inserting or deleting in the middle must shift trailing items one slot over in O(n).",
+      "Dynamic vector<int> doubles capacity (1 -> 2 -> 4 -> 8) when full so push_back averages O(1).",
+    ],
+    watchFor: "Switch to Dynamic Vector and spot the rare resize jump before easy O(1) appends resume",
+    cppCue: "vector<int> v; v.reserve(n); v.push_back(x);",
   },
   search: {
     character: "nova",
@@ -252,6 +271,39 @@ export const LAB_EXPLANATIONS = {
     watchFor: "Try Bellman-Ford (-Cycle) and watch Pass 4 expose the infinite discount loop",
     cppCue: "priority_queue<pair<int,int>, vector<pair<int,int>>, greater<>> pq;",
   },
+  trie: {
+    character: "nova",
+    analogy: "Instead of writing 'car', 'card', and 'cart' on three separate dictionary cards, hang letter signposts off shared hallways: c -> a -> r -> d/t.",
+    steps: [
+      "Each arrow stands for one letter so words that start the same share the first rooms.",
+      "Checking a prefix ('ca') succeeds as soon as you walk those 2 letters.",
+      "Checking an exact word also looks for the 'word ends here' flag so 'ca' does not count as 'car'.",
+    ],
+    watchFor: "Trace 'ca' in Exact Word vs Starts With (Prefix) to see why the end marker matters",
+    cppCue: "if (!cur->ch[c - 'a']) cur->ch[c - 'a'] = new TrieNode();",
+  },
+  unionfind: {
+    character: "rex",
+    analogy: "At a party, every stranger starts wearing their own nametag. When two groups shake hands to merge, everyone updates their captain — and shortcuts wire everyone straight to the boss.",
+    steps: [
+      "parent[x] points up to a friend circle's captain (a group captain points to themselves).",
+      "Attaching the smaller circle under the bigger circle keeps chains short.",
+      "Path Compression remembers the final boss along the walk so repeat checks become instant.",
+    ],
+    watchFor: "Watch members 4 and 5 point straight to boss 0 on the final shortcut step",
+    cppCue: "return parent[x] == x ? x : (parent[x] = find(parent[x]));",
+  },
+  bloomfilter: {
+    character: "byte",
+    analogy: "A club bouncer checks 3 UV stamps on your wrist without writing down names. Missing even 1 stamp means 100% NOT on the list; all 3 glowing means probably inside.",
+    steps: [
+      "Turn each word into 3 checklist boxes and mark those 3 boxes ON.",
+      "If any box for a new query is still OFF, the word was definitely NEVER added (zero mistakes).",
+      "Sometimes 3 boxes were turned ON by other words earlier — that rare overlap is a false alarm.",
+    ],
+    watchFor: "Click 'Test False Alarm' to see a new word land on 3 boxes lit by earlier words",
+    cppCue: "bitset<M> bits; // fast tiny checklist",
+  },
   promptlab: {
     character: "nova",
     analogy: "Asking an AI 'write an email' is like telling a caterer 'bring food' and acting shocked when 400 cold hot dogs arrive. Give a clear role, strict format, and a bouncer at the door.",
@@ -322,28 +374,36 @@ export function RenderVisualizer({ vizId, preset }) {
   return (
     <div className="space-y-4">
       {guide && (
-        <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] overflow-hidden">
-          <button
-            type="button"
-            onClick={() => setOpenGuide((o) => !o)}
-            aria-expanded={openGuide}
-            className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-[var(--bg-subtle)] transition-colors"
-          >
-            <div className="min-w-0">
+        <div className="rounded-xl border border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)]/35 overflow-hidden">
+          <div className="px-4 py-3.5 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="inline-flex items-center gap-2 text-xs font-mono text-[var(--accent-primary-ink)]">
-                <Lightbulb size={16} strokeWidth={1.5} aria-hidden="true" /> Real-life analogy
+                <Lightbulb size={15} strokeWidth={1.6} aria-hidden="true" /> Real-life picture (read this first)
               </div>
-              {!openGuide && (
-                <div className="text-xs text-[var(--text-secondary)] truncate mt-0.5">{guide.analogy}</div>
-              )}
+              <button
+                type="button"
+                onClick={() => setOpenGuide((o) => !o)}
+                aria-expanded={openGuide}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-main)] hover:border-[var(--border-strong)] transition-colors"
+              >
+                {openGuide ? "Hide steps" : "3-step guide"}
+                <ChevronDown
+                  size={14}
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                  className={`transition-transform ${openGuide ? "rotate-180" : ""}`}
+                />
+              </button>
             </div>
-            <ChevronDown
-              size={16}
-              strokeWidth={1.5}
-              aria-hidden="true"
-              className={`shrink-0 text-[var(--text-muted)] transition-transform ${openGuide ? "rotate-180" : ""}`}
-            />
-          </button>
+            <p className="text-sm font-medium text-[var(--text-main)] leading-relaxed max-w-[68ch]">
+              {guide.analogy}
+            </p>
+            {guide.watchFor && (
+              <div className="text-xs text-[var(--text-secondary)]">
+                <strong className="text-[var(--text-main)]">Try this:</strong> {guide.watchFor}
+              </div>
+            )}
+          </div>
 
           <AnimatePresence>
             {openGuide && (
@@ -351,9 +411,8 @@ export function RenderVisualizer({ vizId, preset }) {
                 initial={{ opacity: 0, y: -4 }}
                 animate={{ opacity: 1, y: 0, transition: APPLE_SPRING_SNAPPY }}
                 exit={{ opacity: 0, y: -4, transition: { duration: 0.12 } }}
-                className="px-4 pb-4 pt-3 space-y-3 border-t border-[var(--border-soft)] text-xs"
+                className="px-4 pb-4 pt-3 space-y-3 border-t border-[var(--border-soft)] bg-[var(--bg-surface)] text-xs"
               >
-                <p className="text-sm font-medium text-[var(--text-main)] leading-relaxed max-w-[65ch]">{guide.analogy}</p>
                 <div className="space-y-2">
                   {guide.steps.map((s, i) => (
                     <div key={i} className="flex items-start gap-3 text-sm text-[var(--text-secondary)]">
@@ -365,9 +424,6 @@ export function RenderVisualizer({ vizId, preset }) {
                   ))}
                 </div>
                 <div className="flex flex-wrap gap-2 pt-1">
-                  <span className="inline-flex items-center gap-2 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-soft)] px-3 py-1.5 text-xs text-[var(--text-secondary)]">
-                    Watch for: {guide.watchFor}
-                  </span>
                   <span className="inline-flex items-center gap-2 rounded-lg bg-[#141415] border border-white/[0.1] px-3 py-1.5 font-mono text-xs text-[#ededed]">
                     <Code2 size={14} strokeWidth={1.5} aria-hidden="true" className="text-[#f06438]" /> {guide.cppCue}
                   </span>
@@ -416,10 +472,10 @@ export function VisualLabsGallery({ onOpenViz }) {
         onChange={setFilter}
         items={[
           { id: "all", label: "All", badge: VISUALIZER_LIST.length },
-          { id: "basics", label: "Start here", badge: 1 },
-          { id: "dsa1", label: "Part 1", badge: 5 },
-          { id: "dsa2", label: "Part 2", badge: 11 },
-          { id: "sem3", label: "Sem 3 & Projects", badge: 4 },
+          { id: "basics", label: "Kickstart", badge: VISUALIZER_LIST.filter((v) => v.section === "basics").length },
+          { id: "dsa1", label: "Core DS", badge: VISUALIZER_LIST.filter((v) => v.section === "dsa1").length },
+          { id: "dsa2", label: "Advanced & Systems", badge: VISUALIZER_LIST.filter((v) => v.section === "dsa2").length },
+          { id: "sem3", label: "Sem 3 & Projects", badge: VISUALIZER_LIST.filter((v) => v.section === "sem3").length },
         ]}
       />
 

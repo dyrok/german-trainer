@@ -173,3 +173,71 @@ Rather than brittle imperative `setTimeout` cascades that cannot rewind, every v
   - `LessonRunner.jsx` resolves `lesson.fromScratch || getFromScratchLesson(lesson.id)` so Sem 3 lessons carry embedded STE-100 walkthroughs without mutating DSA's lookup table.
   - `UnitGuidebook.jsx` adds optional `blueprintCode`, `blueprintLabel`, and `certificates[]` rendering while preserving `UNIT_CPP_IDIOMS` for DSA.
   - `LearningPath.jsx` renders interactive circular-puck Duolingo paths for any subject registered in `SEM3_CURRICULUM`.
+
+
+---
+
+## v6.0.0 Addendum — Rust C++17 Judge, Declarative Harness & Simulation Protocol (`tech_lead_agent`)
+
+- **Rust Backend (`server/cpp-lab-rs/`)**:
+  - `axum 0.8` + `tokio` HTTP service exposing `GET /health`, `GET /api/cpp/health`, `POST /api/cpp/run`, and `POST /api/cpp/judge` with `DefaultBodyLimit` (`128 KB`), CORS allow-listing (`ALLOWED_ORIGINS`), and bounded compile/exec concurrency (`Semaphore`, default `4`).
+  - **Portable `<bits/stdc++.h>` & `lab_trace.hpp`**: Generated per `TempDir` under `-I<tmp>/include` so `#include <bits/stdc++.h>` works identically on macOS Apple Clang and Linux GCC.
+  - **Declarative Typed C++17 Harness (`src/harness.rs`)**: Supports `function`, `stdin_stdout`, and `class_ops` modes across `int`, `long`, `double`, `bool`, `char`, `string`, `vec_*`, `list_node` (including cycle positions), `singly_ll`, `tree_node`, and `hr_tree_node` (`Node*`), emitting `#line 1 "solution.cpp"` so diagnostics and `SIM_*` line numbers align 1:1 with the editor.
+  - **Nonce-Framed Trace Protocol**: Per-run UUID nonce (`@@LAB_TRACE_<NONCE>@@` and `@@LAB_RES_<NONCE>@@` on `stderr`) prevents user `cout`/`cerr` spoofing of verdicts or simulation steps and strips internal trace lines from displayed `stderr`. C++ macros cap emitted trace events at `400` per run.
+  - **Sandboxing (`src/sandbox.rs`)**: Static pattern scanner blocks filesystem/network/process headers & syscalls (`<fstream>`, `<filesystem>`, `system(`, `popen(`, `fork(`, `exec*`, inline `asm`), `pre_exec` configures `setpgid(0, 0)` + POSIX `RLIMIT_CPU`/`RLIMIT_FSIZE`/`RLIMIT_CORE` (plus Linux `RLIMIT_AS`/`RLIMIT_NPROC`/`RLIMIT_NOFILE`), and wall-clock timeouts (`8s` compile, `2s` exec) send `SIGKILL` to `-pid`.
+- **Frontend Workbench & Data Architecture**:
+  - `src/utils/cppLabApi.js` resolves backend URL from `localStorage("algolingo_cpp_lab_url")` -> `VITE_CPP_LAB_API_URL` -> `/api/cpp` (proxied in Vite dev to `127.0.0.1:8787`), and persists code drafts in `localStorage("algolingo_cpp_drafts_v1")`.
+  - `src/data/cppBossLabs.js` defines `MODULE_BOSS_LABS` (`u0-boss`..`u10-boss`), `MULTI_MODULE_CAPSTONES` (`cap-dsa1-12`, `cap-dsa1-34`, `cap-dsa2-67`, `cap-dsa2-89`), and `CPP_SIMULATION_PRESETS`.
+  - `src/data/code100Harnesses.js` (`harnessesLC.js` + `harnessesHR.js`) maps all `100` Code 100 problems to exact C++17 signatures, starter templates, and visible/hidden test cases.
+  - Service Worker (`public/sw.js`) bypasses `/api/` routes so judge calls never hit cache.
+
+
+---
+
+## v6.1.0 Addendum — 26 Visual Labs, Unit 11 Systems DS & Expanded C++ Simulations (`tech_lead_agent`)
+
+- **Visualizer Expansion (`22 -> 26` Labs)**:
+  - `src/components/visualizers/Dsa1Visualizers.jsx`: Added `ArrayInternalsViz` (`memory` contiguous RAM + `vector` 2x growth) and added `deque` (`initialMode` prop) to `StackQueueViz`.
+  - `src/components/visualizers/HashGraphVisualizers.jsx`: Added `hashset` (`unordered_set` uniqueness & `.count()` tab + `initialMode` prop) to `HashingViz`.
+  - `src/components/visualizers/SystemsDsVisualizers.jsx`: New lazy-loaded module exporting `TrieViz`, `UnionFindViz` (with live Path Compression), and `BloomFilterViz` (3-hash `bitset<16>` false-positive lab).
+  - `src/components/visualizers/VisualizerRegistry.jsx`: Dynamic section badge counts derived from `VISUALIZER_LIST` + `LAB_EXPLANATIONS` for all 26 visualizers.
+- **Curriculum & Coding Boss Expansion**:
+  - `src/data/dsaCurriculum.js`: Cleaned section/unit naming (`00`–`11`), added lessons `u2-l0` (Arrays/Vectors), `u4-l3` (Deque), `u5-l2` (BST), `u9-l1b` (Hash Set), and added **Unit 11** (`u11-l1` Trie, `u11-l2` Disjoint Set Union-Find, `u11-l3` Bloom Filter, `u11-l4` LRU Cache, `u11-boss`).
+  - `src/data/cppBossLabs.js`: Added `u11-boss` (`class Trie` + `class LRUCache` `class_ops`), `cap-dsa2-1011` (`countComponents` DSU), and 5 new live simulation presets (`sim-deque`, `sim-trie`, `sim-union-find`, `sim-bloom-filter`, `sim-lru-cache`).
+  - `src/App.jsx`: Updated `dsa2_explorer` achievement pattern to `/^u(6|7|8|9|10|11)-/`.
+
+
+---
+
+## v7.0.0 Addendum — Hardened C++17 Sandbox, NVIDIA NIM Proxy & Admin Auth Architecture (`tech_lead_agent`)
+
+- **Hardened C++17 Execution Sandbox (`server/cpp-lab-rs/src/sandbox.rs`)**:
+  - **Normalization & Comment Stripping (`validate_source`)**: Strips `//` and `/* ... */` comments and joins backslash continuations before scanning; caps user source at `32 KB` and stdin at `32 KB` (`harness.rs` caps test suites at `25` cases).
+  - **Strict Preprocessor & STL Header Allowlist**: Rejects all quoted `#include "..."`, `#include_next`, `#embed`, `__has_include`, `#import`, `#line`, and non-`once` `#pragma`; permits only an explicit allowlist of standard C++17 `<stl>` headers. Note: `validate_source` scans user code strictly *before* the trusted `#include "lab_trace.hpp"` driver wrapper is prepended.
+  - **Blocked Escapes**: Blocks process/exec/socket/file/env/inline-asm/macro-paste tokens (`system`, `popen`, `fork`, `exec*`, `socket`, `open`, `fopen`, `getenv`, `environ`, `ofstream`, `ifstream`, `asm`, `__attribute__`, etc.).
+  - **Process & Kernel Isolation**:
+    - Both `g++`/`clang++` compilation and compiled binaries run with **`cmd.env_clear()`** so server secrets (`NVIDIA_NIM_API_KEY`, `ADMIN_PASSCODE`) never exist in child memory or `/proc/self/environ`.
+    - Compiler enforces `-ftemplate-depth=64` and constexpr step limits plus `RLIMIT_CPU=10s`/`RLIMIT_FSIZE=16MB`/`RLIMIT_CORE=0`.
+    - Compiled binaries execute in an empty per-job `run/` working directory with `RLIMIT_CPU=2s`, `RLIMIT_FSIZE=0`, `RLIMIT_CORE=0`, `RLIMIT_NOFILE=32` (macOS Seatbelt `/usr/bin/sandbox-exec` denying `network*`, `file-write*`, `process-fork`, `process-exec` outside the binary, and blocking read access to repo/`.env`; Linux `PR_SET_NO_NEW_PRIVS`, `RLIMIT_AS=256MB`, `RLIMIT_NPROC=1`).
+- **NVIDIA NIM Proxy & Admin Email Allowlist (`server/cpp-lab-rs/src/ai_access.rs` & `main.rs`)**:
+  - `dotenvy` loads `server/cpp-lab-rs/.env` (untracked in `.gitignore`); secrets never enter `.env.example`, frontend bundles, or `git`.
+  - **Atomic JSON Store**: `data/authorized_users.json` (auto-seeding `ADMIN_EMAILS`) persists email allowlist, plan tags, active status, request counters, and timestamps via write-temp + rename.
+  - **Endpoints & Auth**: `POST /api/admin/login` issues UUID bearer sessions (`24h` TTL) after constant-time passcode verification; `GET/POST/PATCH/DELETE /api/admin/users` + `POST /api/admin/nim-test` require bearer auth; `GET /api/ai/access` checks eligibility; `POST /api/ai/chat` enforces active email authorization (`403 EMAIL_NOT_AUTHORIZED`), enforces model allowlist (default `nvidia/nemotron-3.5-bolt-e4b`, reasoning models floored at `max_tokens >= 1536`), and proxies to `https://integrate.api.nvidia.com/v1/chat/completions`.
+  - **Rate Limiting & CORS**: In-memory sliding-window per-IP rate limiter (`25/min` C++, `30/min` AI, `60/min` Admin); CORS allows `GET`, `POST`, `PATCH`, `DELETE`, `OPTIONS`; `vite.config.js` proxies `/api` -> `http://127.0.0.1:8787`.
+- **Guided Frontend Modules**:
+  - `src/data/mentorRoadmap.js` (`UNIT_MENTOR_META`, `LEETCODE_PATTERN_COMPASS`), `src/utils/aiMentorApi.js`, `src/components/admin/AdminDashboard.jsx`, plus guided mentor enhancements across `LearningPath.jsx`, `LessonRunner.jsx`, `BossCodingLabRunner.jsx`, `CodingPracticeArena.jsx`, `CppLabWorkbench.jsx`, `VizShell.jsx`, `VisualizerRegistry.jsx`, and `App.jsx`.
+
+
+---
+
+## v7.1.0 Addendum — Argon2id Password Hashing, HttpOnly Sessions & CORS Hardening (`tech_architecture`)
+
+- **Authentication Subsystem (`server/cpp-lab-rs/src/auth.rs`)**:
+  - **Password Cryptography**: `argon2` (`Argon2id`, per-user CSPRNG `SaltString` via `OsRng`) hashes all credentials into PHC strings stored atomically in `data/auth_accounts.json` (`0600` perms on Unix). Unknown-email logins execute a dummy Argon2 verify against a precomputed constant hash to mitigate email-enumeration timing side channels.
+  - **Session Storage & Cookies**: CSPRNG 256-bit tokens (two UUID v4s -> 64 hex chars) are hashed with **SHA-256** (`sha2` + `hex`) before persistence in `data/auth_sessions.json` (`30d` TTL). Returned via `Set-Cookie: algolingo_session=<token>; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000` (with optional `; Secure` via `COOKIE_SECURE=true`) plus Bearer fallback.
+  - **Admin Seeding & Brute-Force Protection**: Each email in `ADMIN_EMAILS` auto-seeds with `role: "admin"` using `ADMIN_PASSWORD` (falling back to `ADMIN_PASSCODE`) on boot if missing. Failed logins are throttled at `10` attempts per `15 min` per `ip:email` (`429 AUTH_RATE_LIMITED`).
+  - **Endpoints**: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `PATCH /api/auth/profile`, `POST /api/auth/change-password` (rotates sessions cleanly), `GET/PUT /api/auth/progress` (per-`user_id` atomic snapshots under `512 KB` body limit), plus admin account routes `GET /api/admin/accounts`, `PATCH /api/admin/accounts/{id}`, and `POST /api/admin/accounts/{id}/reset-password`.
+- **Zero-Trust Enforcement Across AI & Admin (`ai_access.rs` & `main.rs`)**:
+  - `GET /api/ai/access` & `POST /api/ai/chat` ignore client `email` parameters completely and derive verified email from `resolve_session()` (`401 AUTH_REQUIRED` if unauthenticated, `403 EMAIL_NOT_AUTHORIZED` if not allowlisted).
+  - `require_admin()` validates verified `role == "admin"` sessions (or legacy admin passcode sessions) cleanly; disabling a user immediately purges their active sessions.
+  - **CORS & Body Limits (`main.rs`)**: Uses `AllowOrigin::mirror_request()` when `ALLOWED_ORIGINS=*` (never panicking `allow_credentials(true)` + `Any`), explicit headers (`Content-Type`, `Authorization`, `Accept`, `X-Admin-Token`), `/api/auth` `30/min` rate-limit bucket, and `.merge()` split body limits (`512 KB` on `/api/auth/progress`, `128 KB` elsewhere).

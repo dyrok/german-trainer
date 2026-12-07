@@ -2,4 +2,9 @@ node_modules
 dist
 .DS_Store
 *.local
+.env
+server/cpp-lab-rs/.env
+server/cpp-lab-rs/data/
 .commandcode
+server/cpp-lab-rs/target
+payload.json

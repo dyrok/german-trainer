@@ -170,3 +170,105 @@
 - [x] Run automated Node audit on `SEM3_CURRICULUM` + `VISUALIZER_LIST` (20 labs, 60 lessons, 45 from-scratch decks, non-empty quizzes & flashcards)
 - [x] Run `bun run build` with 0 errors and verify live Playwright QA (`qa_sem3.mjs`) across Desktop Light, Obsidian Dark, `ai`/`sepm`/`ml` paths + labs + quizzes, fixed `CppCode` contrast, and 375px mobile layout
 - [x] Visually inspect all captured screenshots, stop background preview daemon, verify clean workspace, and mark checklist complete
+
+
+---
+
+## Phase 26 — Rust C++17 Judge & Simulation Backend (`v6.0.0`)
+- [x] Scaffold `server/cpp-lab-rs/` (`Cargo.toml`, `.env.example`, `Dockerfile`, `docker-compose.yml`) and ignore `server/cpp-lab-rs/target` in `.gitignore`
+- [x] Create `src/cpp_headers.rs` with portable `<bits/stdc++.h>` shim and `lab_trace.hpp` (`SIM_STEP`, `SIM_VAR`, `TRACE`, `SIM_ARRAY`, `SIM_PTRS`, `SIM_MAP`, `SIM_STACK`, `SIM_QUEUE`, `SIM_LIST`, `SIM_TREE`, `SIM_GRAPH`)
+- [x] Create `src/harness.rs` supporting `function`, `stdin_stdout`, and `class_ops` typed drivers with `#line 1 "solution.cpp"` and nonce-framed outputs
+- [x] Create `src/sandbox.rs` and `src/main.rs` (`GET /health`, `GET /api/cpp/health`, `POST /api/cpp/run`, `POST /api/cpp/judge`) with static safety guard, POSIX `rlimit`, process-group timeout `SIGKILL`, diagnostic parsing, and CORS
+- [x] Pass `cargo test` covering run, traces (including cyclic list safety), Accepted/WA/CE/TLE/RE verdicts, and sandbox blocks
+
+## Phase 27 — Frontend Editor Dependencies, Proxy & API Client
+- [x] Install CodeMirror 6 C++ packages (`@codemirror/view`, `@codemirror/state`, `@codemirror/lang-cpp`, `@codemirror/commands`, `@codemirror/language`, `@lezer/highlight`)
+- [x] Configure `vite.config.js` `/api/cpp` proxy + chunk splitting and update `public/sw.js` to bypass `/api/`
+- [x] Create `src/utils/cppLabApi.js` for health check, `/run`, `/judge`, configurable hosted server URL, draft persistence, and offline fallback
+
+## Phase 28 — Coding Bosses, 2-Module Capstones, Simulations & Code 100 Harnesses
+- [x] Create `src/data/cppBossLabs.js` with `11` `MODULE_BOSS_LABS` (`u0-boss`..`u10-boss`), `4` `MULTI_MODULE_CAPSTONES`, and `9` `CPP_SIMULATION_PRESETS`
+- [x] Create `src/data/harnessesLC.js`, `src/data/harnessesHR.js`, and `src/data/code100Harnesses.js` covering all `100` Code 100 problems matching exact signatures
+- [x] Update `src/data/dsaCurriculum.js` boss lessons (`u0-boss`..`u10-boss`) with `codingLabId`
+
+## Phase 29 — C++ IDE, Simulation Player, Boss Runner, Code 100 Upgrade & App Wiring
+- [x] Create `src/components/practice/CppCodeEditor.jsx` and `src/components/practice/CppSimulationPlayer.jsx`
+- [x] Create `src/components/practice/CppLabWorkbench.jsx` and `src/components/practice/BossCodingLabRunner.jsx`
+- [x] Upgrade `src/components/practice/CodingPracticeArena.jsx` into a full LeetCode-style type-run-submit workspace preserving Hints 1–3
+- [x] Update `src/components/duolingo/LearningPath.jsx` and `src/App.jsx` (`cpplab` tab, Coding Boss launch, 2-module capstone cards, CodeMirror typing guard)
+
+## Phase 30 — Full Judge Verification, Build & Playwright QA
+- [x] Verify 100% pass rate against live Rust Judge for all 11 Boss Labs, 4 Capstones, 8 Simulation Presets, and all 100 Code 100 problems
+- [x] Pass `bun run build` with 0 errors
+- [x] Complete Playwright E2E QA across Desktop Light/Dark & Mobile 375px with 0 console/page errors and verify clean `git status`
+
+---
+
+## Phase 31 — Complete 15-Data-Structure Visualizers (`v6.1.0`)
+- [x] Add `ArrayInternalsViz` (`memory` + `vector` growth) and `deque` mode (`initialMode`) to `src/components/visualizers/Dsa1Visualizers.jsx`
+- [x] Add `hashset` mode (`initialMode`) to `HashingViz` in `src/components/visualizers/HashGraphVisualizers.jsx`
+- [x] Create `src/components/visualizers/SystemsDsVisualizers.jsx` (`TrieViz`, `UnionFindViz`, `BloomFilterViz`)
+- [x] Register all 26 Visual Labs in `visualizerMeta.js` and `VisualizerRegistry.jsx` with dynamic counts & `LAB_EXPLANATIONS`
+
+## Phase 32 — Clean Naming Scheme, New Lessons, Unit 11 & Coding Bosses
+- [x] Apply clean non-redundant unit/section naming and add `u2-l0`, `u4-l3`, `u5-l2`, `u9-l1b`, and `u11` (`Trie`, `Union-Find`, `Bloom Filter`, `LRU Cache`, `u11-boss`) in `src/data/dsaCurriculum.js`
+- [x] Add zero-jargon From-Scratch stories (`fromScratchLessons.js`) for all 8 new lessons
+- [x] Clean boss labels and add `u11-boss` (`Trie` + `LRUCache`), `cap-dsa2-1011` (`countComponents` DSU), and 5 new simulation presets (`sim-deque`, `sim-trie`, `sim-union-find`, `sim-bloom-filter`, `sim-lru-cache`) in `src/data/cppBossLabs.js`
+- [x] Update `UnitGuidebook.jsx`, `LearningPath.jsx`, and `App.jsx` (`u11` STL blueprint, hooks, track labels, `dsa2_explorer` regex)
+
+## Phase 33 — Verification, Production Build & Dev Mode Startup
+- [x] Verify schema integrity across all 12 units, 26 visual labs, and from-scratch lessons
+- [x] Verify 100% `Accepted` / live traces against the Rust C++17 judge for `u11-boss`, `cap-dsa2-1011`, and all 5 new simulation presets
+- [x] Pass `bun run build` with 0 errors and launch Rust judge (`:8787`) + Vite dev server (`:5173`) cleanly in dev mode
+
+
+---
+
+## Phase 34 — v7.0.0 5-Agent Research & Architecture Documentation
+- [x] Research Cognitive Load Theory, pattern-based LeetCode pedagogy, and NVIDIA NIM models
+- [x] Append v7.0.0 addenda to `docs/design.md`, `docs/ux_and_personas.md`, `docs/founders_debate_and_strategy.md`, `docs/tech_architecture.md`, and `docs/prd_and_roadmap.md`
+
+## Phase 35 — Hardened C++17 Sandbox, NVIDIA NIM Proxy & Admin Allowlist Backend
+- [x] Update `.gitignore` and configure untracked `server/cpp-lab-rs/.env` + clean `.env.example` (no committed secrets)
+- [x] Harden `server/cpp-lab-rs/src/sandbox.rs` & `harness.rs` (comment-stripped static scan, strict STL `<header>` allowlist, `env_clear()`, anti-bomb flags, macOS Seatbelt / Linux `PR_SET_NO_NEW_PRIVS` + rlimits, input/test caps)
+- [x] Create `server/cpp-lab-rs/src/ai_access.rs` and wire `/api/ai/*`, `/api/admin/*`, per-IP rate limiting, CORS methods, and `vite.config.js` `/api` proxy
+- [x] Pass `cargo test` (including sandbox exploit blocks and allowlist lifecycle) and rebuild `cpp-lab-rs` release binary
+
+## Phase 36 — Guided Mentorship UX, LeetCode Pattern Compass, NVIDIA NIM UI & Admin Dashboard
+- [x] Create `src/data/mentorRoadmap.js` (`UNIT_MENTOR_META` & `LEETCODE_PATTERN_COMPASS`) with verified `CODING_PROBLEMS` IDs
+- [x] Create `src/utils/aiMentorApi.js` and `src/components/admin/AdminDashboard.jsx` (user CRUD, pause/resume, plan tags, NIM test, Firestore sync)
+- [x] Replace legacy Groq client/key prompts in `src/App.jsx` with email-gated NVIDIA NIM AI Mentor + clean guided sidebar labels & Admin tab
+- [x] Upgrade `LearningPath.jsx`, `LessonRunner.jsx`, `BossCodingLabRunner.jsx`, `CodingPracticeArena.jsx`, and `CppLabWorkbench.jsx` with guided Mentor Strips, LeetCode triggers, Guided Scaffold mode, and contextual AI Mentor help
+
+## Phase 37 — Visualizer Fixes & Plain-English Overhaul
+- [x] Add `Show Code` / `Hide Code` toggle, clear current-step box, and `whenToUse` LeetCode cue in `src/components/visualizers/VizShell.jsx`
+- [x] Show persistent plain-English analogy & LeetCode trigger in `src/components/visualizers/VisualizerRegistry.jsx` and simplify jargon in visualizer copy
+- [x] Replace legacy hardcoded light/dark colors across `Dsa1Visualizers.jsx`, `HashGraphVisualizers.jsx`, `TreeHeapVisualizers.jsx`, `ArrayOptVisualizers.jsx`, `AdvLinkedListViz.jsx`, and `SystemsDsVisualizers.jsx` and simplify narration copy
+
+## Phase 38 — Security Audit, Live NIM & Regression Verification, QA & Dev Mode
+- [x] Run automated live security checks against `:8787` (malicious `#include "/etc/passwd"`, `.env`, `system`, `fork`, `environ` blocked) + `21/21` Boss/Capstone + `14/14` Sim regressions
+- [x] Verify Admin login, add/pause/remove email allowlist, unauthorized `403`, and live NVIDIA NIM completion end-to-end
+- [x] Pass `bun run build` cleanly, verify via Playwright UI QA (Desktop Light/Dark & Mobile 375px), confirm `src/data/lruCurriculum.js` untouched, and keep `:8787` + `:5173` running in dev mode
+
+
+---
+
+## Phase 39 — v7.1.0 5-Agent Authentication Design & Architecture Documentation
+- [x] Append `v7.1.0` authentication specifications to `docs/design.md`, `docs/ux_and_personas.md`, `docs/founders_debate_and_strategy.md`, `docs/tech_architecture.md`, and `docs/prd_and_roadmap.md`
+
+## Phase 40 — Rust Argon2id Auth, HttpOnly Cookie Sessions & Zero-Trust Enforcement
+- [x] Add `argon2`, `rand`, `sha2`, `hex` to `server/cpp-lab-rs/Cargo.toml` and document `ADMIN_PASSWORD`/`COOKIE_SECURE` in `.env.example`
+- [x] Create `server/cpp-lab-rs/src/auth.rs` (Argon2id hashing, SHA-256 opaque session cookies, atomic `auth_accounts.json` / `auth_sessions.json` / `progress/`, brute-force throttling, admin seed, auth/progress/admin-account handlers)
+- [x] Harden `server/cpp-lab-rs/src/ai_access.rs` & `src/main.rs` so `/api/ai/access` & `/api/ai/chat` require verified sessions (no client email spoofing), admin routes share `require_admin`, CORS uses credential mirroring, and `/api/auth/progress` has 512 KB limit
+- [x] Add Rust tests covering register, duplicate `409`, wrong password `401`, cookie session `/api/auth/me`, logout, change-password session rotation, brute-force `429`, spoofed email `401` on `/api/ai/chat`, allowlist `403`, admin account disable/reset, and pass `cargo test`
+
+## Phase 41 — Frontend Auth UI, Modal, Onboarding, Profile Security & Unified Admin Console
+- [x] Create `src/utils/authApi.js` and update `src/utils/aiMentorApi.js` with `credentials: "include"` and session-backed AI checks
+- [x] Create `src/components/auth/AuthModal.jsx` (`AuthForm` + `AuthModal` with Sign In / Create Account tabs, password reveal toggle, server validation feedback) and wire Step 3 + `"Sign in"` jump in `DuoOnboarding.jsx`
+- [x] Upgrade `src/App.jsx` to hydrate verified `authUser` via `authMe()`, derive `isAdminUser` strictly from `authUser.role === "admin"`, sync per-user progress (`authSaveProgress`/`authLoadProgress`), replace passwordless `JoinLeaderboard`, add sidebar/mobile Sign In & verified chip, add `Progress -> Account & Security` (change password & real sign out), and wire Sign-In prompt in `AgentChat`
+- [x] Upgrade `src/components/admin/AdminDashboard.jsx` to auto-unlock for verified `authUser.role === "admin"` sessions and add **Registered Accounts** management (1-click Grant/Revoke AI, Enable/Disable account, Reset Password)
+
+## Phase 42 — Verification, Daemon Restart, Security Audit, CDP UI QA & Checklist Closure
+- [x] Rebuild `cpp-lab-rs --release`, restart `:8787` daemon, and pass `bun run build` cleanly
+- [x] Run automated live auth + anti-spoofing + sandbox + NIM E2E verification script (`401` spoofed email check, `403` unallowlisted student, `200` allowlisted student NIM reply, progress round-trip, disable/reset/logout revocation, `9/9` C++ exploit blocks)
+- [x] Verify Desktop (Light/Dark) and Mobile (`375px`) flows via headless Chromium CDP UI QA (admin sign-in -> auto-unlocked AdminDashboard, sign out -> register student -> Account & Security & AI gate, zero console/5xx/overflow errors), verify `src/data/lruCurriculum.js` untouched & no leaked secrets, and keep `:8787` + `:5173` live

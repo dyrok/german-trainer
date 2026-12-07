@@ -1081,7 +1081,7 @@ export function LessonRunner({
                 )}
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 {!feedback && (
                   <button
                     type="button"
@@ -1091,7 +1091,33 @@ export function LessonRunner({
                     }}
                     className="text-xs font-medium text-[var(--sem-warn)] hover:underline inline-flex items-center gap-1.5"
                   >
-                    <Lightbulb size={16} strokeWidth={1.5} /> Hint
+                    <Lightbulb size={16} strokeWidth={1.5} /> Gentle hint
+                  </button>
+                )}
+                {!feedback && onAskAI && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onAskAI(
+                        `Help me think through this lesson question without spoiling the final answer right away:\nLesson: "${lesson.title}"\nQuestion: "${cur.prompt}"${cur.stateBox ? `\nCode/State:\n${cur.stateBox}` : ""}`
+                      )
+                    }
+                    className="text-xs font-medium text-[var(--accent-primary-ink)] hover:underline inline-flex items-center gap-1.5"
+                  >
+                    <MessageCircle size={15} strokeWidth={1.5} /> Ask AI Mentor
+                  </button>
+                )}
+                {!hearts.unlimited && onEnableUnlimited && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSfx && playSfx("tap");
+                      onEnableUnlimited();
+                    }}
+                    className="text-xs font-medium text-[var(--sem-positive)] hover:underline inline-flex items-center gap-1"
+                    title="Turn off heart deductions while learning"
+                  >
+                    <InfinityIcon size={14} strokeWidth={1.6} /> Practice mode
                   </button>
                 )}
                 {scratchCards.length > 0 && (
@@ -1127,9 +1153,10 @@ export function LessonRunner({
                   initial={{ opacity: 0, y: -4 }}
                   animate={{ opacity: 1, y: 0, transition: APPLE_SPRING_SNAPPY }}
                   exit={{ opacity: 0, y: -4, transition: { duration: 0.12 } }}
-                  className="rounded-xl border border-[var(--sem-warn-border)] bg-[var(--sem-warn-soft)] px-4 py-3 text-xs text-[var(--sem-warn)]"
+                  className="rounded-xl border border-[var(--sem-warn-border)] bg-[var(--sem-warn-soft)] px-4 py-3 text-xs text-[var(--sem-warn)] space-y-1"
                 >
-                  {cur.hint || "Recall the core invariant and check what changes each step."}
+                  <div className="font-medium">Mentor clue (no heart penalty):</div>
+                  <div>{cur.hint || lesson?.keyIdea?.summary || "Take it one tiny step at a time — trace what happens to the very first item first."}</div>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -1593,7 +1620,7 @@ export function LessonRunner({
                           onClick={() => onAskAI(`Explain simply: "${cur.prompt}" (Answer: ${feedback.correctAnswer})`)}
                           className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-primary-ink)] hover:underline pt-0.5"
                         >
-                          <MessageCircle size={14} strokeWidth={1.5} /> Ask AI tutor
+                          <MessageCircle size={14} strokeWidth={1.5} /> Ask AI Mentor why
                         </button>
                       )}
                     </div>

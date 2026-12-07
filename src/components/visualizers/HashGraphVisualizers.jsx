@@ -1,19 +1,48 @@
 import React, { useState } from "react";
 import { VizShell, useFramePlayer } from "./VizShell.jsx";
 
-// ───────────────────── 1. HASHING & COLLISION HANDLING LAB ─────────────────────
+// ───────────────────── 1. HASHING, HASH MAP & HASH SET LAB ─────────────────────
 const HASH_PSEUDO = {
   linear: ["int idx = key % M;", "for (int i = 0; i < M; ++i) {", "  int pos = (idx + i) % M;", "  if (table[pos] == EMPTY) { table[pos] = key; break; }"],
   quadratic: ["int idx = key % M;", "for (int i = 0; i < M; ++i) {", "  int pos = (idx + i * i) % M;", "  if (table[pos] == EMPTY) { table[pos] = key; break; }"],
   chaining: ["int idx = key % M;", "vector<list<int>> bucket(M); bucket[idx].push_back(key);", "// Colliding keys append in O(1) to slot list"],
+  hashset: ["unordered_set<int> seen;", "if (!seen.insert(key).second) // O(1) dup check!", "  skipDuplicate();", "bool has = seen.count(query); // O(1) membership"],
 };
 
 function genHashFrames(strategy, keys, M = 7) {
   const f = [];
-  const table = strategy === "chaining" ? Array.from({ length: M }, () => []) : Array(M).fill(null);
+  const isBucketSet = strategy === "chaining" || strategy === "hashset";
+  const table = isBucketSet ? Array.from({ length: M }, () => []) : Array(M).fill(null);
   let totalProbes = 0;
 
-  f.push({ table: structuredClone(table), M, totalProbes, activeLine: 0, vars: { M, load: "0.00", probes: 0 }, msg: `Use hash rule key mod ${M} with ${strategy} strategy.` });
+  f.push({ table: structuredClone(table), M, totalProbes, activeLine: 0, vars: { slots: M, fullness: "0%", checks: 0 }, msg: `Pick a hook with slot = key % ${M} (${strategy === "hashset" ? "Hash Set: unique keys only" : strategy} mode).` });
+
+  if (strategy === "hashset") {
+    const uniqueSet = new Set();
+    for (let ki = 0; ki < keys.length; ki++) {
+      const k = keys[ki];
+      const h = ((k % M) + M) % M;
+      totalProbes++;
+      const isDup = uniqueSet.has(k);
+      if (!isDup) {
+        uniqueSet.add(k);
+        table[h].push(k);
+      }
+      f.push({
+        table: structuredClone(table),
+        M,
+        hl: h,
+        collided: isDup,
+        totalProbes,
+        activeLine: isDup ? 1 : 0,
+        vars: { key: k, "h(k)": h, size: uniqueSet.size, duplicate: isDup ? "IGNORED" : "INSERTED" },
+        msg: isDup
+          ? `${k} already exists in bucket ${h} — Hash Set ignores duplicates in O(1)!`
+          : `Insert unique key ${k} into bucket ${h}. Total unique items: ${uniqueSet.size}.`,
+      });
+    }
+    return f;
+  }
 
   for (let ki = 0; ki < keys.length; ki++) {
     const k = keys[ki];
@@ -70,9 +99,10 @@ function genHashFrames(strategy, keys, M = 7) {
   return f;
 }
 
-export function HashingViz() {
-  const [strategy, setStrategy] = useState("linear");
-  const [keys, setKeys] = useState([14, 21, 28, 7, 15, 22]);
+export function HashingViz({ initialMode = "linear" }) {
+  const validInit = ["linear", "quadratic", "chaining", "hashset"].includes(initialMode) ? initialMode : "linear";
+  const [strategy, setStrategy] = useState(validInit);
+  const [keys, setKeys] = useState(() => (validInit === "hashset" ? [14, 21, 14, 7, 21, 15] : [14, 21, 28, 7, 15, 22]));
   const [inp, setInp] = useState("");
   const M = 7;
   const player = useFramePlayer(() => genHashFrames(strategy, keys, M), [strategy, keys]);
@@ -80,23 +110,28 @@ export function HashingViz() {
 
   return (
     <VizShell
-      title="Hash Table & Collision Handling"
-      subtitle="Compare Linear Probing, Quadratic Probing & Chaining"
+      title="Hash Table, Hash Set & Collisions"
+      subtitle="Compare Linear Probing, Quadratic Probing, Chaining & Unique Hash Set"
       tabs={[
         ["linear", "Linear Probing"],
         ["quadratic", "Quadratic Probing"],
-        ["chaining", "Separate Chaining"],
+        ["chaining", "Chaining"],
+        ["hashset", "Hash Set (Unique)"],
       ]}
       activeTab={strategy}
-      onTab={setStrategy}
+      onTab={(next) => {
+        setStrategy(next);
+        if (next === "hashset") setKeys([14, 21, 14, 7, 21, 15]);
+      }}
       extraToolbar={
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           <input
             type="number"
             value={inp}
             onChange={(e) => setInp(e.target.value)}
-            placeholder="key"
-            className="w-20 rounded-xl border border-stone-200 dark:border-[#2B3F4A] px-2.5 py-1 text-xs font-mono"
+            placeholder="Number..."
+            aria-label="Number to insert into hash table"
+            className="w-24 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] px-2.5 py-1.5 text-xs font-mono"
           />
           <button
             type="button"
@@ -107,16 +142,18 @@ export function HashingViz() {
                 setInp("");
               }
             }}
-            className="rounded-xl bg-[#58CC02] text-white px-3 py-1 text-xs font-extrabold"
+            className="rounded-lg bg-[var(--cta-bg)] hover:bg-[var(--cta-bg-hover)] text-[var(--cta-text)] px-3 py-1.5 text-xs font-medium"
           >
             + Insert
           </button>
           <button
             type="button"
-            onClick={() => setKeys([14, 21, 28, 7, 15, 22])}
-            className="rounded-xl border border-stone-200 dark:border-[#2B3F4A] px-2.5 py-1 text-xs font-bold"
+            onClick={() =>
+              setKeys(strategy === "hashset" ? [14, 21, 14, 7, 21, 15] : [14, 21, 28, 7, 15, 22])
+            }
+            className="rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] hover:border-[var(--border-strong)] px-3 py-1.5 text-xs font-medium"
           >
-            Collision Stress Preset
+            {strategy === "hashset" ? "Test Duplicates" : "Test Collisions"}
           </button>
         </div>
       }
@@ -125,12 +162,19 @@ export function HashingViz() {
       activeLine={f.activeLine}
       narration={f.msg}
       vars={f.vars}
-      facts={[["Avg Lookup", "O(1)"], ["Worst", "O(n)"], ["Target Load α", "< 0.75"]]}
+      whenToUse="LeetCode asks for 'Two Sum', 'frequencies', or 'have we seen this duplicate?' -> unordered_map / unordered_set."
+      facts={[["Avg Lookup", "O(1)"], ["Worst", "O(n)"], ["Keep Fullness", "< 75%"]]}
       howItClicks={
-        <p>
-          Keys 14, 21, 28, and 7 all hash to slot 0. Linear Probing packs slots 0..3 together, Quadratic Probing leaps
-          over clumps, and Chaining isolates buckets.
-        </p>
+        strategy === "hashset" ? (
+          <p>
+            A Hash Set (<code>unordered_set</code>) stores unique keys with zero values attached. Trying to insert 14 or 21 twice is rejected in O(1) time.
+          </p>
+        ) : (
+          <p>
+            Keys 14, 21, 28, and 7 all hash to slot 0. Linear Probing packs slots 0..3 together, Quadratic Probing leaps
+            over clumps, and Chaining isolates buckets.
+          </p>
+        )
       }
     >
       <div className="grid grid-cols-7 gap-1.5 py-2">
@@ -215,20 +259,20 @@ export function GraphRepViz() {
           <button
             type="button"
             onClick={() => setDirected((d) => !d)}
-            className={`px-3 py-1 rounded-xl text-xs font-extrabold border ${
-              directed ? "bg-[#CE82FF] text-white border-[#A560E8]" : "bg-white dark:bg-[#1B2B33] border-stone-200 dark:border-[#2B3F4A]"
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+              directed ? "bg-[var(--cta-bg)] text-[var(--cta-text)] border-transparent" : "bg-[var(--bg-surface)] text-[var(--text-main)] border-[var(--border-soft)]"
             }`}
           >
-            {directed ? "Directed (u → v)" : "Undirected (u — v)"}
+            {directed ? "One-Way (u -> v)" : "Two-Way (u — v)"}
           </button>
           <button
             type="button"
             onClick={() => setWeighted((w) => !w)}
-            className={`px-3 py-1 rounded-xl text-xs font-extrabold border ${
-              weighted ? "bg-[#1CB0F6] text-white border-[#1899D6]" : "bg-white dark:bg-[#1B2B33] border-stone-200 dark:border-[#2B3F4A]"
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+              weighted ? "bg-[var(--accent-primary)] text-white border-transparent" : "bg-[var(--bg-surface)] text-[var(--text-main)] border-[var(--border-soft)]"
             }`}
           >
-            {weighted ? "Weighted" : "Unweighted"}
+            {weighted ? "Weighted Costs" : "Unweighted"}
           </button>
         </div>
       }
@@ -291,12 +335,12 @@ export function GraphRepViz() {
             ))}
           </svg>
           <div>
-            <label className="block text-[10px] font-extrabold uppercase text-stone-400 mb-1">Edge Input (u v w)</label>
+            <label className="block text-[10px] font-mono uppercase text-[var(--text-muted)] mb-1">Road connections (from to cost)</label>
             <textarea
               rows={3}
               value={edgeText}
               onChange={(e) => setEdgeText(e.target.value)}
-              className="w-full rounded-xl border border-stone-200 dark:border-[#2B3F4A] px-2.5 py-1.5 text-xs font-mono"
+              className="w-full rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] px-2.5 py-1.5 text-xs font-mono"
             />
           </div>
         </div>

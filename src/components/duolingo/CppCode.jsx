@@ -147,3 +147,26 @@ export function detectCppStlTags(cpp = "") {
   if (!found.length) found.push("C++17");
   return found;
 }
+
+/**
+ * Renders prose with inline `backtick` segments styled as crisp monospace chips.
+ */
+export function InlineCodeText({ text = "" }) {
+  const parts = String(text).split(/(`[^`]+`)/g);
+  return (
+    <>
+      {parts.map((part, i) =>
+        part.startsWith("`") && part.endsWith("`") && part.length >= 2 ? (
+          <code
+            key={i}
+            className="rounded border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-[0.85em] text-[var(--text-main)]"
+          >
+            {part.slice(1, -1)}
+          </code>
+        ) : (
+          <React.Fragment key={i}>{part}</React.Fragment>
+        )
+      )}
+    </>
+  );
+}

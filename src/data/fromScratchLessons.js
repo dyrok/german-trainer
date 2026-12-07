@@ -1510,6 +1510,443 @@ export const FROM_SCRATCH_LESSONS = {
       },
     ],
   },
+
+  // ────────────────────── v6.1 COMPLETE 15 DATA STRUCTURES ──────────────────────
+  "u2-l0": {
+    conceptTitle: "Arrays & Vectors: Bolted Lockers",
+    zeroPrereqTag: "Real-life story",
+    cards: [
+      {
+        kind: "story",
+        badge: "Step 1 · The real-life story",
+        title: "Post-office lockers bolted side by side",
+        character: "byte",
+        body: [
+          "Imagine 100 identical mailboxes welded in one unbroken line. Because every box is the exact same width, jumping to box #47 takes one simple multiplication — never walking past boxes 0 through 46.",
+          "The catch? If someone wedges a new box into slot #1, all boxes behind it must scoot one slot right.",
+          "A dynamic C++ vector solves full walls by buying a room twice as big whenever capacity runs out.",
+        ],
+        visual: {
+          type: "boxes",
+          items: ["0x1000: 14", "0x1004: 29", "0x1008: 8", "0x100c: 42"],
+          highlight: [2],
+          pointers: { 0: "base", 2: "a[2] in 1 step" },
+          caption: "Contiguous RAM addresses jump directly via base + index * 4.",
+        },
+      },
+      {
+        kind: "steps",
+        badge: "Step 2 · How it works",
+        title: "Fast reads vs middle shifts",
+        character: "byte",
+        steps: [
+          "Compute memory slot = base + index * bytes to read any slot in O(1).",
+          "Insert or erase in the middle? Shift trailing neighbors in O(n).",
+          "Call push_back() on a vector to append at the free back end in amortized O(1).",
+          "Use reserve(n) upfront when you already know the final size.",
+        ],
+        quickCheck: {
+          prompt: "Why does std::vector double its capacity instead of growing by +1 slot every time?",
+          options: ["Doubling keeps average push_back time O(1)", "Growing by +1 crashes C++"],
+          answer: "Doubling keeps average push_back time O(1)",
+          explain: "Geometric 2x resizing spreads copy cost cleanly across exponentially longer gaps.",
+        },
+      },
+      {
+        kind: "code",
+        badge: "Step 3 · Code decoded",
+        title: "Vectors in C++17",
+        character: "byte",
+        lines: [
+          ["vector<int> a = {14, 29, 8, 42};", "Pack 4 integers back-to-back in contiguous RAM."],
+          ["int third = a[2];", "Jump straight to slot 2 in O(1) time -> 8."],
+          ["a.reserve(100);", "Pre-rent 100 slots to skip intermediate resizes."],
+          ["a.push_back(99);", "Append 99 at the back in O(1) time."],
+        ],
+      },
+    ],
+  },
+
+  "u4-l3": {
+    conceptTitle: "Deque: Two-Door Shuttle Bus",
+    zeroPrereqTag: "Real-life story",
+    cards: [
+      {
+        kind: "story",
+        badge: "Step 1 · The real-life story",
+        title: "Boarding from BOTH the front and back doors",
+        character: "rex",
+        body: [
+          "A regular Queue only boards at the rear and exits out the front. A Deque (Double-Ended Queue) opens sliding doors at BOTH ends.",
+          "Need to sneak an urgent VIP straight onto the front seat or drop stale passengers off the front while pushing fresh candidates at the back? Both take one instant step.",
+          "That dual-door speed is why sliding-window maximum problems rely on a monotonic deque.",
+        ],
+        visual: {
+          type: "boxes",
+          items: ["push_front ←", "5", "10", "20", "→ push_back"],
+          highlight: [0, 4],
+          pointers: { 1: "front", 3: "back" },
+          caption: "O(1) push and pop from either front or back.",
+        },
+      },
+      {
+        kind: "steps",
+        badge: "Step 2 · How it works",
+        title: "Master both ends cleanly",
+        character: "rex",
+        steps: [
+          "Use push_front(x) and pop_front() to work the left end in O(1).",
+          "Use push_back(x) and pop_back() to work the right end in O(1).",
+          "Peek either side anytime with dq.front() and dq.back().",
+          "Unlike stack/queue, deque even supports dq[i] random reads!",
+        ],
+        quickCheck: {
+          prompt: "Which C++ container allows O(1) push AND pop at BOTH front and back?",
+          options: ["std::deque<int>", "std::vector<int>"],
+          answer: "std::deque<int>",
+          explain: "vector only appends/pops quickly at the back; deque gives O(1) ends on both sides.",
+        },
+      },
+      {
+        kind: "code",
+        badge: "Step 3 · Code decoded",
+        title: "Using std::deque in C++17",
+        character: "rex",
+        lines: [
+          ["deque<int> dq;", "Open an empty double-ended queue."],
+          ["dq.push_back(10);", "Seat 10 at the back door -> [10]."],
+          ["dq.push_front(5);", "Board 5 at the front door -> [5, 10]."],
+          ["dq.pop_back();", "Step 10 off the back in O(1) -> [5]."],
+        ],
+      },
+    ],
+  },
+
+  "u5-l2": {
+    conceptTitle: "BST: Strict Family Seating",
+    zeroPrereqTag: "Real-life story",
+    cards: [
+      {
+        kind: "story",
+        badge: "Step 1 · The real-life story",
+        title: "A tree with a permanent left-vs-right sorting rule",
+        character: "nova",
+        body: [
+          "A plain Binary Tree just gives every parent up to two kids. A Binary Search Tree (BST) adds one golden seating law: everyone smaller sits on the left branch, and everyone bigger sits on the right.",
+          "Because that rule holds at every branch, looking up 25 discards half the family tree at every single question!",
+          "Be careful though: adding [1, 2, 3, 4] already sorted builds a crooked one-sided ladder unless balanced.",
+        ],
+        visual: {
+          type: "compare",
+          left: { label: "Left Subtree", value: "< root->val", sub: "All smaller descendants" },
+          right: { label: "Right Subtree", value: "> root->val", sub: "All larger descendants" },
+          caption: "Every BST node splits values cleanly into smaller-left and bigger-right.",
+        },
+      },
+      {
+        kind: "steps",
+        badge: "Step 2 · How it works",
+        title: "Navigate a BST in O(h)",
+        character: "nova",
+        steps: [
+          "Start at root and compare target with cur->val.",
+          "If equal, return true immediately.",
+          "If smaller, step into cur->left; if larger, step into cur->right.",
+          "To find the smallest value anywhere in a BST, walk left until nullptr.",
+        ],
+        quickCheck: {
+          prompt: "In a BST, where does the largest number always sit?",
+          options: ["As far right as possible", "At the root always"],
+          answer: "As far right as possible",
+          explain: "Walking right at every branch always reaches the maximum key.",
+        },
+      },
+      {
+        kind: "code",
+        badge: "Step 3 · Code decoded",
+        title: "Iterative BST search in C++17",
+        character: "nova",
+        lines: [
+          ["while (cur != nullptr) {", "Keep walking until hitting an empty dead end."],
+          ["  if (cur->val == target) return true;", "Found our target node!"],
+          ["  cur = target < cur->val ? cur->left : cur->right;", "Eliminate the useless half in one step."],
+          ["}", "Dead end reached without matching."],
+        ],
+      },
+    ],
+  },
+
+  "u9-l1b": {
+    conceptTitle: "Hash Set: VIP Bouncer List",
+    zeroPrereqTag: "Real-life story",
+    cards: [
+      {
+        kind: "story",
+        badge: "Step 1 · The real-life story",
+        title: "Checking a badge without storing extra notes",
+        character: "byte",
+        body: [
+          "Sometimes you do not need a phonebook mapping Name -> Number (Hash Map). You just want a VIP bouncer list answering one question fast: 'Have we seen this badge before?'",
+          "A Hash Set (`unordered_set`) drops each key directly into its hashed hook and automatically ignores duplicates.",
+          "Checking `.count(x)` takes O(1) average time whether your guest list has 10 badges or 1,000,000.",
+        ],
+        visual: {
+          type: "boxes",
+          items: ["Hook 0: 14, 21", "Hook 1: 15", "Dup 14 -> SKIP!"],
+          highlight: [2],
+          pointers: { 0: "unique keys", 2: "O(1) check" },
+          caption: "Duplicates vanish automatically while membership stays O(1).",
+        },
+      },
+      {
+        kind: "steps",
+        badge: "Step 2 · How it works",
+        title: "Deduplicate in one loop",
+        character: "byte",
+        steps: [
+          "Create `unordered_set<int> seen;`.",
+          "Call `seen.insert(x)` — its `.second` boolean is false if `x` was already present.",
+          "Test membership anytime via `if (seen.count(x))` in O(1).",
+          "Switch to `std::set` only if you specifically need sorted order (O(log n)).",
+        ],
+        quickCheck: {
+          prompt: "What does `seen.insert(42).second` return if 42 is already inside `seen`?",
+          options: ["false (already existed)", "true"],
+          answer: "false (already existed)",
+          explain: "`.second` is true only when a brand-new element is added.",
+        },
+      },
+      {
+        kind: "code",
+        badge: "Step 3 · Code decoded",
+        title: "Duplicate detector in C++17",
+        character: "byte",
+        lines: [
+          ["unordered_set<int> seen;", "Open an O(1) unique key set."],
+          ["for (int x : nums) {", "Inspect each number once."],
+          ["  if (!seen.insert(x).second) return true;", "Return true the instant a repeat arrives."],
+          ["}", "No repeats anywhere in nums."],
+        ],
+      },
+    ],
+  },
+
+  "u11-l1": {
+    conceptTitle: "Trie: Autocomplete Letter Hallways",
+    zeroPrereqTag: "Real-life story",
+    cards: [
+      {
+        kind: "story",
+        badge: "Step 1 · The real-life story",
+        title: "Phone keyboard autocomplete without scanning every word",
+        character: "nova",
+        body: [
+          "Type 'ca' into your phone and it instantly suggests 'car', 'card', and 'cat'. How? A Trie links one shared 'c' hall into an 'a' hall, then splits into 'r' and 't'.",
+          "Whether the dictionary holds 500 words or 50,000,000, finding 'card' walks just 4 doors: c -> a -> r -> d!",
+          "Each room keeps one tiny `isEnd` switch so the Trie knows 'car' is a finished word while 'ca' is only a hallway.",
+        ],
+        visual: {
+          type: "arrows",
+          nodes: ["root", "'c'", "'a'", "'r' (isEnd=true)", "'d' (isEnd=true)"],
+          caption: "Both 'car' and 'card' reuse the exact same c -> a -> r corridor.",
+        },
+      },
+      {
+        kind: "steps",
+        badge: "Step 2 · How it works",
+        title: "Walk prefix branches in O(L)",
+        character: "nova",
+        steps: [
+          "Each TrieNode stores 26 child pointers (`a`..`z`) plus `bool isEnd`.",
+          "On `insert(word)`, create missing child rooms and flip `cur->isEnd = true` at the end.",
+          "On `startsWith(prefix)`, walk every letter; return false only if a hallway is missing.",
+          "On `search(word)`, walk every letter AND verify `cur->isEnd == true`.",
+        ],
+        quickCheck: {
+          prompt: "You insert 'apple'. Now you call `startsWith(\"app\")` vs `search(\"app\")`. Which returns true?",
+          options: ["startsWith is true, search is false", "Both are true"],
+          answer: "startsWith is true, search is false",
+          explain: "'app' exists as a prefix path, but isEnd at 'p' was never marked true.",
+        },
+      },
+      {
+        kind: "code",
+        badge: "Step 3 · Code decoded",
+        title: "Trie node lookup in C++17",
+        character: "nova",
+        lines: [
+          ["TrieNode* cur = root;", "Begin at the empty root hall."],
+          ["for (char c : word) {", "Step through one character at a time."],
+          ["  if (!cur->ch[c - 'a']) cur->ch[c - 'a'] = new TrieNode();", "Build missing doorway on insert."],
+          ["  cur = cur->ch[c - 'a'];", "Walk into the letter's room."],
+          ["} cur->isEnd = true;", "Mark that a complete word finishes here."],
+        ],
+      },
+    ],
+  },
+
+  "u11-l2": {
+    conceptTitle: "Union-Find: Merging Friend Circles",
+    zeroPrereqTag: "Real-life story",
+    cards: [
+      {
+        kind: "story",
+        badge: "Step 1 · The real-life story",
+        title: "Nametags pointing straight to the group captain",
+        character: "rex",
+        body: [
+          "At a massive mixer, everyone starts alone with their own name written on their sticker (`parent[i] = i`).",
+          "Whenever two people shake hands (`unite(a, b)`), the smaller group writes the taller group's captain on their stickers.",
+          "Even cooler: the moment anyone asks 'Who leads my circle?' (`find(x)`), Path Compression updates their sticker straight to the top captain so next time takes 1 hop!",
+        ],
+        visual: {
+          type: "boxes",
+          items: ["p[0]=0 (Boss)", "p[1]=0", "p[2]=0", "p[3]=2 -> flatten to 0!"],
+          highlight: [0, 3],
+          pointers: { 0: "root", 3: "Path Compress" },
+          caption: "Path Compression rewires deep chains flat onto the group captain.",
+        },
+      },
+      {
+        kind: "steps",
+        badge: "Step 2 · How it works",
+        title: "Two tricks make Union-Find O(1)",
+        character: "rex",
+        steps: [
+          "Store each item's parent inside one flat `vector<int> parent(n)`.",
+          "Union by Rank attaches shorter trees beneath taller trees.",
+          "Path Compression sets `parent[x] = find(parent[x])` during lookups.",
+          "Check connectivity in one comparison: `find(u) == find(v)`.",
+        ],
+        quickCheck: {
+          prompt: "How do you recognize a component's top leader in a Disjoint Set `parent` array?",
+          options: ["parent[x] == x", "parent[x] == 0"],
+          answer: "parent[x] == x",
+          explain: "Every group captain points to itself.",
+        },
+      },
+      {
+        kind: "code",
+        badge: "Step 3 · Code decoded",
+        title: "Path-compressing Union-Find in C++17",
+        character: "rex",
+        lines: [
+          ["int find(int x) {", "Look up the group leader of x."],
+          ["  return parent[x] == x ? x : (parent[x] = find(parent[x]));", "Walk up AND flatten parent[x] directly to the leader!"],
+          ["}", "Next find(x) resolves in one step."],
+          ["if (find(u) != find(v)) parent[find(v)] = find(u);", "Merge two separate groups into one."],
+        ],
+      },
+    ],
+  },
+
+  "u11-l3": {
+    conceptTitle: "Bloom Filter: Stamped Wristbands",
+    zeroPrereqTag: "Real-life story",
+    cards: [
+      {
+        kind: "story",
+        badge: "Step 1 · The real-life story",
+        title: "Checking 1 billion URLs in a few megabytes of RAM",
+        character: "byte",
+        body: [
+          "Storing a billion messy email addresses inside a Hash Set eats gigabytes of RAM. A Bloom Filter stores ZERO strings — only one compact row of 0/1 light switches!",
+          "Adding a word flips 3 hashed switches ON (`1`). To check a guest at the door, shine a light on their 3 switches:",
+          "If ANY switch is still OFF (`0`), they NEVER came in (100% certain). If all 3 are ON, they are *probably* inside — or 3 other guests happened to flip those same switches.",
+        ],
+        visual: {
+          type: "compare",
+          left: { label: "Any bit == 0", value: "100% ABSENT", sub: "Zero false negatives ever" },
+          right: { label: "All k bits == 1", value: "PROBABLY IN", sub: "Small false positive risk" },
+          caption: "Tiny bit arrays trade exactness for massive memory savings.",
+        },
+      },
+      {
+        kind: "steps",
+        badge: "Step 2 · How it works",
+        title: "How bit probes work",
+        character: "byte",
+        steps: [
+          "Start with an M-bit array initialized to all 0s.",
+          "To add `key`, compute k hash indices and set each `bits[idx] = 1`.",
+          "To test `key`, verify whether ALL k `bits[idx]` equal 1.",
+          "Remember: you can never unset bits on delete without breaking overlapping keys!",
+        ],
+        quickCheck: {
+          prompt: "Can a standard Bloom Filter ever say 'NOT present' for a key that you definitely inserted earlier?",
+          options: ["No — 0% false negatives", "Yes, 10% of the time"],
+          answer: "No — 0% false negatives",
+          explain: "Once inserted, a key's k bits stay 1 forever, so it can never test negative.",
+        },
+      },
+      {
+        kind: "code",
+        badge: "Step 3 · Code decoded",
+        title: "Bloom Filter check in C++17",
+        character: "byte",
+        lines: [
+          ["bitset<1024> bits;", "Compact 1024-bit switchboard (just 128 bytes!)."],
+          ["for (int h : hashes(key)) bits[h] = 1;", "Flip k switches ON to record key."],
+          ["for (int h : hashes(key))", "Inspect each switch when querying."],
+          ["  if (!bits[h]) return false;", "Even one 0 proves key was NEVER inserted."],
+          ["return true;", "All k switches are 1 -> probably present."],
+        ],
+      },
+    ],
+  },
+
+  "u11-l4": {
+    conceptTitle: "LRU Cache: Small Desk, Far Library",
+    zeroPrereqTag: "Real-life story",
+    cards: [
+      {
+        kind: "story",
+        badge: "Step 1 · The real-life story",
+        title: "Keeping hot books within arm's reach in O(1)",
+        character: "byte",
+        body: [
+          "Suppose your desk holds only 3 books while the library sits 50 steps away. Every time you read a book on your desk, slide it straight to the front.",
+          "When a 4th book arrives and your desk is full, kick out whichever book sat untouched the longest at the back (Least Recently Used).",
+          "To make BOTH 'find any book' and 'slide to front' instant O(1), we wire a Hash Map directly to every node of a Doubly Linked List.",
+        ],
+        visual: {
+          type: "arrows",
+          nodes: ["MRU Front (Newest)", "Middle Book", "LRU Back (Evict First)"],
+          caption: "Hash Map jumps straight to any node; Doubly Linked List moves it to front in O(1).",
+        },
+      },
+      {
+        kind: "steps",
+        badge: "Step 2 · How it works",
+        title: "O(1) get and put mechanics",
+        character: "byte",
+        steps: [
+          "`unordered_map<int, list::iterator>` maps key -> exact node pointer.",
+          "On `get(key)`: missing returns -1; hit splices node to list front and returns value.",
+          "On `put(key, val)`: update & splice to front if present; else insert at front.",
+          "Over capacity? Pop `order.back()` and erase its key from the map.",
+        ],
+        quickCheck: {
+          prompt: "Which item gets evicted when a full LRU Cache receives a brand-new key?",
+          options: ["The least recently touched key at the back", "The highest integer key"],
+          answer: "The least recently touched key at the back",
+          explain: "Both reads (`get`) and writes (`put`) refresh recency to the front, leaving stalest at back.",
+        },
+      },
+      {
+        kind: "code",
+        badge: "Step 3 · Code decoded",
+        title: "O(1) LRU promotion in C++17",
+        character: "byte",
+        lines: [
+          ["list<pair<int, int>> order;", "Front = newest, Back = eviction victim."],
+          ["unordered_map<int, decltype(order)::iterator> mp;", "O(1) lookup from key directly to list node."],
+          ["order.splice(order.begin(), order, mp[key]);", "Promote touched node to front in strict O(1)!"],
+          ["mp.erase(order.back().first); order.pop_back();", "Evict stalest tail node when capacity is exceeded."],
+        ],
+      },
+    ],
+  },
 };
 
 export function getFromScratchLesson(lessonId) {

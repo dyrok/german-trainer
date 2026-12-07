@@ -152,7 +152,7 @@ export function SortingViz() {
         <button
           type="button"
           onClick={() => setSrc(randArr(8))}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 dark:border-[#2B3F4A] bg-white dark:bg-[#1B2B33] px-3 py-1.5 text-xs font-bold text-stone-700 dark:text-slate-200 hover:bg-stone-50"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-main)] hover:border-[var(--border-strong)]"
         >
           <Shuffle size={13} /> New Random Array
         </button>
@@ -292,9 +292,9 @@ export function SearchViz() {
               const a = randArr(10, 50).sort((x, y) => x - y);
               setData({ arr: a, target: a[Math.min(a.length - 1, Math.floor(Math.random() * a.length))] });
             }}
-            className="ml-auto inline-flex items-center gap-1 rounded-xl border border-stone-200 dark:border-[#2B3F4A] bg-white dark:bg-[#1B2B33] px-2.5 py-1 text-xs font-bold text-stone-700 dark:text-slate-200"
+            className="ml-auto inline-flex items-center gap-1 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-main)] hover:border-[var(--border-strong)]"
           >
-            <Shuffle size={12} /> Randomize
+            <Shuffle size={12} /> New numbers
           </button>
         </>
       }
@@ -302,6 +302,7 @@ export function SearchViz() {
       pseudocode={SEARCH_PSEUDO[mode]}
       activeLine={f.activeLine}
       narration={f.msg}
+      whenToUse="LeetCode gives a sorted array or asks for O(log n) speed / first bad version -> Binary Search."
       vars={{ checks: f.checks || 0, ...(mode === "binary" ? { lo: f.lo ?? 0, mid: f.mid ?? "-", hi: f.hi ?? data.arr.length - 1 } : { i: f.i ?? 0 }) }}
       facts={mode === "binary" ? [["Time", "O(log n)"], ["Space", "O(1)"], ["Needs", "Sorted"]] : [["Time", "O(n)"], ["Space", "O(1)"], ["Needs", "None"]]}
       howItClicks={
@@ -316,10 +317,10 @@ export function SearchViz() {
           const inRange = mode === "binary" ? f.lo != null && idx >= f.lo && idx <= f.hi : true;
           const isMid = mode === "binary" ? f.mid === idx : f.i === idx;
           const isFound = f.found === idx;
-          let cls = "bg-stone-100 dark:bg-[#131F24] text-stone-400 dark:text-slate-500 border-stone-200 dark:border-[#2B3F4A] opacity-45";
-          if (inRange) cls = "bg-white dark:bg-[#22343D] text-stone-800 dark:text-slate-100 border-stone-300 dark:border-[#3A5260]";
-          if (isMid) cls = "bg-amber-100 dark:bg-amber-900/50 text-amber-900 dark:text-amber-200 border-[#FFC800] border-2 scale-105";
-          if (isFound) cls = "bg-[#58CC02] text-white border-[#46A302] border-2 scale-110";
+          let cls = "bg-[var(--bg-subtle)] text-[var(--text-muted)] border-[var(--border-soft)] opacity-45";
+          if (inRange) cls = "bg-[var(--bg-surface)] text-[var(--text-main)] border-[var(--border-strong)]";
+          if (isMid) cls = "bg-[var(--sem-warn-soft)] text-[var(--sem-warn)] border-[var(--sem-warn)] border-2 scale-105";
+          if (isFound) cls = "bg-[var(--sem-positive)] text-white border-[var(--sem-positive)] border-2 scale-110";
           const tags = [];
           if (mode === "binary") {
             if (f.lo === idx) tags.push("lo");
@@ -348,16 +349,52 @@ export function SearchViz() {
   );
 }
 
-// ───────────────────── 3. STACK & QUEUE LAB ─────────────────────
-export function StackQueueViz() {
-  const [mode, setMode] = useState("stack");
+// ───────────────────── 3. STACK, QUEUE & DEQUE LAB ─────────────────────
+const SQ_PSEUDO = {
+  stack: [
+    "std::stack<int> st;",
+    "st.push(val);     // O(1) onto top",
+    "int top = st.top();",
+    "st.pop();         // O(1) LIFO removal",
+  ],
+  queue: [
+    "std::queue<int> q;",
+    "q.push(val);      // O(1) append at rear",
+    "int fr = q.front();",
+    "q.pop();          // O(1) FIFO removal",
+  ],
+  deque: [
+    "std::deque<int> dq;",
+    "dq.push_front(x); // O(1) at left end",
+    "dq.push_back(y);  // O(1) at right end",
+    "dq.pop_front();   // O(1) remove either end",
+  ],
+};
+
+export function StackQueueViz({ initialMode = "stack" }) {
+  const validInit = initialMode === "queue" || initialMode === "deque" ? initialMode : "stack";
+  const [mode, setMode] = useState(validInit);
   const [items, setItems] = useState([12, 27, 45]);
   const [nextVal, setNextVal] = useState(64);
-  const [lastOp, setLastOp] = useState("Select Push or Pop to change items in O(1) time.");
+  const [lastOp, setLastOp] = useState(
+    validInit === "deque"
+      ? "Push or pop at either front or back in O(1) time."
+      : "Select Push or Pop to change items in O(1) time."
+  );
 
   const pushOrEnqueue = () => {
     setItems((s) => [...s, nextVal]);
-    setLastOp(mode === "stack" ? `Push ${nextVal} onto the stack top in O(1) time.` : `Add ${nextVal} to the queue rear in O(1) time.`);
+    setLastOp(
+      mode === "stack"
+        ? `Push ${nextVal} onto the stack top in O(1) time.`
+        : `Add ${nextVal} to the ${mode === "deque" ? "deque back" : "queue rear"} in O(1) time.`
+    );
+    setNextVal(Math.floor(Math.random() * 89) + 10);
+  };
+
+  const pushFront = () => {
+    setItems((s) => [nextVal, ...s]);
+    setLastOp(`Push ${nextVal} onto deque front in O(1) time.`);
     setNextVal(Math.floor(Math.random() * 89) + 10);
   };
 
@@ -370,31 +407,53 @@ export function StackQueueViz() {
     } else {
       const front = items[0];
       setItems((s) => s.slice(1));
-      setLastOp(`Remove ${front} from the queue front (FIFO order).`);
+      setLastOp(`Pop ${front} from the ${mode === "deque" ? "deque front" : "queue front (FIFO order)"}.`);
     }
+  };
+
+  const popBack = () => {
+    if (!items.length) return;
+    const back = items[items.length - 1];
+    setItems((s) => s.slice(0, -1));
+    setLastOp(`Pop ${back} from deque back in O(1) time.`);
   };
 
   return (
     <VizShell
-      title="Stack (LIFO) & Queue (FIFO)"
-      subtitle="Interactive container sandbox"
+      title="Stack, Queue & Deque"
+      subtitle="Interactive O(1) linear container sandbox"
       tabs={[
         ["stack", "Stack (LIFO)"],
         ["queue", "Queue (FIFO)"],
+        ["deque", "Deque (Both Ends)"],
       ]}
       activeTab={mode}
       onTab={(m) => {
         setMode(m);
         setItems([12, 27, 45]);
-        setLastOp(`Open ${m === "stack" ? "Stack (LIFO)" : "Queue (FIFO)"} view.`);
+        setLastOp(
+          m === "stack"
+            ? "Open Stack (LIFO) view."
+            : m === "queue"
+            ? "Open Queue (FIFO) view."
+            : "Open Deque (push/pop at both front & back) view."
+        );
       }}
+      pseudocode={SQ_PSEUDO[mode]}
+      activeLine={1}
       narration={lastOp}
-      facts={[["Push/Enqueue", "O(1)"], ["Pop/Dequeue", "O(1)"], ["Peek", "O(1)"]]}
+      facts={
+        mode === "deque"
+          ? [["Push Front/Back", "O(1)"], ["Pop Front/Back", "O(1)"], ["Random [i]", "O(1)"]]
+          : [["Push/Enqueue", "O(1)"], ["Pop/Dequeue", "O(1)"], ["Peek", "O(1)"]]
+      }
       howItClicks={
         mode === "stack" ? (
           <p>Last-In First-Out stacks power function calls, DFS walks, undo buttons, and balanced bracket checks.</p>
-        ) : (
+        ) : mode === "queue" ? (
           <p>First-In First-Out queues power BFS level walks, task schedules, and waiting lines.</p>
+        ) : (
+          <p>A Deque (Double-Ended Queue) unlocks O(1) push and pop at BOTH ends — powering sliding-window maximums and undo/redo histories.</p>
         )
       }
     >
@@ -411,7 +470,7 @@ export function StackQueueViz() {
                     className={`w-32 py-2 rounded-xl border-2 text-center font-mono text-sm font-bold transition-all ${
                       isTop
                         ? "bg-teal-50 dark:bg-teal-950/50 border-[#00CD9C] text-teal-800 dark:text-teal-200 scale-105"
-                        : "bg-stone-50 dark:bg-[#22343D] border-stone-200 dark:border-[#2B3F4A] text-stone-700 dark:text-slate-200"
+                        : "bg-[var(--bg-subtle)] border-[var(--border-soft)] text-[var(--text-main)]"
                     }`}
                   >
                     {v} {isTop && <span className="text-[10px] font-sans uppercase text-teal-600 dark:text-teal-300 ml-1">← top</span>}
@@ -421,7 +480,7 @@ export function StackQueueViz() {
             </div>
           ) : (
             <div className="flex items-center gap-2 flex-wrap justify-center">
-              {items.length === 0 && <div className="text-xs font-bold text-stone-400">Empty Queue</div>}
+              {items.length === 0 && <div className="text-xs font-bold text-stone-400">{mode === "deque" ? "Empty Deque" : "Empty Queue"}</div>}
               {items.map((v, idx) => {
                 const isFront = idx === 0;
                 const isRear = idx === items.length - 1;
@@ -433,12 +492,12 @@ export function StackQueueViz() {
                         ? "bg-amber-50 dark:bg-amber-950/50 border-[#FFC800] text-amber-800 dark:text-amber-200"
                         : isRear
                         ? "bg-sky-50 dark:bg-sky-950/50 border-[#1CB0F6] text-sky-800 dark:text-sky-200"
-                        : "bg-stone-50 dark:bg-[#22343D] border-stone-200 dark:border-[#2B3F4A] text-stone-700 dark:text-slate-200"
+                        : "bg-[var(--bg-subtle)] border-[var(--border-soft)] text-[var(--text-main)]"
                     }`}
                   >
                     <div>{v}</div>
                     {isFront && <div className="text-[9px] font-sans font-extrabold uppercase text-amber-600">front</div>}
-                    {isRear && !isFront && <div className="text-[9px] font-sans font-extrabold uppercase text-sky-600">rear</div>}
+                    {isRear && !isFront && <div className="text-[9px] font-sans font-extrabold uppercase text-sky-600">{mode === "deque" ? "back" : "rear"}</div>}
                   </div>
                 );
               })}
@@ -446,12 +505,21 @@ export function StackQueueViz() {
           )}
         </div>
         <div className="flex flex-wrap justify-center gap-2">
+          {mode === "deque" && (
+            <button
+              type="button"
+              onClick={pushFront}
+              className="duo-btn inline-flex items-center gap-1.5 rounded-xl bg-[#FF9600] text-white border-b-4 border-[#D97706] active:border-b-0 px-3.5 py-2 text-xs font-extrabold"
+            >
+              <Plus size={14} /> Push Front {nextVal}
+            </button>
+          )}
           <button
             type="button"
             onClick={pushOrEnqueue}
             className="duo-btn inline-flex items-center gap-1.5 rounded-xl bg-[#58CC02] text-white border-b-4 border-[#46A302] active:border-b-0 px-4 py-2 text-xs font-extrabold"
           >
-            <Plus size={14} /> {mode === "stack" ? `Push ${nextVal}` : `Enqueue ${nextVal}`}
+            <Plus size={14} /> {mode === "stack" ? `Push ${nextVal}` : mode === "deque" ? `Push Back ${nextVal}` : `Enqueue ${nextVal}`}
           </button>
           <button
             type="button"
@@ -459,8 +527,18 @@ export function StackQueueViz() {
             onClick={popOrDequeue}
             className="duo-btn inline-flex items-center gap-1.5 rounded-xl bg-[#1CB0F6] text-white border-b-4 border-[#1899D6] active:border-b-0 px-4 py-2 text-xs font-extrabold disabled:opacity-40"
           >
-            {mode === "stack" ? "Pop (Top)" : "Dequeue (Front)"}
+            {mode === "stack" ? "Pop (Top)" : mode === "deque" ? "Pop Front" : "Dequeue (Front)"}
           </button>
+          {mode === "deque" && (
+            <button
+              type="button"
+              disabled={!items.length}
+              onClick={popBack}
+              className="duo-btn inline-flex items-center gap-1.5 rounded-xl bg-[#CE82FF] text-white border-b-4 border-[#A560E8] active:border-b-0 px-3.5 py-2 text-xs font-extrabold disabled:opacity-40"
+            >
+              Pop Back
+            </button>
+          )}
         </div>
       </div>
     </VizShell>
@@ -504,8 +582,8 @@ export function LinkedListViz() {
                       <div className="px-3 py-2 font-mono text-sm font-bold text-stone-800 dark:text-white bg-teal-50 dark:bg-teal-950/60">
                         {nd.v}
                       </div>
-                      <div className="px-2 py-2 flex items-center bg-white dark:bg-[#1B2B33] border-l border-teal-200 dark:border-teal-800 text-[#00CD9C] font-mono text-xs font-bold">
-                        →
+                      <div className="px-2 py-2 flex items-center bg-[var(--bg-surface)] border-l border-[var(--border-soft)] text-[var(--accent-primary-ink)] font-mono text-xs font-bold">
+                        -&gt;
                       </div>
                     </div>
                   </div>
@@ -545,7 +623,7 @@ export function LinkedListViz() {
               setNodes((ns) => ns.slice(1));
               setMsg("Remove head and move head to head->next in O(1) time.");
             }}
-            className="rounded-xl border border-stone-200 dark:border-[#2B3F4A] px-3 py-2 text-xs font-bold text-stone-700 dark:text-slate-200 disabled:opacity-40"
+            className="rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-main)] hover:border-[var(--border-strong)] disabled:opacity-40"
           >
             - Head
           </button>
@@ -556,7 +634,7 @@ export function LinkedListViz() {
               setNodes((ns) => ns.slice(0, -1));
               setMsg("Remove tail after walking to the node before null.");
             }}
-            className="rounded-xl border border-stone-200 dark:border-[#2B3F4A] px-3 py-2 text-xs font-bold text-stone-700 dark:text-slate-200 disabled:opacity-40"
+            className="rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-main)] hover:border-[var(--border-strong)] disabled:opacity-40"
           >
             - Tail
           </button>
@@ -628,6 +706,212 @@ export function ComplexityViz() {
           ))}
         </div>
       </div>
+    </VizShell>
+  );
+}
+
+// ───────────────────── 6. ARRAY & VECTOR INTERNALS LAB ─────────────────────
+const ARR_PSEUDO = {
+  memory: [
+    "int a[5] = {14, 29, 8, 42, 17};",
+    "int val = a[idx]; // addr = base + idx * 4 -> O(1)",
+    "// Insert at mid -> shift a[idx..n-1] right in O(n)",
+    "a.insert(a.begin() + 1, 99);",
+  ],
+  vector: [
+    "vector<int> v; // size = 0, cap = 0",
+    "v.push_back(x);",
+    "if (size == cap) reallocate(cap ? cap * 2 : 1);",
+    "// Amortized O(1) push_back despite rare O(n) doubles",
+  ],
+};
+
+function genArrayInternalsFrames(mode, targetIdx) {
+  if (mode === "memory") {
+    const arr = [14, 29, 8, 42, 17];
+    const base = 0x1000;
+    const addr = `0x${(base + targetIdx * 4).toString(16)}`;
+    return [
+      {
+        arr,
+        hl: -1,
+        shifted: [],
+        activeLine: 0,
+        vars: { base: "0x1000", elemBytes: 4 },
+        msg: "Contiguous RAM: 5 ints sit back-to-back with 4 bytes per locker.",
+      },
+      {
+        arr,
+        hl: targetIdx,
+        shifted: [],
+        activeLine: 1,
+        vars: { index: targetIdx, address: addr, value: arr[targetIdx] },
+        msg: `Instant jump: 0x1000 + ${targetIdx} * 4 = ${addr} reads a[${targetIdx}] = ${arr[targetIdx]} in O(1).`,
+      },
+      {
+        arr: [14, 29, 8, 42, 17],
+        hl: 1,
+        shifted: [1, 2, 3, 4],
+        activeLine: 2,
+        vars: { insertAt: 1, shifts: 4 },
+        msg: "Middle insert at index 1 forces elements 1..4 to slide one slot right (O(n) work).",
+      },
+      {
+        arr: [14, 99, 29, 8, 42, 17],
+        hl: 1,
+        shifted: [],
+        activeLine: 3,
+        vars: { newSize: 6, inserted: 99 },
+        msg: "Inserted 99 at index 1 after shifting all trailing items.",
+      },
+    ];
+  }
+
+  // Dynamic vector capacity doubling (1 -> 2 -> 4 -> 8)
+  const vals = [10, 20, 30, 40, 50];
+  const frames = [
+    { arr: [], cap: 1, hl: -1, doubled: false, activeLine: 0, vars: { size: 0, cap: 1 }, msg: "Start with empty vector buffer of capacity 1." },
+  ];
+  let cap = 1;
+  const cur = [];
+  for (let i = 0; i < vals.length; i++) {
+    const v = vals[i];
+    if (cur.length === cap) {
+      cap *= 2;
+      frames.push({
+        arr: [...cur],
+        cap,
+        hl: -1,
+        doubled: true,
+        activeLine: 2,
+        vars: { size: cur.length, newCap: cap, copied: cur.length },
+        msg: `Buffer full! Allocate 2x block (cap = ${cap}) and copy ${cur.length} items.`,
+      });
+    }
+    cur.push(v);
+    frames.push({
+      arr: [...cur],
+      cap,
+      hl: cur.length - 1,
+      doubled: false,
+      activeLine: 1,
+      vars: { pushed: v, size: cur.length, cap },
+      msg: `push_back(${v}) lands straight into open slot #${cur.length - 1}.`,
+    });
+  }
+  return frames;
+}
+
+export function ArrayInternalsViz({ initialMode = "memory" }) {
+  const [mode, setMode] = useState(initialMode === "vector" ? "vector" : "memory");
+  const [idx, setIdx] = useState(3);
+  const player = useFramePlayer(() => genArrayInternalsFrames(mode, idx), [mode, idx]);
+  const f = player.frame;
+
+  return (
+    <VizShell
+      title="Array & Dynamic Vector Internals"
+      subtitle="Contiguous O(1) memory addressing vs dynamic 2x vector growth"
+      tabs={[
+        ["memory", "Static Array RAM"],
+        ["vector", "Dynamic Vector (2x Grow)"],
+      ]}
+      activeTab={mode}
+      onTab={setMode}
+      extraToolbar={
+        mode === "memory" && (
+          <div className="flex flex-wrap items-center gap-1.5 text-xs font-mono">
+            <span className="text-[var(--text-muted)]">Read index:</span>
+            {[0, 1, 2, 3, 4].map((i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => setIdx(i)}
+                className={`rounded-lg border px-2.5 py-1 transition-colors ${
+                  idx === i
+                    ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary-ink)] font-bold"
+                    : "border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-secondary)]"
+                }`}
+              >
+                a[{i}]
+              </button>
+            ))}
+          </div>
+        )
+      }
+      player={player}
+      pseudocode={ARR_PSEUDO[mode]}
+      activeLine={f.activeLine}
+      narration={f.msg}
+      vars={f.vars}
+      facts={
+        mode === "memory"
+          ? [["a[i] Read", "O(1)"], ["Middle Insert", "O(n)"], ["Layout", "Contiguous"]]
+          : [["push_back", "Amortized O(1)"], ["Growth", "2x Capacity"], ["Cache Locality", "High"]]
+      }
+      howItClicks={
+        mode === "memory" ? (
+          <p>Arrays jump straight to any element in 1 arithmetic step (<code>base + i * 4</code>), making reads O(1) and middle insertions O(n).</p>
+        ) : (
+          <p><code>std::vector</code> doubles capacity (1 → 2 → 4 → 8) when full so most <code>push_back</code> calls take O(1) time.</p>
+        )
+      }
+    >
+      {mode === "memory" ? (
+        <div className="flex flex-wrap justify-center gap-2 py-2">
+          {(f.arr || []).map((val, i) => {
+            const isHl = f.hl === i;
+            const isShift = (f.shifted || []).includes(i);
+            const addr = `0x${(0x1000 + i * 4).toString(16)}`;
+            return (
+              <div key={i} className="flex flex-col items-center gap-1">
+                <span className="text-[10px] font-mono text-[var(--text-muted)]">{addr}</span>
+                <div
+                  className={`min-w-[52px] px-3 py-2.5 rounded-xl border-2 font-mono text-sm font-bold text-center tabular-nums transition-colors ${
+                    isHl
+                      ? "bg-[var(--accent-primary)] border-[var(--accent-primary)] text-white"
+                      : isShift
+                      ? "bg-[var(--sem-warn-soft)] border-[var(--sem-warn-border)] text-[var(--sem-warn)]"
+                      : "bg-[var(--bg-surface)] border-[var(--border-strong)] text-[var(--text-main)]"
+                  }`}
+                >
+                  {val}
+                </div>
+                <span className="text-[10px] font-mono text-[var(--text-muted)]">[{i}]</span>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="space-y-3 py-2">
+          <div className="flex flex-wrap justify-center gap-2">
+            {Array.from({ length: f.cap || 1 }).map((_, i) => {
+              const filled = i < (f.arr || []).length;
+              const isHl = f.hl === i;
+              return (
+                <div
+                  key={i}
+                  className={`w-12 h-12 rounded-xl border-2 flex flex-col items-center justify-center font-mono text-xs font-bold tabular-nums transition-colors ${
+                    isHl
+                      ? "bg-[var(--sem-positive)] border-[var(--sem-positive)] text-white"
+                      : filled
+                      ? "bg-[var(--bg-surface)] border-[var(--border-strong)] text-[var(--text-main)]"
+                      : "border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-muted)]"
+                  }`}
+                >
+                  <span>{filled ? f.arr[i] : "·"}</span>
+                  <span className="text-[9px] opacity-70">[{i}]</span>
+                </div>
+              );
+            })}
+          </div>
+          {f.doubled && (
+            <div className="text-center text-xs font-mono text-[var(--sem-warn)]">
+              Reallocated buffer to capacity {f.cap}
+            </div>
+          )}
+        </div>
+      )}
     </VizShell>
   );
 }
