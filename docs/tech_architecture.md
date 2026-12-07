@@ -241,3 +241,17 @@ Rather than brittle imperative `setTimeout` cascades that cannot rewind, every v
   - `GET /api/ai/access` & `POST /api/ai/chat` ignore client `email` parameters completely and derive verified email from `resolve_session()` (`401 AUTH_REQUIRED` if unauthenticated, `403 EMAIL_NOT_AUTHORIZED` if not allowlisted).
   - `require_admin()` validates verified `role == "admin"` sessions (or legacy admin passcode sessions) cleanly; disabling a user immediately purges their active sessions.
   - **CORS & Body Limits (`main.rs`)**: Uses `AllowOrigin::mirror_request()` when `ALLOWED_ORIGINS=*` (never panicking `allow_credentials(true)` + `Any`), explicit headers (`Content-Type`, `Authorization`, `Accept`, `X-Admin-Token`), `/api/auth` `30/min` rate-limit bucket, and `.merge()` split body limits (`512 KB` on `/api/auth/progress`, `128 KB` elsewhere).
+
+
+---
+
+## v8.0.0 Addendum — 16-Tool Schema Catalog & Defense-in-Depth Firewall (`tech_lead_agent`)
+
+- **16-Tool Mentor Engine (`src/utils/mentorTools.js` & `mentorGuard.js`)**:
+  - *Website Navigation (8)*: `navigate_tab` (`learn|practice|review|tutor|profile|manage` — `admin` forbidden), `switch_subject` (all 9 subjects), `open_visualizer` (26 labs, fuzzy ID/label resolution), `open_lesson` (curriculum unit/lesson lookup), `open_unit_guidebook` (`u0`–`u11`), `open_code100_problem` (by ID/title/pattern), `open_cpp_sandbox` (by `CPP_SIMULATION_PRESETS` ID/title), `set_ui_preferences` (dark/light, sound, unlimited hearts).
+  - *References & Study Control (8)*: `lookup_reference` (`glossary`, `mentor_meta`, `pattern_compass`, `aptitude_formulas`), `recommend_next_step` (computes personalized next step + actions from progress/streak/due cards), `list_catalog` (discovers labs, presets, units, courses, formulas, patterns), `get_stats`, `list_cards`, `add_flashcards` (capped `<= 10`), `start_study` (`due|cram`), `create_quiz` (capped `<= 12`).
+- **Rust Prompt Injection Firewall (`server/cpp-lab-rs/src/prompt_guard.rs` -> `ai_access.rs`)**:
+  - **Unicode & Base64 Normalization**: Strips zero-width/BiDi characters, inspects embedded Base64 segments (`>= 24` chars), scans normalized lowercased text across 4 categories (`SYSTEM_OVERRIDE`, `PROMPT_EXFILTRATION`, `DELIMITER_SMUGGLING`, `PRIVILEGE_ESCALATION`) with explicit educational-question exemption for legitimate AI-safety study queries.
+  - **Authoritative Server Preamble & Context Isolation**: Drops any client-forged `role: "system"` turns, builds `MENTOR_SECURITY_PREAMBLE` + sanitized whitelisted `appContext`, wraps `role: "user"` / `role: "tool"` payloads in XML isolation tags (`<student_message>`, `<tool_data untrusted="true">`) with nested breakout tags neutralized, and enforces caps (`<= 40` msgs, `<= 8000` chars/msg, `<= 32000` chars total).
+  - **Strict Tool & Output Guard**: `filter_allowed_tools` intersects submitted `tools` against `ALLOWED_MENTOR_TOOLS`; `sanitize_assistant_message` redacts secret patterns (`NVIDIA_NIM_API_KEY`, `ADMIN_PASSCODE`, `nvapi-*`, server paths), caps `tool_calls <= 3` per turn, and validates JSON object arguments.
+- **Client Validator (`mentorGuard.js`)**: Enforces strict enum/length bounds, per-turn budgets (`maxToolCalls: 3`, `maxNavigations: 1`), and sanitizes card/tool strings returned to the model against indirect injection.

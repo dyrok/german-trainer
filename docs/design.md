@@ -222,3 +222,16 @@ A clean, geometric SVG companion owl-bot with code-bracket wing motifs and 5 dis
   - Replaced passwordless email-only `JoinLeaderboard` with a verified Sign-In callout; added an **Account & Security** card on `Progress` showing verified email, role, AI Mentor authorization state, inline **Change Password** form, and full **Sign out** control.
 - **Unified Admin Console (`AdminDashboard.jsx`)**:
   - Auto-unlocks for verified `role === "admin"` sessions cleanly (retaining passcode fallback when accessed offline/unauthenticated) and adds a **Registered Accounts** section with AI grant/revoke, Enable/Disable toggle, and inline Admin password reset.
+
+
+---
+
+## v8.0.0 Addendum — Embodied Mentor Avatar & Stage-First Companion (`ui_agent`)
+
+- **Embodied Keycap Desk-Buddy (`MentorAvatarFigure.jsx`)**:
+  - Replaces static chat-header avatars with a custom hardware-studio SVG figure in the Braun / Teenage Engineering keycap family (`Byte` Signal Vermilion `C++` default, `Nova` Cobalt `&p`, `Rex` Emerald `O(1)`), sharing semantic Warm Chalk + Signal Vermilion light/dark CSS tokens.
+  - **7 Expressive Behavioral Moods**: `idle` (calm listening LED), `listening` (focused iris & equalizer pulse), `thinking` (scanning eye shift & amber compute glow), `acting` (vermilion pointer wave & ring ripple when driving UI navigation), `explaining` (warm cadence & active voice-bar wave), `celebrating` (crescent smile + bracket tick), and `shielded` (translucent safety visor + amber/red shield emblem on prompt-injection defense).
+  - Respects `prefers-reduced-motion` while preserving crisp static state cues.
+- **Stage-First Cue Card Layout (`MentorCompanion.jsx` & `MentorStudio.jsx`)**:
+  - **Not a Messaging App**: Rejects scrolling left/right SMS bubbles in favor of an **Avatar Stage Header + Active Guidance Cue Card + Interactive Reference Cards + Executed Website-Action Pills + Collapsible Session Notes**.
+  - **Floating Companion Dock**: Compact studio avatar badge fixed bottom-right (`bottom-20 right-4 lg:bottom-6 lg:right-6`) clearing the mobile navigation dock safely on `375px` viewports and opening smoothly without hijacking underlying visualizers, lessons, or C++ sandboxes.

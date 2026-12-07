@@ -11,12 +11,15 @@ import {
   Download, Upload, Database, HelpCircle, Binary, Play, BookText,
   LineChart, Calculator, Crown, Compass, Flame, Heart, Infinity as InfinityIcon,
   Volume2, VolumeX, Bell, Lock, Gem, Zap, Star, Tag, Award, Terminal, ShieldCheck,
-  KeyRound, LogIn, LogOut, Eye, EyeOff, CheckCircle2,
+  KeyRound, LogIn, LogOut, Eye, EyeOff, CheckCircle2, Sparkles,
 } from "lucide-react";
 import { initFirebase, emailKey, cloudSave, cloudLoad, cloudLeaderboard, cloudAllPlayers, ADMIN_EMAIL } from "./firebase.js";
-import { NIM_MODELS, DEFAULT_NIM_MODEL, loadNimModel, saveNimModel, checkAiAccess, aiMentorChat, clearAdminToken } from "./utils/aiMentorApi.js";
+import { loadNimModel, saveNimModel, checkAiAccess, aiMentorChat, clearAdminToken } from "./utils/aiMentorApi.js";
 import { authMe, authLogout, authChangePassword, authLoadProgress, authSaveProgress, clearAuthToken } from "./utils/authApi.js";
 import { AuthModal } from "./components/auth/AuthModal.jsx";
+import { useMentorEngine } from "./utils/useMentorEngine.js";
+import { MentorCompanion } from "./components/mentor/MentorCompanion.jsx";
+import { MentorStudio } from "./components/mentor/MentorStudio.jsx";
 import { getKatexSync, loadKatex } from "./utils/lazyKatex.js";
 import {
   DECKS, VERBS, TF, PASSAGES, EN2DE,
@@ -1099,10 +1102,20 @@ async function aiEditCard(card, instruction, subjectLabel) {
 }
 
 function AIExplain({ run, label = "Explain with AI Mentor", subjectLabel = "this subject", chatContext }) {
-  const [text, setText] = useState(""), [loading, setLoading] = useState(false), [err, setErr] = useState(""), [chatOpen, setChatOpen] = useState(false);
+  const [text, setText] = useState(""), [loading, setLoading] = useState(false), [err, setErr] = useState("");
   const chatBtn = chatContext ? (
-    <button type="button" onClick={() => setChatOpen(true)} className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-primary-ink)] hover:underline py-1">
-      <MessageCircle size={14} strokeWidth={1.5} /> Chat with Mentor
+    <button
+      type="button"
+      onClick={() =>
+        window.dispatchEvent(
+          new CustomEvent("algolingo:wake-mentor", {
+            detail: { context: chatContext, title: subjectLabel },
+          })
+        )
+      }
+      className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-primary-ink)] hover:underline py-1"
+    >
+      <Sparkles size={14} strokeWidth={1.5} /> Ask Mentor Avatar
     </button>
   ) : null;
   return (
@@ -1123,7 +1136,6 @@ function AIExplain({ run, label = "Explain with AI Mentor", subjectLabel = "this
         </div>
       )}
       {err && <div className="mt-1 flex items-center gap-1.5 text-xs text-[var(--sem-warn)]"><AlertCircle size={14} strokeWidth={1.5} />{err}</div>}
-      {chatOpen && <ChatPopup subjectLabel={subjectLabel} context={chatContext} onClose={() => setChatOpen(false)} />}
     </div>
   );
 }
@@ -1952,227 +1964,8 @@ function TimedQuiz({ subject, subjectLabel, onAddMissed, onGame }) {
   );
 }
 
-/* ═══════════════════════════ AGENTIC AI TUTOR ═══════════════════════════ */
-
-function chatKey(label) { return "tutor_threads_" + label; }
-function newThread(title, context, messages) { return { id: uid(), title: title || "New chat", context: context || "", messages: messages || [], created: Date.now() }; }
-function deriveTitle(messages, context) { const u = (messages || []).find((m) => m.role === "user"); const b = u?.content || context || "New chat"; return b.length > 42 ? b.slice(0, 42) + "…" : b; }
-function loadThreads(label) { try { const r = window.localStorage.getItem(chatKey(label)); if (r) { const a = JSON.parse(r); if (Array.isArray(a)) return a; } } catch {} return []; }
-function saveThreads(label, threads) { try { window.localStorage.setItem(chatKey(label), JSON.stringify(threads.map((t) => ({ ...t, messages: (t.messages || []).slice(-60) })))); } catch {} }
-
-const AGENT_TOOLS = [
-  { type: "function", function: { name: "get_stats", description: "Get study stats for active subject.", parameters: { type: "object", properties: {} } } },
-  { type: "function", function: { name: "list_cards", description: "Search flashcards for active subject.", parameters: { type: "object", properties: { query: { type: "string" }, limit: { type: "number" } } } } },
-  { type: "function", function: { name: "add_flashcards", description: "Create flashcards.", parameters: { type: "object", properties: { cards: { type: "array", items: { type: "object", properties: { front: { type: "string" }, back: { type: "string" } }, required: ["front", "back"] } }, deck: { type: "string" } }, required: ["cards"] } } },
-  { type: "function", function: { name: "switch_subject", description: "Switch active subject.", parameters: { type: "object", properties: { subject: { type: "string", enum: ["dsa", "german", "react", "aptitude"] } }, required: ["subject"] } } },
-  { type: "function", function: { name: "start_study", description: "Start SRS study session.", parameters: { type: "object", properties: { mode: { type: "string", enum: ["due", "cram"] } }, required: ["mode"] } } },
-  { type: "function", function: { name: "list_chapters", description: "List chapters of active subject.", parameters: { type: "object", properties: {} } } },
-  { type: "function", function: { name: "create_quiz", description: "Create and open an MCQ quiz.", parameters: { type: "object", properties: { topic: { type: "string" }, chapters: { type: "array", items: { type: "string" } }, allChapters: { type: "boolean" }, perChapter: { type: "number" }, count: { type: "number" }, save: { type: "boolean" }, name: { type: "string" } } } } },
-];
-
-function AgentChat({ subjectLabel, actions, messages, setMessages, context, suggestions = [], authUser = null, aiAccess = null, onOpenAuth, onOpenAdmin }) {
-  const [input, setInput] = useState(""), [loading, setLoading] = useState(false), [err, setErr] = useState(""), [needLogin, setNeedLogin] = useState(false), [needAuth, setNeedAuth] = useState(false), endRef = useRef(null);
-  useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, loading]);
-  useEffect(() => {
-    if (authUser) setNeedLogin(false);
-    if (aiAccess?.authorized) setNeedAuth(false);
-  }, [authUser, aiAccess]);
-
-  const cleanEmail = String(authUser?.email || "").trim().toLowerCase();
-  const isUnauthenticated = !authUser || needLogin;
-  const accessMatchesUser = aiAccess && (!aiAccess.email || String(aiAccess.email).trim().toLowerCase() === cleanEmail);
-  const notAllowlisted = !!authUser && (needAuth || (accessMatchesUser && !aiAccess.offline && aiAccess.authorized === false));
-  const isAdmin = authUser?.role === "admin";
-
-  async function execTool(name, args, setNav) {
-    const a = actions || {};
-    if (name === "get_stats") return a.getStats ? a.getStats() : { error: "unavailable" };
-    if (name === "list_cards") return a.listCards ? a.listCards(args) : { error: "unavailable" };
-    if (name === "add_flashcards") return a.addFlashcards ? a.addFlashcards(args) : { error: "unavailable" };
-    if (name === "switch_subject") { setNav(() => a.switchSubject && a.switchSubject(args.subject)); return { ok: true }; }
-    if (name === "start_study") { setNav(() => a.startStudy && a.startStudy(args.mode)); return { ok: true }; }
-    if (name === "list_chapters") return a.getCourse ? { chapters: Object.keys(a.getCourse()) } : { error: "unavailable" };
-    if (name === "create_quiz") {
-      const wantsAll = args.allChapters || (Array.isArray(args.chapters) && args.chapters.length);
-      const course = a.getCourse ? a.getCourse() : {};
-      const qs = wantsAll
-        ? await callAICourseQuiz(subjectLabel, course, (args.chapters?.length ? args.chapters : Object.keys(course)).filter((c) => course[c]), Math.min(3, Math.max(1, Math.round(args.perChapter || 2))))
-        : await callAIQuiz(args.topic || subjectLabel, undefined, args.count || 8);
-      if (!qs?.length) return { error: "could not generate quiz" };
-      if (args.save && a.saveQuiz) a.saveQuiz(args.name || `${subjectLabel} quiz`, qs);
-      setNav(() => a.playQuiz && a.playQuiz(qs));
-      return { ok: true, generated: qs.length };
-    }
-    return { error: "unknown tool" };
-  }
-
-  async function send(text) {
-    const q = (text ?? input).trim();
-    if (!q || loading) return;
-    const visible = [...messages, { role: "user", content: q }];
-    setMessages(visible); setInput(""); setErr(""); setNeedAuth(false); setLoading(true);
-    let pendingNav = null;
-    try {
-      const sys = {
-        role: "system",
-        content: `You are a patient, warm Socratic mentor inside AlgoLingo for ${subjectLabel}. Never overwhelm beginners with jargon: start with a crystal-clear 1-sentence everyday analogy, explain WHY this idea exists and WHEN to spot it on LeetCode, and give 1 gentle step or hint first instead of dumping a full solution (unless the learner explicitly asks for complete code).${subjectLabel.includes("DSA") ? " Use clean C++17 & STL (vector, unordered_map, priority_queue, ListNode*, TreeNode*)." : ""}${context ? `\nActive context: ${context}` : ""} Use markdown and $...$/$$...$$ LaTeX for math. Always reply in plain English.`,
-      };
-      const work = [sys, ...visible];
-      for (let step = 0; step < 5; step++) {
-        const msg = await nimChatRaw(work, { email: cleanEmail, tools: actions ? AGENT_TOOLS : undefined, temperature: 0.35, max_tokens: 1400 });
-        work.push(msg);
-        if (actions && msg.tool_calls?.length) {
-          for (const call of msg.tool_calls) {
-            let parsed = {}, result;
-            try { parsed = JSON.parse(call.function.arguments || "{}"); } catch {}
-            try { result = await execTool(call.function.name, parsed, (fn) => { pendingNav = fn; }); } catch (e) { result = { error: e?.message || "failed" }; }
-            work.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(result) });
-          }
-          continue;
-        }
-        if (msg.content) setMessages((m) => [...m, { role: "assistant", content: msg.content }]);
-        break;
-      }
-    } catch (e) {
-      if (e?.code === "AUTH_REQUIRED") setNeedLogin(true);
-      if (e?.code === "EMAIL_NOT_AUTHORIZED") setNeedAuth(true);
-      setErr(e?.message || "request failed");
-    }
-    setLoading(false);
-    if (pendingNav) setTimeout(pendingNav, 60);
-  }
-
-  return (
-    <div className="flex-1 flex flex-col min-h-0">
-      {(isUnauthenticated || notAllowlisted) && (
-        <div className="mx-4 mt-3 rounded-xl border border-[var(--sem-warn-border)] bg-[var(--sem-warn-soft)] px-4 py-3 text-xs space-y-2">
-          <div className="font-medium text-[var(--text-main)] flex items-center gap-1.5">
-            <Lock size={14} strokeWidth={1.6} className="text-[var(--sem-warn)]" />
-            {isUnauthenticated ? "Sign in required for AI Mentor" : "AI Mentor Access Required (NVIDIA NIM)"}
-          </div>
-          <p className="text-[var(--text-secondary)] leading-relaxed">
-            {isUnauthenticated
-              ? "You are browsing as a guest. Sign in or create an account so the server can verify your AI Mentor access."
-              : `Signed in as "${cleanEmail}", which is waiting for Admin email approval in the Admin Dashboard.`}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {isUnauthenticated && onOpenAuth && (
-              <button type="button" onClick={() => onOpenAuth("login")} className="h-7 px-2.5 rounded-lg bg-[var(--cta-bg)] text-[var(--cta-text)] font-medium inline-flex items-center gap-1.5">
-                <LogIn size={13} /> Sign in / Create account
-              </button>
-            )}
-            {isAdmin && onOpenAdmin && (
-              <button type="button" onClick={onOpenAdmin} className="h-7 px-2.5 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] font-medium">
-                Open Admin Dashboard
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-      <div className="flex-1 overflow-auto p-4 space-y-3">
-        {messages.length === 0 && !loading && (
-          <div className="h-full flex flex-col items-center justify-center text-center px-4">
-            <AlgoMascot mood="think" size={52} className="mb-3" />
-            <p className="text-sm font-medium text-[var(--text-secondary)] mb-4">{context ? "Ask your Mentor about this" : `Ask your ${subjectLabel} Mentor`}</p>
-            <div className="space-y-2 w-full max-w-md">
-              {suggestions.map((s) => <button type="button" key={s} onClick={() => send(s)} className="w-full text-left text-xs font-medium rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3 py-2.5 text-[var(--text-main)] hover:border-[var(--border-strong)] transition-colors">{s}</button>)}
-            </div>
-          </div>
-        )}
-        {messages.map((m, i) => (
-          <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
-            <div className={`max-w-[85%] rounded-xl px-4 py-2.5 text-sm leading-relaxed ${m.role === "user" ? "bg-[var(--cta-bg)] text-[var(--cta-text)] whitespace-pre-wrap" : "bg-[var(--bg-subtle)] text-[var(--text-main)] border border-[var(--border-soft)]"}`}>
-              {m.role === "user" ? m.content : <Markdown text={m.content} />}
-            </div>
-          </div>
-        ))}
-        {loading && <div className="text-xs text-[var(--text-muted)] inline-flex items-center gap-2"><Loader2 size={14} strokeWidth={1.5} className="animate-spin" /> Mentor is thinking...</div>}
-        {err && !needAuth && <div className="text-xs text-[var(--sem-warn)] bg-[var(--sem-warn-soft)] border border-[var(--sem-warn-border)] rounded-lg px-3 py-2">{err}</div>}
-        <div ref={endRef} />
-      </div>
-      <div className="border-t border-[var(--border-soft)] p-3 flex items-end gap-2">
-        <label htmlFor="tutor-chat-input" className="sr-only">Ask AI Mentor</label>
-        <textarea id="tutor-chat-input" value={input} onChange={(e) => setInput(e.target.value)} rows={1} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} placeholder="Ask anything — e.g. 'Give me a gentle hint without spoiling the code'" className="flex-1 resize-none rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] px-3 py-2.5 text-sm max-h-28" />
-        <button type="button" aria-label="Send message" onClick={() => send()} disabled={!input.trim() || loading} className="shrink-0 w-10 h-10 rounded-lg bg-[var(--cta-bg)] text-[var(--cta-text)] flex items-center justify-center disabled:opacity-40 transition-colors"><Send size={16} strokeWidth={1.5} /></button>
-      </div>
-    </div>
-  );
-}
-
-function ChatPopup({ subjectLabel, context, onClose, authUser, aiAccess, onOpenAuth, onOpenAdmin }) {
-  const [thread, setThread] = useState(() => newThread("About: " + (context || "this").slice(0, 36), context, []));
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === "Escape") { e.stopImmediatePropagation(); onClose(); } };
-    window.addEventListener("keydown", onKey, true); return () => window.removeEventListener("keydown", onKey, true);
-  }, [onClose]);
-  useEffect(() => {
-    if (!thread.messages.length) return;
-    const all = loadThreads(subjectLabel), idx = all.findIndex((t) => t.id === thread.id);
-    const titled = { ...thread, title: deriveTitle(thread.messages, thread.context) };
-    saveThreads(subjectLabel, idx >= 0 ? all.map((t) => t.id === thread.id ? titled : t) : [titled, ...all]);
-  }, [thread, subjectLabel]);
-  const setMessages = (upd) => setThread((t) => ({ ...t, messages: typeof upd === "function" ? upd(t.messages) : upd }));
-  return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/45" onClick={onClose}>
-      <div className="w-full max-w-lg rounded-t-2xl sm:rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-[0_8px_24px_rgba(25,24,22,0.1)] dark:shadow-none flex flex-col" style={{ height: "78vh" }} onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between border-b border-[var(--border-soft)] px-4 py-3 shrink-0">
-          <div className="text-sm font-medium text-[var(--text-main)] truncate pr-2">AI Mentor · {subjectLabel}</div>
-          <button type="button" onClick={onClose} className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)]"><X size={16} strokeWidth={1.5} /></button>
-        </div>
-        {context && <div className="px-4 py-2 text-xs text-[var(--text-secondary)] border-b border-[var(--border-soft)] shrink-0 truncate"><span className="font-medium text-[var(--text-main)]">Context:</span> {context}</div>}
-        <AgentChat subjectLabel={subjectLabel} context={context} messages={thread.messages} setMessages={setMessages} authUser={authUser} aiAccess={aiAccess} onOpenAuth={onOpenAuth} onOpenAdmin={onOpenAdmin} />
-      </div>
-    </div>
-  );
-}
-
-function Tutor({ subjectLabel, actions, authUser, aiAccess, onOpenAuth, onOpenAdmin }) {
-  const [threads, setThreads] = useState(() => { const t = loadThreads(subjectLabel); return t.length ? t : [newThread("New chat", "", [])]; });
-  const [activeId, setActiveId] = useState(() => threads[0].id);
-  const [model, setModel] = useState(loadNimModel);
-  useEffect(() => { saveThreads(subjectLabel, threads); }, [threads, subjectLabel]);
-  const active = threads.find((t) => t.id === activeId) || threads[0];
-  const setMessages = (upd) => setThreads((ts) => ts.map((t) => t.id === active.id ? { ...t, messages: typeof upd === "function" ? upd(t.messages) : upd, title: deriveTitle(typeof upd === "function" ? upd(t.messages) : upd, t.context) } : t));
-  const suggestions = subjectLabel.includes("DSA")
-    ? [
-        "How does everything in this DSA course connect to LeetCode?",
-        "Explain Hash Map vs Two Pointers like I am brand new",
-        "Give me a gentle guided warmup problem to code first",
-      ]
-    : subjectLabel.includes("AI Tools")
-    ? ["Why do vague AI prompts go sideways? Show a real example", "Walk me through a safety check before AI sends an email", "Quiz me on spotting AI hallucinations"]
-    : subjectLabel.includes("SEPM")
-    ? ["Explain Critical Path like cooking a big dinner", "Compare Agile vs Waterfall with a house-building story", "Quiz me on project planning basics"]
-    : subjectLabel.includes("LRU")
-    ? ["Grill me with the hardest LRU cache viva questions", "Explain why LRU needs a hash map and a doubly linked list, like a party conga line", "Why does Cyclic C+1 give 0% hits? Explain simply"]
-    : subjectLabel.includes("PlacePredict")
-    ? ["Grill me with Sir Karan's hardest PlacePredict viva questions", "Explain the Salary Trap and target leakage in simple words", "Walk me through the 5-Fold CV and gender check results"]
-    : subjectLabel.includes("Machine Learning")
-    ? ["Explain overfitting like memorizing last year's exam sheet", "Why do we scale numbers before comparing heights and salaries?", "Quiz me on ML fundamentals"]
-    : subjectLabel === "React"
-    ? ["Explain useEffect with a real-life analogy", "Make me a gentle quiz on React hooks"]
-    : ["Quiz me on today's material", "Explain a tricky concept with a funny real-life example"];
-  return (
-    <div className="studio-card flex flex-col h-[calc(100dvh-16.5rem)] min-h-[400px] sm:h-[66vh]">
-      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border-soft)] px-3 py-2.5 shrink-0">
-        <select value={active.id} onChange={(e) => setActiveId(e.target.value)} className="flex-1 min-w-[140px] h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] text-[var(--text-main)] px-3 text-xs font-medium truncate">
-          {threads.map((t) => <option key={t.id} value={t.id}>{t.title || "New chat"}</option>)}
-        </select>
-        <select
-          aria-label="NVIDIA NIM model"
-          value={model}
-          onChange={(e) => { setModel(e.target.value); saveNimModel(e.target.value); }}
-          className="h-9 max-w-[190px] rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] text-[var(--text-main)] px-2.5 text-xs font-medium truncate"
-        >
-          {NIM_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-        </select>
-        <button type="button" onClick={() => { const t = newThread("New chat", "", []); setThreads((ts) => [t, ...ts]); setActiveId(t.id); }} className="inline-flex items-center gap-1.5 h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)] px-3 text-xs font-medium text-[var(--accent-primary-ink)] transition-colors"><Plus size={14} strokeWidth={1.5} /> New</button>
-        <button type="button" aria-label="Delete chat thread" onClick={() => setThreads((ts) => { const r = ts.filter((t) => t.id !== active.id); const n = r.length ? r : [newThread("New chat", "", [])]; setActiveId(n[0].id); return n; })} className="w-9 h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--sem-negative)] transition-colors"><Trash2 size={15} strokeWidth={1.5} /></button>
-      </div>
-      <AgentChat key={active.id} subjectLabel={subjectLabel} actions={actions} context={active.context} messages={active.messages} setMessages={setMessages} suggestions={suggestions} authUser={authUser} aiAccess={aiAccess} onOpenAuth={onOpenAuth} onOpenAdmin={onOpenAdmin} />
-    </div>
-  );
-}
+/* ═══════════════════════════ EMBODIED MENTOR ENGINE WIRING ═══════════════════════════ */
+/* MentorAvatarFigure, MentorCompanion, MentorStudio, and useMentorEngine live in components/mentor & utils. */
 
 /* ═══════════════════════════ APTITUDE SOLVE / FORMULAS / VISUALS ═══════════════════════════ */
 
@@ -2352,13 +2145,14 @@ function AppInner() {
   const [tab, setTab] = useState("learn"); // learn | practice | review | tutor | profile | manage | admin
   const [dsaPracticeTab, setDsaPracticeTab] = useState("labs"); // labs | cpplab | code100 | quizzes | flashcards | glossary
   const [initialCode100Id, setInitialCode100Id] = useState(null);
+  const [initialCppPresetId, setInitialCppPresetId] = useState(null);
   const [aiAccess, setAiAccess] = useState(null);
   const [subview, setSubview] = useState(null);
   const [lessonView, setLessonView] = useState(null); // { lesson, unit }
   const [guidebookUnit, setGuidebookUnit] = useState(null);
   const [courseMenuOpen, setCourseMenuOpen] = useState(false);
   const [heartsMenuOpen, setHeartsMenuOpen] = useState(false);
-  const [chatPrompt, setChatPrompt] = useState(null);
+  const [prevNavSnapshot, setPrevNavSnapshot] = useState(null);
   const [agentQuiz, setAgentQuiz] = useState(null);
   const [session, setSession] = useState(null);
   const [flash, setFlash] = useState("");
@@ -2503,6 +2297,31 @@ function AppInner() {
     setFlash(msg);
     setTimeout(() => setFlash(""), 2600);
   }, []);
+  const addCards = useCallback(
+    (list, deck) => {
+      const subj = data?.subject || "dsa";
+      const created = list.map((c) => newCard(c.front, c.back, c.deck || deck, null, undefined, subj));
+      commit((d) => ({ ...d, cards: [...d.cards, ...created] }));
+      showFlash(`Added ${created.length} card(s)`);
+    },
+    [commit, showFlash, data?.subject]
+  );
+  const setSubject = useCallback(
+    (s) => {
+      commit((d) => ({ ...d, subject: s }));
+      setSubview(null);
+      setSession(null);
+      setCourseMenuOpen(false);
+    },
+    [commit]
+  );
+  const toggleDark = useCallback(() => {
+    setDark((prev) => {
+      const nd = !prev;
+      commit((d) => ({ ...d, settings: { ...d.settings, dark: nd } }));
+      return nd;
+    });
+  }, [commit]);
   const openAuthModal = useCallback((mode = "login") => {
     setAuthModalMode(mode === "register" ? "register" : "login");
     setAuthModalOpen(true);
@@ -2579,12 +2398,6 @@ function AppInner() {
     });
   }
 
-  function addCards(list, deck) {
-    const subj = data?.subject || "dsa";
-    const created = list.map((c) => newCard(c.front, c.back, c.deck || deck, null, undefined, subj));
-    commit((d) => ({ ...d, cards: [...d.cards, ...created] }));
-    showFlash(`Added ${created.length} card(s)`);
-  }
   function exportData() {
     try {
       const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
@@ -2836,14 +2649,290 @@ function AppInner() {
 
   const handleOpenCode100Problem = useCallback((pid) => {
     playSfx("tap");
+    commit((d) => (d?.subject === "dsa" ? d : { ...d, subject: "dsa" }));
     setSubview(null);
+    setSession(null);
     setLessonView(null);
     setInitialCode100Id(pid || null);
     setTab("practice");
     setDsaPracticeTab("code100");
-  }, []);
+  }, [commit]);
 
-  const handleAskAI = useCallback((ctx) => setChatPrompt(ctx), []);
+  const handleOpenCppSandboxPreset = useCallback((presetId) => {
+    playSfx("tap");
+    commit((d) => (d?.subject === "dsa" ? d : { ...d, subject: "dsa" }));
+    setSubview(null);
+    setSession(null);
+    setLessonView(null);
+    setInitialCppPresetId(presetId || "sim-two-pointers");
+    setTab("practice");
+    setDsaPracticeTab("cpplab");
+  }, [commit]);
+
+  const saveNavSnapshot = useCallback(() => {
+    setPrevNavSnapshot({
+      subject: data?.subject || "dsa",
+      tab,
+      dsaPracticeTab,
+      subview,
+    });
+  }, [data?.subject, tab, dsaPracticeTab, subview]);
+
+  const undoNavigation = useCallback(() => {
+    if (!prevNavSnapshot) return;
+    playSfx("tap");
+    const snap = prevNavSnapshot;
+    setPrevNavSnapshot(null);
+    commit((d) => (d?.subject === snap.subject ? d : { ...d, subject: snap.subject }));
+    setLessonView(null);
+    setSession(null);
+    setGuidebookUnit(null);
+    setSubview(snap.subview || null);
+    setTab(snap.tab || "learn");
+    if (snap.dsaPracticeTab) setDsaPracticeTab(snap.dsaPracticeTab);
+  }, [prevNavSnapshot, commit]);
+
+  const navSnapshotRef = useRef(saveNavSnapshot);
+  navSnapshotRef.current = saveNavSnapshot;
+
+  const isAdminUser = authUser?.role === "admin";
+  const subjMeta = SUBJECTS[subject] || SUBJECTS.dsa;
+  const rawStreakEarly = data?.streak || { count: 0, lastDay: null };
+  const streakCountEarly =
+    rawStreakEarly.lastDay === todayStr() || rawStreakEarly.lastDay === yesterdayStr()
+      ? rawStreakEarly.count
+      : 0;
+
+  const mentorActions = useMemo(
+    () => ({
+      navigateTab: (nextTab, nextPracticeTab) => {
+        navSnapshotRef.current();
+        setLessonView(null);
+        setSession(null);
+        setGuidebookUnit(null);
+        setSubview(null);
+        setTab(nextTab);
+        if (nextTab === "practice" && nextPracticeTab) setDsaPracticeTab(nextPracticeTab);
+      },
+      switchSubject: (s) => {
+        if (!SUBJECTS[s]) return;
+        navSnapshotRef.current();
+        setSubject(s);
+        setLessonView(null);
+      },
+      openVisualizer: (vid) => {
+        navSnapshotRef.current();
+        setLessonView(null);
+        setSession(null);
+        setGuidebookUnit(null);
+        setSubview("viz:" + vid);
+      },
+      openLesson: (lesson, unit) => {
+        navSnapshotRef.current();
+        setSession(null);
+        setSubview(null);
+        setGuidebookUnit(null);
+        setLessonView({ lesson, unit });
+      },
+      openGuidebook: (unit) => {
+        setLessonView(null);
+        setSession(null);
+        setGuidebookUnit(unit);
+      },
+      openGuidebookById: (unitId) => {
+        const units = [
+          CPP_BASICS_SECTION,
+          ...DSA_SECTIONS,
+          ...(sem3Course ? [sem3Course] : []),
+        ].flatMap((s) => s.units || []);
+        const u = units.find((item) => item.id === unitId);
+        if (u) {
+          setLessonView(null);
+          setSession(null);
+          setGuidebookUnit(u);
+        }
+      },
+      openCode100Problem: (pid) => {
+        navSnapshotRef.current();
+        handleOpenCode100Problem(pid);
+      },
+      openCppSandbox: (presetId) => {
+        navSnapshotRef.current();
+        handleOpenCppSandboxPreset(presetId);
+      },
+      setUiPreferences: ({ dark: nextDark, sound: nextSound, unlimitedHearts: nextHearts } = {}) => {
+        const applied = {};
+        if (typeof nextDark === "boolean") {
+          setDark(nextDark);
+          commit((d) => ({ ...d, settings: { ...d.settings, dark: nextDark } }));
+          applied.dark = nextDark;
+        }
+        if (typeof nextSound === "boolean") {
+          commit((d) => ({ ...d, game: { ...(d.game || defaultGame()), sound: nextSound } }));
+          applied.sound = nextSound;
+        }
+        if (typeof nextHearts === "boolean") {
+          commit((d) => ({
+            ...d,
+            hearts: { ...regenHearts(d.hearts), unlimited: nextHearts },
+          }));
+          applied.unlimitedHearts = nextHearts;
+        }
+        return { ok: true, applied };
+      },
+      recommendNextStep: () => {
+        const allDsaUnits = [CPP_BASICS_SECTION, ...DSA_SECTIONS].flatMap((s) => s.units || []);
+        const nextLesson =
+          (sem3Course ? sem3Course.units : allDsaUnits)
+            .flatMap((u) => (u.lessons || []).map((l) => ({ lesson: l, unit: u })))
+            .find((pair) => !completedLessons?.[pair.lesson.id]) || null;
+        const summary =
+          cardStats.dueTotal > 0
+            ? `You have ${cardStats.dueTotal} flashcards due for review and ${codingDoneCount}/100 Code 100 solved.`
+            : `All caught up on cards! Ready for your next visual lesson or Code 100 problem (${codingDoneCount}/100 solved).`;
+        return {
+          subject: subjMeta.label,
+          dsa1Done,
+          dsa1Total: DSA1_LESSONS.length,
+          dsa2Done,
+          dsa2Total: DSA2_LESSONS.length,
+          codingSolved: codingDoneCount,
+          dueCards: cardStats.dueTotal,
+          streak: streakCountEarly,
+          nextLesson: nextLesson
+            ? {
+                id: nextLesson.lesson.id,
+                title: nextLesson.lesson.title,
+                unitId: nextLesson.unit.id,
+                unitTitle: nextLesson.unit.title,
+              }
+            : null,
+          summary,
+          card: nextLesson
+            ? {
+                type: "unit",
+                unitId: nextLesson.unit.id,
+                title: `Next up: ${nextLesson.unit.title}`,
+                badge: "Next Step",
+                summary: `${nextLesson.lesson.title} · ${summary}`,
+              }
+            : null,
+        };
+      },
+      getStats: () => ({
+        subject: subjMeta.label,
+        due: cardStats.reviewDue,
+        newAvailable: cardStats.newAvail,
+        totalCards: cardStats.cards.length,
+        dsa1Done,
+        dsa2Done,
+        codingSolved: codingDoneCount,
+        streak: streakCountEarly,
+        level: levelInfo(data?.game?.xp || 0).level,
+      }),
+      listCards: ({ query, limit = 12 } = {}) =>
+        cardStats.cards
+          .filter(
+            (c) =>
+              !query ||
+              (c.front + c.back + c.deck).toLowerCase().includes(String(query).toLowerCase())
+          )
+          .slice(0, Math.min(25, limit))
+          .map((c) => ({ id: c.id, front: c.front, back: c.back, deck: c.deck })),
+      addFlashcards: ({ cards: list = [], deck } = {}) => {
+        addCards(list, deck || "Mentor Cards");
+        return { added: list.length };
+      },
+      startStudy: (mode) => {
+        navSnapshotRef.current();
+        commit((d) => ({ ...d, session: null }));
+        setLessonView(null);
+        setSubview(null);
+        setSession({ cram: mode === "cram" });
+      },
+      playQuiz: (questions) => {
+        navSnapshotRef.current();
+        setLessonView(null);
+        setAgentQuiz(questions);
+        setSubview("agentquiz");
+      },
+      getCourse: () => subjectCourse(subject, cardStats.cards),
+      saveQuiz: (name, questions) => {
+        const id = uid();
+        commit((d) => ({
+          ...d,
+          savedQuizzes: [
+            { id, subject, name: String(name || "Saved quiz"), questions, created: Date.now() },
+            ...(d.savedQuizzes || []),
+          ],
+        }));
+        return { id };
+      },
+    }),
+    [
+      subjMeta.label,
+      cardStats,
+      dsa1Done,
+      dsa2Done,
+      codingDoneCount,
+      streakCountEarly,
+      data?.game?.xp,
+      subject,
+      sem3Course,
+      completedLessons,
+      setSubject,
+      handleOpenCode100Problem,
+      handleOpenCppSandboxPreset,
+      commit,
+      addCards,
+    ]
+  );
+
+  const mentorAppContext = useMemo(
+    () => ({
+      subject,
+      subjectLabel: subjMeta.label,
+      tab: lessonView ? "lesson" : subview ? subview : session ? "review_session" : tab,
+      practiceTab: tab === "practice" ? dsaPracticeTab : "",
+      dsaSection: dsaSectionVal,
+      activeTitle: lessonView?.lesson?.title || guidebookUnit?.title || "",
+    }),
+    [subject, subjMeta.label, lessonView, subview, session, tab, dsaPracticeTab, dsaSectionVal, guidebookUnit]
+  );
+
+  const mentorEngine = useMentorEngine({
+    subject,
+    subjectLabel: subjMeta.label,
+    sem3Course,
+    appContext: mentorAppContext,
+    actions: mentorActions,
+    callAIQuiz,
+    callAICourseQuiz,
+    authUser,
+    aiAccess,
+    canUndo: Boolean(prevNavSnapshot),
+    onUndoNavigation: undoNavigation,
+  });
+
+  useEffect(() => {
+    const onWake = (e) => {
+      const ctx = e?.detail?.context || "";
+      const title = e?.detail?.title || subjMeta.label;
+      mentorEngine.wakeWithContext(ctx, title);
+    };
+    window.addEventListener("algolingo:wake-mentor", onWake);
+    return () => window.removeEventListener("algolingo:wake-mentor", onWake);
+  }, [mentorEngine, subjMeta.label]);
+
+  const handleAskAI = useCallback(
+    (ctx) => {
+      mentorEngine.wakeWithContext(ctx, subjMeta.label);
+    },
+    [mentorEngine, subjMeta.label]
+  );
+
+  const renderMentorMarkdown = useCallback((txt) => <Markdown text={txt} />, []);
+
   const authOverlay = (
     <AuthModal
       open={authModalOpen}
@@ -2852,6 +2941,42 @@ function AppInner() {
       onSuccess={handleAuthSuccess}
     />
   );
+
+  const mentorCompanionOverlay = onboarded ? (
+    <MentorCompanion
+      engine={mentorEngine}
+      subject={subject}
+      subjectLabel={subjMeta.label}
+      tab={lessonView || session || subview ? "overlay" : tab}
+      actions={mentorActions}
+      authUser={authUser}
+      aiAccess={aiAccess}
+      onOpenAuth={(mode) => {
+        mentorEngine.setDockOpen(false);
+        openAuthModal(mode);
+      }}
+      onOpenAdmin={
+        isAdminUser
+          ? () => {
+              mentorEngine.setDockOpen(false);
+              setLessonView(null);
+              setSubview(null);
+              setSession(null);
+              setTab("admin");
+            }
+          : null
+      }
+      onOpenWorkbench={() => {
+        mentorEngine.setDockOpen(false);
+        setLessonView(null);
+        setSubview(null);
+        setSession(null);
+        setTab("tutor");
+      }}
+      renderMarkdown={renderMentorMarkdown}
+      hidden={Boolean(authModalOpen || reminderModalOpen || installModalOpen || guidebookUnit)}
+    />
+  ) : null;
 
   if (!data) return <div className="min-h-screen bg-[var(--bg-canvas)] flex items-center justify-center"><Loader2 className="animate-spin text-[var(--accent-primary)]" size={28} /></div>;
   if (!onboarded) {
@@ -2887,7 +3012,6 @@ function AppInner() {
     );
   }
 
-  const subjMeta = SUBJECTS[subject] || SUBJECTS.dsa;
   const { cards, deckCounts, subjectDecks, deckToStudy, reviewDue, newAvail, dueTotal, upcoming } = cardStats;
   const rawStreak = data.streak || { count: 0, lastDay: null };
   const streakAlive = rawStreak.lastDay === todayStr() || rawStreak.lastDay === yesterdayStr();
@@ -2896,9 +3020,7 @@ function AppInner() {
   const game = data.game || defaultGame();
   const hearts = regenHearts(data.hearts);
 
-  function setSubject(s) { commit((d) => ({ ...d, subject: s })); setSubview(null); setSession(null); setCourseMenuOpen(false); }
   function studyModule(deckName) { commit((d) => ({ ...d, session: null })); setSession({ studyAll: true, deck: deckName }); gameEvent("module"); }
-  const toggleDark = () => { const nd = !dark; setDark(nd); commit((d) => ({ ...d, settings: { ...d.settings, dark: nd } })); };
 
   const loseHeart = () => {
     if (hearts.unlimited) return;
@@ -2915,30 +3037,9 @@ function AppInner() {
   };
   const toggleUnlimitedHearts = () => commit((d) => { const h = regenHearts(d.hearts); return { ...d, hearts: { ...h, unlimited: !h.unlimited } }; });
 
-  const agentActions = {
-    getStats: () => ({ subject: subjMeta.label, due: reviewDue, newAvailable: newAvail, total: cards.length, streak: streakCount }),
-    listCards: ({ query, limit = 20 } = {}) => cards.filter((c) => !query || (c.front + c.back + c.deck).toLowerCase().includes(String(query).toLowerCase())).slice(0, Math.min(50, limit)).map((c) => ({ id: c.id, front: c.front, back: c.back, deck: c.deck })),
-    addFlashcards: ({ cards: list = [], deck } = {}) => { addCards(list, deck || "AI Added"); return { added: list.length }; },
-    switchSubject: (s) => { if (SUBJECTS[s]) setSubject(s); },
-    startStudy: (mode) => { commit((d) => ({ ...d, session: null })); setSession({ cram: mode === "cram" }); },
-    playQuiz: (questions) => { setAgentQuiz(questions); setSubview("agentquiz"); },
-    getCourse: () => subjectCourse(subject, cards),
-    saveQuiz: (name, questions) => { const id = uid(); commit((d) => ({ ...d, savedQuizzes: [{ id, subject, name: String(name || "Saved quiz"), questions, created: Date.now() }, ...(d.savedQuizzes || [])] })); return { id }; },
-  };
+  const agentActions = mentorActions;
 
   const celebrationOverlay = <CelebrationModal item={celebrate[0]} onClose={() => setCelebrate((c) => c.slice(1))} />;
-  const isAdminUser = authUser?.role === "admin";
-  const chatOverlay = chatPrompt ? (
-    <ChatPopup
-      subjectLabel={subjMeta.label}
-      context={chatPrompt}
-      authUser={authUser}
-      aiAccess={aiAccess}
-      onOpenAuth={(mode) => { setChatPrompt(null); openAuthModal(mode); }}
-      onOpenAdmin={isAdminUser ? () => { setChatPrompt(null); setLessonView(null); setTab("admin"); } : null}
-      onClose={() => setChatPrompt(null)}
-    />
-  ) : null;
 
   // ── Full-Focus Lesson Runner (or Hands-On Coding Boss / Capstone) ──
   if (lessonView) {
@@ -2960,14 +3061,14 @@ function AppInner() {
     return (
       <>
         {celebrationOverlay}
-        {chatOverlay}
+        {mentorCompanionOverlay}
         {authOverlay}
         <Suspense fallback={<div className="min-h-screen bg-[var(--bg-canvas)] flex items-center justify-center"><Loader2 className="animate-spin text-[var(--accent-primary)]" size={28} /></div>}>
           {isCodingBossView ? (
             <BossCodingLabRunner
               lesson={lessonView.lesson}
               unit={lessonView.unit}
-              onAskAI={(ctx) => setChatPrompt(ctx)}
+              onAskAI={handleAskAI}
               playSfx={game.sound ? playSfx : null}
               onExit={() => setLessonView(null)}
               onComplete={handleFinishLesson}
@@ -2985,7 +3086,7 @@ function AppInner() {
               onRefillFree={refillHeartsFree}
               onRefillCoins={refillHeartsCoins}
               onEnableUnlimited={() => commit((d) => ({ ...d, hearts: { ...regenHearts(d.hearts), unlimited: true } }))}
-              onAskAI={(ctx) => setChatPrompt(ctx)}
+              onAskAI={handleAskAI}
               playSfx={game.sound ? playSfx : null}
               onExit={() => setLessonView(null)}
               onComplete={handleFinishLesson}
@@ -3004,6 +3105,8 @@ function AppInner() {
     return (
       <>
         {celebrationOverlay}
+        {mentorCompanionOverlay}
+        {authOverlay}
         <div className="min-h-app bg-[var(--bg-canvas)] text-[var(--text-main)] pb-safe">
           <header className="sticky top-0 z-30 bg-[var(--bg-surface)] border-b border-[var(--border-soft)] pt-safe">
             <div className="mx-auto max-w-xl h-14 px-3.5 sm:px-4 flex items-center justify-between">
@@ -3102,7 +3205,7 @@ function AppInner() {
     return (
       <>
         {celebrationOverlay}
-        {chatOverlay}
+        {mentorCompanionOverlay}
         {authOverlay}
         <div className="min-h-app bg-[var(--bg-canvas)] text-[var(--text-main)] pb-safe">
           <header className="sticky top-0 z-30 bg-[var(--bg-surface)] border-b border-[var(--border-soft)] pt-safe">
@@ -3138,7 +3241,7 @@ function AppInner() {
     { id: "learn", icon: Compass, label: "Journey", badge: null },
     { id: "practice", icon: subject === "dsa" ? Code : Target, label: subject === "dsa" ? "Practice & Labs" : "Practice", badge: null },
     { id: "review", icon: Brain, label: "Quick Review", badge: dueTotal > 0 ? dueTotal : null },
-    { id: "tutor", icon: MessageCircle, label: "AI Mentor", badge: null },
+    { id: "tutor", icon: Sparkles, label: "Mentor", badge: null },
     { id: "profile", icon: Trophy, label: "Progress", badge: null },
     { id: "manage", icon: Settings, label: "Settings", badge: null },
     ...(isAdminUser ? [{ id: "admin", icon: ShieldCheck, label: "Admin", badge: null }] : []),
@@ -3397,7 +3500,7 @@ function AppInner() {
       </a>
       <AppleToast message={flash} onDismiss={() => setFlash("")} />
       {celebrationOverlay}
-      {chatOverlay}
+      {mentorCompanionOverlay}
       {installModalOpen && (
         <Suspense fallback={null}>
           <InstallAppModal
@@ -3746,7 +3849,12 @@ function AppInner() {
                   >
                       {dsaPracticeTab === "cpplab" && (
                         <Suspense fallback={LazyFallback}>
-                          <CppLabWorkbench playSfx={game.sound ? playSfx : null} onAskAI={handleAskAI} />
+                          <CppLabWorkbench
+                            playSfx={game.sound ? playSfx : null}
+                            onAskAI={handleAskAI}
+                            initialPresetId={initialCppPresetId}
+                            onClearInitialPreset={() => setInitialCppPresetId(null)}
+                          />
                         </Suspense>
                       )}
 
@@ -4042,21 +4150,24 @@ function AppInner() {
                 </motion.div>
               )}
 
-              {/* ── TAB 4: AI MENTOR ── */}
+              {/* ── TAB 4: EMBODIED MENTOR WORKBENCH ── */}
               {tab === "tutor" && (
                 <motion.div key="tab-tutor" variants={VIEW_VARIANTS} initial="initial" animate="animate" exit="exit" className="space-y-4">
                   <div>
                     <div className="text-xs font-mono text-[var(--text-muted)]">{subjMeta.label} · NVIDIA NIM</div>
-                    <h1 className="font-studio text-3xl font-medium mt-1">AI Mentor</h1>
-                    <p className="text-sm text-[var(--text-secondary)] mt-1">Guided plain-English explanations, LeetCode hints without spoilers, and step-by-step code help</p>
+                    <h1 className="font-studio text-3xl font-medium mt-1">Mentor Studio</h1>
+                    <p className="text-sm text-[var(--text-secondary)] mt-1">Embodied mentor that opens visual labs, C++ sandboxes, Code 100 puzzles, and quick references on demand</p>
                   </div>
-                  <Tutor
+                  <MentorStudio
+                    engine={mentorEngine}
+                    subject={subject}
                     subjectLabel={subjMeta.label}
-                    actions={agentActions}
+                    actions={mentorActions}
                     authUser={authUser}
                     aiAccess={aiAccess}
                     onOpenAuth={openAuthModal}
                     onOpenAdmin={isAdminUser ? () => setTab("admin") : null}
+                    renderMarkdown={renderMentorMarkdown}
                   />
                 </motion.div>
               )}

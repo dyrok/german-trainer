@@ -85,7 +85,16 @@ export async function checkAiAccess() {
   }
 }
 
-export async function aiMentorChat({ messages, model, json = false, temperature = 0.35, maxTokens = 1024, tools } = {}) {
+export async function aiMentorChat({
+  messages,
+  model,
+  json = false,
+  temperature = 0.35,
+  maxTokens = 1024,
+  tools,
+  mode,
+  appContext,
+} = {}) {
   const tok = getAuthToken();
   const res = await fetch(apiUrl("/api/ai/chat"), {
     method: "POST",
@@ -101,6 +110,8 @@ export async function aiMentorChat({ messages, model, json = false, temperature 
       temperature,
       maxTokens,
       tools,
+      ...(mode ? { mode } : {}),
+      ...(appContext ? { appContext } : {}),
     }),
   });
 
@@ -113,6 +124,9 @@ export async function aiMentorChat({ messages, model, json = false, temperature 
     const err = new Error(data?.error || `AI Mentor request failed (HTTP ${res.status})`);
     err.code = data?.code || `HTTP_${res.status}`;
     err.status = res.status;
+    err.guarded = !!data?.guarded;
+    err.category = data?.category || "";
+    err.safeReply = data?.safeReply || "";
     throw err;
   }
 

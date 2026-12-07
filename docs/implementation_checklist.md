@@ -272,3 +272,33 @@
 - [x] Rebuild `cpp-lab-rs --release`, restart `:8787` daemon, and pass `bun run build` cleanly
 - [x] Run automated live auth + anti-spoofing + sandbox + NIM E2E verification script (`401` spoofed email check, `403` unallowlisted student, `200` allowlisted student NIM reply, progress round-trip, disable/reset/logout revocation, `9/9` C++ exploit blocks)
 - [x] Verify Desktop (Light/Dark) and Mobile (`375px`) flows via headless Chromium CDP UI QA (admin sign-in -> auto-unlocked AdminDashboard, sign out -> register student -> Account & Security & AI gate, zero console/5xx/overflow errors), verify `src/data/lruCurriculum.js` untouched & no leaked secrets, and keep `:8787` + `:5173` live
+
+
+---
+
+## Phase 43 — v8.0.0 5-Agent Research & Architecture Documentation
+- [x] Append v8.0.0 Embodied Mentor Avatar & Stage-First specs to `docs/design.md`, `docs/ux_and_personas.md`, `docs/founders_debate_and_strategy.md`, `docs/tech_architecture.md`, and `docs/prd_and_roadmap.md`
+- [x] Add granular Phase 43–47 items in `docs/implementation_checklist.md`
+
+## Phase 44 — Rust Backend Prompt Injection Firewall & Tool Allowlist
+- [x] Create `server/cpp-lab-rs/src/prompt_guard.rs` (Unicode/BiDi normalization, embedded Base64 inspection, 4-category injection detection + educational exemption, server preamble & `appContext` sanitizer, `<tool_data untrusted="true">` isolation, `ALLOWED_MENTOR_TOOLS` 16-tool allowlist, secret & tool-call output sanitization)
+- [x] Wire `prompt_guard` into `server/cpp-lab-rs/src/main.rs` and `server/cpp-lab-rs/src/ai_access.rs` returning `400 PROMPT_INJECTION_BLOCKED` on attacks
+- [x] Add unit & HTTP router tests covering direct overrides, exfiltration, Base64, delimiters, forged system turns, fake admin tools, indirect tool injections, output secret scrubbing, and educational exemptions, and pass `cargo test`
+
+## Phase 45 — 16-Tool Website-Control Engine & Client Guard
+- [x] Update `src/utils/aiMentorApi.js` (`mode`, `appContext`, guarded error metadata)
+- [x] Create `src/utils/mentorGuard.js` (strict enums, per-turn action/navigation budgets, flashcard/tool-output indirect injection sanitizer)
+- [x] Create `src/utils/mentorTools.js` (16 website-navigation, reference lookup, recommendation, and study tools + fuzzy catalog resolvers)
+- [x] Update `src/components/practice/CppLabWorkbench.jsx` with `initialPresetId` / `onClearInitialPreset` deep-linking
+
+## Phase 46 — Embodied Mentor Avatar UI & App Integration
+- [x] Create `src/components/mentor/MentorAvatarFigure.jsx` (7 animated studio moods + Byte/Nova/Rex personas)
+- [x] Create `src/utils/useMentorEngine.js` (shared embodied mentor controller, voice readout, undo navigation, tool execution & Shield state)
+- [x] Create `src/components/mentor/MentorCompanion.jsx` & `src/components/mentor/MentorStudio.jsx` (Stage-First floating companion dock + Mentor Workbench tab)
+- [x] Wire 16 `mentorActions`, navigation history undo, and `MentorCompanion`/`MentorStudio` in `src/App.jsx` (replacing legacy chat UI)
+
+## Phase 47 — Verification, Security Audit, UI QA & Live Coolify Deploy
+- [x] Pass `cargo test` in `server/cpp-lab-rs` and `bun run build` in `/Users/ns/code/german-trainer`
+- [ ] Commit & push `dyrok/german-trainer` `main` (leaving `src/data/lruCurriculum.js` untouched) and deploy via Coolify (`algolingo`)
+- [ ] Run live `https://learn.neels.live` security tests (blocking direct/Base64/delimiter injections & fake tools while answering legitimate prompt-injection questions cleanly) + tool-call smoke test
+- [ ] Run Playwright UI QA on Desktop (Light/Dark) and Mobile (`390px`) inspecting rendered Mentor Avatar & Cue Card screenshots and close all Phase 43–47 checklist items

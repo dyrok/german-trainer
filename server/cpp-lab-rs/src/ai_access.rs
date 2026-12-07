@@ -4,6 +4,9 @@ use axum::{
     Json,
 };
 use crate::auth::{resolve_session, AuthState};
+use crate::prompt_guard::{
+    build_hardened_messages, filter_allowed_tools, sanitize_assistant_message,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -369,6 +372,10 @@ pub struct AiChatRequest {
     pub max_tokens: Option<u32>,
     #[serde(default)]
     pub tools: Option<Value>,
+    #[serde(default)]
+    pub mode: Option<String>,
+    #[serde(rename = "appContext", alias = "app_context", default)]
+    pub app_context: Option<Value>,
 }
 
 async fn call_nim_upstream(
@@ -456,8 +463,8 @@ pub async fn ai_chat_handler(
 
     // Strict allowlist check
     {
-        let mut users = state.users.write().await;
-        let Some(user) = users.iter_mut().find(|u| u.email == email && u.active) else {
+        let users = state.users.read().await;
+        if !users.iter().any(|u| u.email == email && u.active) {
             return (
                 StatusCode::FORBIDDEN,
                 Json(json!({
@@ -466,10 +473,7 @@ pub async fn ai_chat_handler(
                     "error": format!("Email '{}' is not authorized for AI Mentor access yet. Ask an admin to approve it from the Admin Dashboard.", email),
                 })),
             );
-        };
-        user.requests_count += 1;
-        user.last_used_at = Some(now_secs());
-        let _ = persist_users(&state.cfg.users_file_path, &users);
+        }
     }
 
     if req.messages.is_empty() || req.messages.len() > 50 {
@@ -477,6 +481,39 @@ pub async fn ai_chat_handler(
             StatusCode::BAD_REQUEST,
             Json(json!({ "ok": false, "code": "BAD_MESSAGES", "error": "Messages array must contain 1..50 turns." })),
         );
+    }
+
+    // Prompt injection firewall & server-authoritative system preamble + tool allowlist
+    let hardened_messages = match build_hardened_messages(
+        req.mode.as_deref(),
+        req.app_context.as_ref(),
+        &req.messages,
+    ) {
+        Ok(m) => m,
+        Err(block) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({
+                    "ok": false,
+                    "code": "PROMPT_INJECTION_BLOCKED",
+                    "guarded": true,
+                    "category": block.category,
+                    "error": block.reason,
+                    "safeReply": block.safe_reply,
+                })),
+            );
+        }
+    };
+    let filtered_tools = filter_allowed_tools(req.tools.as_ref());
+
+    // Record request usage only after passing the safety firewall
+    {
+        let mut users = state.users.write().await;
+        if let Some(user) = users.iter_mut().find(|u| u.email == email && u.active) {
+            user.requests_count += 1;
+            user.last_used_at = Some(now_secs());
+            let _ = persist_users(&state.cfg.users_file_path, &users);
+        }
     }
 
     let requested_model = req.model.as_deref().unwrap_or(&state.cfg.default_model).trim();
@@ -495,7 +532,7 @@ pub async fn ai_chat_handler(
     }
 
     // Reasoning models do not pair well with strict JSON response_format or function calling reliably across NIM; route JSON/tools to Nemotron Bolt when appropriate.
-    let call_model = if (req.json || req.tools.is_some()) && is_reasoning_model(&chosen_model) {
+    let call_model = if (req.json || filtered_tools.is_some()) && is_reasoning_model(&chosen_model) {
         "nvidia/nemotron-3.5-bolt-e4b".to_string()
     } else {
         chosen_model.clone()
@@ -504,11 +541,11 @@ pub async fn ai_chat_handler(
     let mut upstream = call_nim_upstream(
         &state,
         &call_model,
-        &req.messages,
+        &hardened_messages,
         req.json,
         temp,
         max_tokens,
-        req.tools.as_ref(),
+        filtered_tools.as_ref(),
     )
     .await;
 
@@ -517,11 +554,11 @@ pub async fn ai_chat_handler(
         upstream = call_nim_upstream(
             &state,
             "nvidia/nemotron-3.5-bolt-e4b",
-            &req.messages,
+            &hardened_messages,
             false,
             temp,
             max_tokens,
-            req.tools.as_ref(),
+            filtered_tools.as_ref(),
         )
         .await;
     }
@@ -554,11 +591,11 @@ pub async fn ai_chat_handler(
         if let Ok(fb) = call_nim_upstream(
             &state,
             "nvidia/nemotron-3.5-bolt-e4b",
-            &req.messages,
+            &hardened_messages,
             req.json,
             temp,
             max_tokens.min(1536),
-            req.tools.as_ref(),
+            filtered_tools.as_ref(),
         )
         .await
         {
@@ -568,6 +605,11 @@ pub async fn ai_chat_handler(
             }
         }
     }
+
+    sanitize_assistant_message(
+        &mut message,
+        &[state.cfg.nim_api_key.as_str(), state.cfg.admin_passcode.as_str()],
+    );
 
     let content_str = message
         .get("content")

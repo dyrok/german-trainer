@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { Play, Terminal, Sparkles, AlertCircle, Loader2, Code2, BookOpen, MessageCircle } from "lucide-react";
 import { CPP_SIMULATION_PRESETS } from "../../data/cppBossLabs.js";
 import { runCppCode, loadCodeDraft, saveCodeDraft, clearCodeDraft } from "../../utils/cppLabApi.js";
@@ -17,8 +17,18 @@ const MACRO_GUIDE = [
   { sig: "TRACE(a, b, ...)", desc: "Watch up to 4 live variables alongside the active source line." },
 ];
 
-export const CppLabWorkbench = React.memo(function CppLabWorkbench({ playSfx, onAskAI }) {
-  const [presetId, setPresetId] = useState(CPP_SIMULATION_PRESETS[0].id);
+export const CppLabWorkbench = React.memo(function CppLabWorkbench({
+  playSfx,
+  onAskAI,
+  initialPresetId = null,
+  onClearInitialPreset,
+}) {
+  const [presetId, setPresetId] = useState(() => {
+    if (initialPresetId && CPP_SIMULATION_PRESETS.some((p) => p.id === initialPresetId)) {
+      return initialPresetId;
+    }
+    return CPP_SIMULATION_PRESETS[0].id;
+  });
   const preset = CPP_SIMULATION_PRESETS.find((p) => p.id === presetId) || CPP_SIMULATION_PRESETS[0];
 
   const [code, setCode] = useState(() => loadCodeDraft(`lab_${preset.id}`, preset.code));
@@ -28,6 +38,19 @@ export const CppLabWorkbench = React.memo(function CppLabWorkbench({ playSfx, on
   const [rightTab, setRightTab] = useState("simulation"); // simulation | output | macros
   const [activeLine, setActiveLine] = useState(null);
   const [focusLine, setFocusLine] = useState(null);
+
+  useEffect(() => {
+    if (!initialPresetId) return;
+    const match = CPP_SIMULATION_PRESETS.find((p) => p.id === initialPresetId);
+    if (match) {
+      setPresetId(match.id);
+      setCode(loadCodeDraft(`lab_${match.id}`, match.code));
+      setStdin(match.stdin || "");
+      setRes(null);
+      setActiveLine(null);
+    }
+    onClearInitialPreset && onClearInitialPreset();
+  }, [initialPresetId, onClearInitialPreset]);
 
   const selectPreset = (nextPreset) => {
     playSfx && playSfx("tap");

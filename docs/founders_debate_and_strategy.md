@@ -139,3 +139,17 @@
   - Moving identity into Rust **Argon2id + SHA-256-hashed opaque session cookies (`HttpOnly; SameSite=Lax`)** ensures **zero trust in client claims**: `/api/ai/access`, `/api/ai/chat`, `/api/auth/progress`, and `/api/admin/*` derive `email` and `role` strictly from verified server sessions.
 - **Commercial Growth Strategist ("Friction-Light Onboarding + Billing Readiness")**:
   - Keeping passwordless guest exploration intact avoids onboarding drop-off, while real accounts give learners cross-device progress snapshots (`/api/auth/progress` + Firestore) and establish the verified user identity needed before adding Stripe/Razorpay subscriptions.
+
+
+---
+
+## v8.0.0 Addendum — Embodied Agentic Mentor & Defense-in-Depth Moat (`founders_agent`)
+
+- **Systems Hacker Position ("Capabilities Without Blast Radius")**:
+  - Letting an LLM call arbitrary UI actions without a Rust-enforced security boundary invites prompt injection via user input or poisoned flashcards (`role: "tool"` data). Enforcing the exact 16-tool allowlist and prompt firewall in Rust (`prompt_guard.rs`) *plus* strict parameter/budget guards in React (`mentorGuard.js`) keeps `admin`, account security, destructive resets, and external redirects physically unreachable by the model.
+- **Commercial Strategist Position ("Tangible Differentiation Over Wrapper Chatbots")**:
+  - Generic "Ask AI" drawers feel like bolted-on ChatGPT clones. An embodied Mentor Avatar (`Byte`, `Nova`, `Rex`) that opens interactive Visual Labs, preloads C++ Sandbox traces, summons Unit Guidebooks, and quizzes weaknesses makes AlgoLingo feel like a living CS studio — and its transparent Safety Shield directly demonstrates the exact CO5 prompt-defense concepts taught in the AI Tools course.
+- **Locked Priority Mandate**:
+  - **P0**: 16 website-control & reference tools, embodied floating Avatar + Mentor Studio Stage-First UI, Rust `prompt_guard.rs` firewall + client `mentorGuard.js` validator, live E2E & UI QA.
+  - **P1**: Optional browser speech readout (off by default) & persona switcher (`Byte`/`Nova`/`Rex`).
+  - **P2**: Future server-side tool execution telemetry & adaptive weekly study plans.

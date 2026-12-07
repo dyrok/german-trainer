@@ -170,3 +170,17 @@
 - **Self-Service Security & Support Recovery**:
   - Learners can update their display name or rotate their password cleanly from **Progress -> Account & Security** (`POST /api/auth/change-password`), automatically invalidating older logged-in sessions on other devices without booting their active tab.
   - Too many failed logins return human-readable rate-limit feedback (`429 AUTH_RATE_LIMITED`) instead of ambiguous errors; admins can disable compromised accounts or trigger a temporary password reset from the Admin Dashboard.
+
+
+---
+
+## v8.0.0 Addendum — Mentor Navigation Handoff & Prompt Safety UX (`ux_agent`)
+
+- **Website-Driving Mentor Personas ("Show Me, Don't Just Tell Me")**:
+  - Beginners ask *"Show me Two Pointers visually"* or *"Give me an easy LeetCode problem for Hash Maps"* -> the Mentor Avatar invokes client-validated website tools to open the exact Visual Lab, C++ Sandbox preset, Unit Guidebook, Code 100 problem, or quick Reference Card directly while staying docked beside the page to explain it step by step.
+  - **1-Tap Contextual Intents**: Dynamically adapt to the learner's active tab, course, and popup trigger (*"What should I do next?"*, *"Open a visual lab for this"*, *"Pull up a LeetCode warmup"*, *"Explain simply without spoilers"*).
+  - **Zero-Disorientation Navigation**: Every tool-triggered screen transition shows an executed action pill (e.g. `Opened Visual Lab: Two Pointers`) with an inline **Undo / Back** button restoring the exact previous view (`tab`, `dsaPracticeTab`, `subview`, `subject`).
+- **Calm Safety Shield UX (`PROMPT_INJECTION_BLOCKED`)**:
+  - Direct prompt-injection attempts smoothly transition the avatar into `shielded` mood with a calm, non-preachy card explaining what happened (*"That looked like an instruction override — my safety shield kept your session locked on coaching"*) and offering normal study actions.
+  - **Educational Immunity**: Questions *about* prompt injection inside the AI Tools & Prompting course are never false-positived.
+- **Playwright QA Flows**: Desktop (1440px Light/Dark) & Mobile (390px) verification covering floating dock clearance, Stage-First Cue Card expansion, Reference Card rendering, and 0 console/5xx errors.

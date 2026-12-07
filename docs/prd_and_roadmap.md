@@ -150,3 +150,15 @@ Evolve the multi-subject spaced-repetition app into **AlgoLingo** — an animati
   - **Phase 40**: Rust backend `auth.rs` + `ai_access.rs` & `main.rs` hardening (Argon2id + SHA-256 session cookies, anti-spoofing on `/api/ai/*` & `/api/admin/*`, brute-force protection, account management, per-user progress snapshots, CORS credential mirroring, Rust auth test suite).
   - **Phase 41**: Frontend `src/utils/authApi.js`, credentialed `aiMentorApi.js`, `AuthModal.jsx`, `DuoOnboarding.jsx` password Sign Up / Sign In, `App.jsx` verified `authUser` state + Progress Account & Security card + Password Change + AI Mentor Sign-In CTA, and `AdminDashboard.jsx` auto-unlock + Registered Accounts panel.
   - **Phase 42**: `cargo test`, `cargo build --release`, live daemon restart on `:8787`, `bun run build`, live anti-spoofing/auth/NIM E2E checks, Chromium CDP UI QA (Desktop Light/Dark & Mobile `375px`), and `[x]` checklist closure.
+
+
+---
+
+## v8.0.0 Addendum — Embodied Mentor Avatar & Prompt Injection Firewall (Phases 43–47)
+
+- **Milestone Target (`v8.0.0`)**: Transform AlgoLingo's text chatbot into an embodied, expressive Mentor Avatar with 16 website-control & reference tools and a full-stack prompt-injection defense pipeline:
+  - **Phase 43**: 5-Agent v8.0.0 research, avatar design, UX flows, co-founder strategy, and firewall architecture (`docs/*.md`).
+  - **Phase 44**: Rust backend `prompt_guard.rs` firewall & `ai_access.rs` enforcement (Unicode/Base64 normalization, 4-category injection blocking + educational exemption, server-owned system preamble & safe `appContext`, tool/output allowlists, unit & integration tests).
+  - **Phase 45**: Client-side `mentorGuard.js`, 16-tool `mentorTools.js` website controller & reference engine, `aiMentorApi.js` `mode`/`appContext` support, and `CppLabWorkbench.jsx` deep-link preset selection.
+  - **Phase 46**: Custom SVG `MentorAvatarFigure.jsx` (7 moods, 3 personas), persistent Stage-First `MentorCompanion.jsx` floating dock, full-page `MentorStudio.jsx`, shared `useMentorEngine.js`, and complete `App.jsx` wiring (preserving undo navigation history & clean removal of legacy `ChatPopup`).
+  - **Phase 47**: `cargo test`, `bun run build`, live security/anti-injection audit + Playwright UI QA, git push to `main`, Coolify production deploy to `https://learn.neels.live`, and `[x]` checklist closure.
