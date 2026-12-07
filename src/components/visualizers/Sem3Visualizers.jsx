@@ -1,7 +1,5 @@
 import React, { useState } from "react";
-import { motion } from "framer-motion";
 import { VizShell, useFramePlayer } from "./VizShell.jsx";
-import { APPLE_SPRING_SNAPPY } from "../../utils/appleMotion.js";
 
 /* ═══════════════════════════════════════════════════════════════════════════
    1. AI TOOLS & PROMPT ENGINEERING VISUAL LAB (promptlab)
@@ -23,11 +21,12 @@ export function PromptWorkflowViz({ initialMode = "anatomy" }) {
   const player = useFramePlayer(() => {
     if (mode === "anatomy") {
       return [
-        { active: 0, hl: [0], msg: "Start with Role: tell AI what expert voice and student level to match.", out: "Voice locked: Senior CS Mentor" },
-        { active: 1, hl: [0, 1], msg: "Add Context: supply safe background facts without any private PII.", out: "Context: Sorting O(n^2) bottleneck" },
-        { active: 2, hl: [0, 1, 2], msg: "State Task: give one concrete action verb like refactor or explain.", out: "Action: Propose O(n log n) fix" },
-        { active: 3, hl: [0, 1, 2, 3], msg: "Add Constraints: cap word count and ask for STE-100 English.", out: "Rule: <= 80 words, no jargon" },
-        { active: 4, hl: [0, 1, 2, 3, 4], msg: "Lock Format: demand JSON or a clean Markdown table to stop fluff.", out: '{"fix":"Merge Sort","bigO":"O(n log n)"}' },
+        { active: 0, hl: [0], msg: "Start with Role: tell AI what expert voice and student level to match.", out: "Role: Senior CS Mentor for 2nd-year students" },
+        { active: 1, hl: [0, 1], msg: "Add Context: supply safe background facts without any private PII.", out: "Context: Sorting loop runs in O(n^2) bottleneck" },
+        { active: 2, hl: [0, 1, 2], msg: "State Task: give one concrete action verb like refactor or explain.", out: "Task: Refactor to O(n log n) Merge Sort cleanly" },
+        { active: 3, hl: [0, 1, 2, 3], msg: "Add Constraints: cap word count and ask for plain English.", out: "Constraints: <= 80 words, no hidden assumptions" },
+        { active: 4, hl: [0, 1, 2, 3, 4], msg: "Include Examples: give 1-2 concrete input -> output pairs to prevent ambiguity.", out: "Example: [4,1,3] -> [1,3,4]" },
+        { active: 5, hl: [0, 1, 2, 3, 4, 5], msg: "Lock Format: demand JSON or a clean Markdown table to stop fluff.", out: '{"fix":"Merge Sort","bigO":"O(n log n)"}' },
       ];
     }
     if (mode === "fewshot") {
@@ -63,11 +62,12 @@ export function PromptWorkflowViz({ initialMode = "anatomy" }) {
 
   const codeMap = {
     anatomy: [
-      "Role: Senior Python TA for 2nd-year CS students.",
-      "Context: Input list may be empty [] or large.",
-      "Task: Write safe_mean() and explain each step.",
-      "Constraints: Max 70 words, plain English.",
-      'Format: JSON {"code": "...", "note": "..."}',
+      "Role: Senior CS Mentor for 2nd-year students.",
+      "Context: Sorting loop hits an O(n^2) bottleneck.",
+      "Task: Propose an O(n log n) Merge Sort fix.",
+      "Constraints: <= 80 words, plain English.",
+      "Examples: [4, 1, 3] -> [1, 3, 4] in C++.",
+      'Format: JSON {"fix": "...", "bigO": "..."}',
     ],
     fewshot: [
       'Ex 1: "Crash on login" -> {"tag":"BUG","prio":"P1"}',
@@ -107,8 +107,8 @@ export function PromptWorkflowViz({ initialMode = "anatomy" }) {
             onClick={() => setFailTest((v) => !v)}
             className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
               failTest
-                ? "border-amber-500 bg-amber-500/15 text-amber-700 dark:text-amber-300"
-                : "border-black/[0.08] dark:border-white/[0.12] bg-white dark:bg-[#1C1F28] text-stone-700 dark:text-slate-200"
+                ? "border-[var(--sem-warn)] bg-[var(--sem-warn-soft)] text-[var(--sem-warn)]"
+                : "border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)]"
             }`}
           >
             Simulate: {failTest ? "Invalid AI Output (Fallback)" : "Valid JSON Output"}
@@ -126,14 +126,14 @@ export function PromptWorkflowViz({ initialMode = "anatomy" }) {
       {mode === "anatomy" && (
         <div className="space-y-3 py-2">
           <div className="flex flex-wrap justify-center gap-2">
-            {["Role", "Context", "Task", "Constraints", "Format"].map((slot, i) => {
+            {["Role", "Context", "Task", "Constraints", "Examples", "Format"].map((slot, i) => {
               const on = (f.hl || []).includes(i);
               return (
                 <div
                   key={slot}
-                  className={`px-3.5 py-2 rounded-xl border text-xs font-semibold ${
+                  className={`px-3 py-2 rounded-xl border text-xs font-semibold ${
                     on
-                      ? "bg-[#157A4B] border-[#157A4B] text-white"
+                      ? "bg-[var(--sem-positive)] border-[var(--sem-positive)] text-white"
                       : "bg-[var(--bg-subtle)] border-[var(--border-soft)] text-[var(--text-muted)]"
                   }`}
                 >
@@ -142,7 +142,7 @@ export function PromptWorkflowViz({ initialMode = "anatomy" }) {
               );
             })}
           </div>
-          <div className="rounded-xl bg-[#141413] border border-[var(--border-soft)] px-3.5 py-2.5 font-mono text-xs text-[#6EE7B7] text-center">
+          <div className="rounded-xl bg-[#141415] border border-white/[0.1] px-3.5 py-2.5 font-mono text-xs text-[#6EE7B7] text-center">
             {f.out}
           </div>
         </div>
@@ -185,7 +185,7 @@ export function PromptWorkflowViz({ initialMode = "anatomy" }) {
                 <div
                   className={`px-3.5 py-2.5 rounded-xl border text-xs font-semibold transition-colors ${
                     on
-                      ? "border-[#157A4B] bg-[#157A4B] text-white"
+                      ? "border-[var(--sem-positive)] bg-[var(--sem-positive)] text-white"
                       : (f.node ?? 0) > idx
                       ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
                       : "border-[var(--border-soft)] text-[var(--text-muted)]"
@@ -211,9 +211,9 @@ export function PromptWorkflowViz({ initialMode = "anatomy" }) {
                   key={lbl}
                   className={`rounded-xl border p-2.5 text-center text-xs font-semibold transition-colors ${
                     warn
-                      ? "border-[#A66F14] bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                      ? "border-[var(--sem-warn)] bg-[var(--sem-warn-soft)] text-[var(--sem-warn)]"
                       : cur
-                      ? "border-[#157A4B] bg-[#157A4B] text-white"
+                      ? "border-[var(--sem-positive)] bg-[var(--sem-positive)] text-white"
                       : "border-[var(--border-soft)] text-[var(--text-muted)]"
                   }`}
                 >
@@ -284,7 +284,7 @@ export function SepmProjectViz({ initialMode = "cpm" }) {
     }
     if (mode === "scrum") {
       return [
-        { active: 0, dayIdx: 2, msg: "Days 1-4 track smoothly down near the dashed ideal burn line.", vars: { SprintDay: 3, Remaining: "28 pts" } },
+        { active: 0, dayIdx: 1, msg: "Days 1-4 track smoothly down near the dashed ideal burn line.", vars: { SprintDay: 3, Remaining: "28 pts" } },
         { active: 1, dayIdx: 4, msg: "Alert on Day 6! Mid-sprint scope creep pushes remaining points UP to 32.", vars: { SprintDay: 6, Alert: "+14 pts Scope Creep" } },
         { active: 2, dayIdx: 6, msg: "Team cuts non-critical stretch task and burns cleanly down by Day 10.", vars: { SprintDay: 10, Completed: "40 / 40 pts" } },
       ];
@@ -298,21 +298,22 @@ export function SepmProjectViz({ initialMode = "cpm" }) {
     }
     if (mode === "testing") {
       return [
-        { active: 0, edge: 0, msg: "BVA tests edge 17 (min-1): passes invalid check safely.", vars: { Input: 17, Spec: "Invalid" } },
-        { active: 1, edge: 1, msg: "BUG EXPOSED at Boundary 18! Code checked `age > 18` instead of `>= 18`.", vars: { Input: 18, Status: "BUG FOUND!" } },
-        { active: 2, edge: 3, msg: "Boundary 60 & 61 verify upper threshold cleanly before shipping.", vars: { Edges: "17,18,60,61", Rule: ">= 18 && <= 60" } },
+        { active: 0, edges: [0], showBug: false, msg: "BVA tests edge 17 (min-1): passes invalid check safely.", vars: { Input: 17, Spec: "Invalid" } },
+        { active: 1, edges: [1], showBug: true, msg: "BUG EXPOSED at Boundary 18! Code checked `age > 18` instead of `>= 18`.", vars: { Input: 18, Status: "BUG FOUND!" } },
+        { active: 2, edges: [2, 3], showBug: true, msg: "Boundary 60 & 61 verify upper threshold cleanly before shipping.", vars: { Edges: "17,18,60,61", Rule: ">= 18 && <= 60" } },
       ];
     }
     if (mode === "uml") {
       return [
         { active: 0, st: 0, msg: "Order starts in [Created]. No rider or shipping state unlocked yet.", vars: { State: "Created" } },
         { active: 1, st: 1, msg: "Payment succeeds -> transition Guard [amt > 0] moves to [Paid].", vars: { State: "Paid" } },
-        { active: 2, st: 2, msg: "Dispatch triggers [Shipped] then [Delivered]. Invalid jumps blocked!", vars: { State: "Shipped -> Delivered" } },
+        { active: 2, st: 2, msg: "Dispatch moves from [Paid] to [Shipped]. Invalid jumps blocked!", vars: { State: "Shipped" } },
+        { active: 2, st: 3, msg: "Delivery handoff completes at terminal [Delivered] state.", vars: { State: "Delivered" } },
       ];
     }
     return [
-      { active: 0, col: 0, msg: "SRS ID [FR-01] defines OTP login unambiguously.", vars: { Req: "FR-01" } },
-      { active: 1, col: 1, msg: "RTM maps [FR-01] forward to Sequence UML and `auth.js`.", vars: { Linked: "Seq_Auth + auth.js" } },
+      { active: 0, col: 0, msg: "SRS ID [FR-01] defines OTP password reset unambiguously.", vars: { Req: "FR-01" } },
+      { active: 1, col: 1, msg: "RTM maps [FR-01] forward to Sequence UML and `otp_service.py`.", vars: { Linked: "Seq_OTP + otp_service.py" } },
       { active: 2, col: 2, msg: "QA Test [TC-01] proves [FR-01] is verified before launch.", vars: { Coverage: "100% Traced" } },
     ];
   }, [mode]);
@@ -369,13 +370,22 @@ export function SepmProjectViz({ initialMode = "cpm" }) {
     >
       {mode === "cpm" && (
         <svg viewBox="0 0 420 155" className="w-full h-40">
+          <defs>
+            <marker id="cpm-arrow" markerUnits="userSpaceOnUse" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+              <path d="M 0 1 L 6 3.5 L 0 6 z" fill="var(--border-strong)" />
+            </marker>
+            <marker id="cpm-arrow-crit" markerUnits="userSpaceOnUse" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+              <path d="M 0 1 L 6 3.5 L 0 6 z" fill="var(--sem-warn)" />
+            </marker>
+          </defs>
           {[
-            [70, 78, 175, 42, true],
-            [70, 78, 175, 114, false],
-            [205, 42, 315, 78, true],
-            [205, 114, 315, 78, false],
+            [111, 78, 170, 44, true],
+            [111, 78, 170, 112, false],
+            [246, 44, 309, 78, true],
+            [246, 112, 309, 78, false],
           ].map(([x1, y1, x2, y2, isCrit], i) => {
-            const hl = isCrit && (f.critical || []).length > 0;
+            const showCrit = f.pass === "bwd";
+            const hl = showCrit && isCrit && (f.critical || []).length > 0;
             return (
               <line
                 key={i}
@@ -383,19 +393,20 @@ export function SepmProjectViz({ initialMode = "cpm" }) {
                 y1={y1}
                 x2={x2}
                 y2={y2}
-                stroke={hl ? "#FFC800" : "#94A3B8"}
-                strokeWidth={hl ? 4 : 2}
-                strokeDasharray={isCrit ? undefined : "4 3"}
+                stroke={hl ? "var(--sem-warn)" : "var(--border-strong)"}
+                strokeWidth={hl ? 3.5 : 2}
+                strokeDasharray={showCrit && !isCrit ? "4 3" : undefined}
+                markerEnd={hl ? "url(#cpm-arrow-crit)" : "url(#cpm-arrow)"}
               />
             );
           })}
           {[
-            { id: "A", x: 55, y: 78, d: "3d", s: "S=0" },
-            { id: "B", x: 190, y: 42, d: "6d", s: "S=0" },
-            { id: "C", x: 190, y: 114, d: "2d", s: "S=4d" },
-            { id: "D", x: 330, y: 78, d: "4d", s: "S=0" },
+            { id: "A", x: 73, y: 78, d: "3d", ef: "0..3", s: "S=0" },
+            { id: "B", x: 208, y: 42, d: "6d", ef: "3..9", s: "S=0" },
+            { id: "C", x: 208, y: 114, d: "2d", ef: "3..5", s: "S=4d" },
+            { id: "D", x: 348, y: 78, d: "4d", ef: "9..13", s: "S=0" },
           ].map((nd) => {
-            const isCrit = (f.critical || []).includes(nd.id);
+            const isCrit = f.pass === "bwd" && (f.critical || []).includes(nd.id);
             return (
               <g key={nd.id}>
                 <rect
@@ -404,8 +415,8 @@ export function SepmProjectViz({ initialMode = "cpm" }) {
                   width="72"
                   height="48"
                   rx="12"
-                  fill={isCrit ? "#FFC800" : "#1C1F28"}
-                  stroke={isCrit ? "#E5A400" : "#475569"}
+                  fill={isCrit ? "var(--sem-warn-soft)" : "var(--bg-surface)"}
+                  stroke={isCrit ? "var(--sem-warn)" : "var(--border-strong)"}
                   strokeWidth="2"
                 />
                 <text
@@ -413,7 +424,7 @@ export function SepmProjectViz({ initialMode = "cpm" }) {
                   y={nd.y - 2}
                   textAnchor="middle"
                   className="text-[11px] font-bold"
-                  fill={isCrit ? "#1C1917" : "#F8FAFC"}
+                  fill="var(--text-main)"
                 >
                   {nd.id} ({nd.d})
                 </text>
@@ -422,9 +433,9 @@ export function SepmProjectViz({ initialMode = "cpm" }) {
                   y={nd.y + 13}
                   textAnchor="middle"
                   className="text-[10px] font-mono font-bold"
-                  fill={isCrit ? "#78350F" : "#38BDF8"}
+                  fill={isCrit ? "var(--sem-warn)" : "var(--sem-info)"}
                 >
-                  {nd.s}
+                  {f.pass === "bwd" ? nd.s : nd.ef}
                 </text>
               </g>
             );
@@ -434,12 +445,12 @@ export function SepmProjectViz({ initialMode = "cpm" }) {
 
       {mode === "scrum" && (
         <svg viewBox="0 0 400 155" className="w-full h-40">
-          <line x1="40" y1="20" x2="40" y2="128" stroke="#64748B" strokeWidth="1.5" />
-          <line x1="40" y1="128" x2="375" y2="128" stroke="#64748B" strokeWidth="1.5" />
-          <line x1="45" y1="26" x2="365" y2="125" stroke="#94A3B8" strokeWidth="1.5" strokeDasharray="5 4" />
+          <line x1="40" y1="20" x2="40" y2="128" stroke="var(--border-strong)" strokeWidth="1.5" />
+          <line x1="40" y1="128" x2="375" y2="128" stroke="var(--border-strong)" strokeWidth="1.5" />
+          <line x1="45" y1="26" x2="365" y2="125" stroke="var(--text-muted)" strokeWidth="1.5" strokeDasharray="5 4" />
           <polyline
             fill="none"
-            stroke="#58CC02"
+            stroke="var(--sem-positive)"
             strokeWidth="3"
             points={[
               [45, 26],
@@ -450,18 +461,18 @@ export function SepmProjectViz({ initialMode = "cpm" }) {
               [305, 86],
               [365, 124],
             ]
-              .slice(0, Math.min(7, (f.dayIdx ?? 2) + 2))
+              .slice(0, Math.min(7, (f.dayIdx ?? 1) + 1))
               .map(([x, y]) => `${x},${y}`)
               .join(" ")}
           />
           {(f.dayIdx ?? 0) >= 4 && (
-            <circle cx="245" cy="48" r="6" fill="#FF3B30" />
+            <circle cx="245" cy="48" r="6" fill="var(--sem-negative)" />
           )}
-          <text x="52" y="20" className="text-[10px] font-bold fill-stone-500 dark:fill-slate-400">
+          <text x="52" y="20" className="text-[10px] font-bold fill-[var(--text-muted)]">
             40 Story Pts (Dashed = Ideal)
           </text>
           {(f.dayIdx ?? 0) >= 4 && (
-            <text x="255" y="45" className="text-[10px] font-extrabold fill-[#FF3B30]">
+            <text x="255" y="45" className="text-[10px] font-extrabold fill-[var(--sem-negative)]">
               Day 6 Scope Spike!
             </text>
           )}
@@ -469,11 +480,11 @@ export function SepmProjectViz({ initialMode = "cpm" }) {
       )}
 
       {mode === "sdlc" && (
-        <div className="flex items-end justify-center gap-5 py-2 h-36">
+        <div className="flex items-end justify-center gap-5 py-2 h-44">
           {[
-            { name: "1. Plan", h: 24, cost: "1x", cls: "bg-[#157A4B]" },
-            { name: "2. Code/QA", h: 58, cost: "10x", cls: "bg-[#A66F14]" },
-            { name: "3. Live Prod", h: 98, cost: "50x", cls: "bg-[#C84B31]" },
+            { name: "1. Plan", h: 24, cost: "1x", cls: "bg-[var(--sem-positive)]" },
+            { name: "2. Code/QA", h: 56, cost: "10x", cls: "bg-[var(--sem-warn)]" },
+            { name: "3. Live Prod", h: 92, cost: "50x", cls: "bg-[var(--sem-negative)]" },
           ].map((b, i) => (
             <div key={b.name} className="flex flex-col items-center gap-1.5">
               <span className="font-mono text-xs font-semibold text-[var(--text-main)]">{b.cost}</span>
@@ -491,24 +502,27 @@ export function SepmProjectViz({ initialMode = "cpm" }) {
         <div className="flex flex-wrap justify-center gap-2 py-3">
           {[
             { v: "17 (min-1)", res: "Invalid ✓" },
-            { v: "18 (min BUG!)", res: "Off-by-one ✗" },
+            { v: f.showBug ? "18 (min BUG!)" : "18 (min edge)", res: f.showBug ? "Off-by-one ✗" : "Expected Valid" },
             { v: "60 (max)", res: "Valid ✓" },
             { v: "61 (max+1)", res: "Invalid ✓" },
-          ].map((b, i) => (
-            <div
-              key={b.v}
-              className={`rounded-xl border px-3 py-2 text-center text-xs font-mono font-semibold ${
-                i === 1 && f.edge === 1
-                  ? "border-[#C84B31] bg-[#C84B31]/15 text-[#C84B31]"
-                  : f.edge === i
-                  ? "border-[#157A4B] bg-[#157A4B] text-white"
-                  : "border-[var(--border-soft)] text-[var(--text-main)]"
-              }`}
-            >
-              <div>{b.v}</div>
-              <div className="text-[10px] opacity-85">{b.res}</div>
-            </div>
-          ))}
+          ].map((b, i) => {
+            const isSel = (f.edges || []).includes(i);
+            return (
+              <div
+                key={i}
+                className={`rounded-xl border px-3 py-2 text-center text-xs font-mono font-semibold ${
+                  i === 1 && isSel
+                    ? "border-[var(--sem-negative)] bg-[var(--sem-negative-soft)] text-[var(--sem-negative)]"
+                    : isSel
+                    ? "border-[var(--sem-positive)] bg-[var(--sem-positive)] text-white"
+                    : "border-[var(--border-soft)] text-[var(--text-main)]"
+                }`}
+              >
+                <div>{b.v}</div>
+                <div className="text-[10px] opacity-85">{b.res}</div>
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -568,18 +582,7 @@ const ML_TABS = [
 export function MlFundamentalsViz({ initialMode = "regression" }) {
   const validInit = ML_TABS.some(([id]) => id === initialMode) ? initialMode : "regression";
   const [mode, setMode] = useState(validInit);
-  const [thresh, setThresh] = useState(0.5);
-
-  // Confusion matrix recalculates live as threshold moves on 100 validation points
-  const cm =
-    thresh <= 0.35
-      ? { tp: 45, fn: 5, fp: 25, tn: 25 }
-      : thresh <= 0.65
-      ? { tp: 40, fn: 10, fp: 8, tn: 42 }
-      : { tp: 28, fn: 22, fp: 2, tn: 48 };
-  const prec = cm.tp / (cm.tp + cm.fp);
-  const rec = cm.tp / (cm.tp + cm.fn);
-  const f1 = (2 * prec * rec) / (prec + rec);
+  const thresholds = [0.25, 0.5, 0.75];
 
   const player = useFramePlayer(() => {
     if (mode === "regression") {
@@ -621,11 +624,17 @@ export function MlFundamentalsViz({ initialMode = "regression" }) {
       ];
     }
     return [
-      { active: 0, msg: "Slide the probability threshold above to watch Precision vs Recall tradeoff." },
+      { active: 0, thresh: 0.25, cm: { tp: 45, fn: 5, fp: 25, tn: 25 }, msg: "Threshold 0.25: High Recall (0.90) catches nearly every positive, at the cost of 25 false alarms." },
+      { active: 2, thresh: 0.5, cm: { tp: 40, fn: 10, fp: 8, tn: 42 }, msg: "Threshold 0.50: Balanced trade-off between Precision (0.83) and Recall (0.80) maximizes F1." },
+      { active: 1, thresh: 0.75, cm: { tp: 28, fn: 22, fp: 2, tn: 48 }, msg: "Threshold 0.75: Strict filter curbs False Alarms (93% Prec), but misses 22 real positives." },
     ];
   }, [mode]);
 
   const f = player.frame;
+  const cm = f.cm || { tp: 40, fn: 10, fp: 8, tn: 42 };
+  const prec = cm.tp / (cm.tp + cm.fp);
+  const rec = cm.tp / (cm.tp + cm.fn);
+  const f1 = (2 * prec * rec) / (prec + rec);
 
   const codeMap = {
     regression: [
@@ -653,7 +662,7 @@ export function MlFundamentalsViz({ initialMode = "regression" }) {
     ],
     perceptron: [
       "Single Perceptron: w1*x1 + w2*x2 + b >= 0  (Fails XOR!)",
-      "MLPClassifier(hidden=(4,), activation='relu') -> Solves XOR!",
+      "MLPClassifier(hidden_layer_sizes=(2,), activation='relu') -> Solves XOR!",
     ],
     pipeline: [
       "pipe = Pipeline([('sc', StandardScaler()), ('clf', model)])",
@@ -671,16 +680,16 @@ export function MlFundamentalsViz({ initialMode = "regression" }) {
       onTab={setMode}
       extraToolbar={
         mode === "metrics" && (
-          <div className="flex items-center gap-2 text-xs font-bold text-stone-700 dark:text-slate-200">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-[var(--text-main)]">
             <span>Threshold:</span>
-            {[0.25, 0.5, 0.75].map((t) => (
+            {thresholds.map((t, idx) => (
               <button
                 key={t}
                 type="button"
-                onClick={() => setThresh(t)}
+                onClick={() => player.jumpTo(idx)}
                 className={`rounded-lg px-2.5 py-1 border font-mono ${
-                  thresh === t
-                    ? "border-[#157A4B] bg-[#157A4B] text-white"
+                  f.thresh === t
+                    ? "border-[var(--sem-positive)] bg-[var(--sem-positive)] text-white"
                     : "border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)]"
                 }`}
               >
@@ -740,47 +749,56 @@ export function MlFundamentalsViz({ initialMode = "regression" }) {
             <div className="font-mono text-lg font-semibold text-[var(--accent-primary)]">TP: {cm.tp}</div>
             <div className="font-medium">True Positive</div>
           </div>
-          <div className="rounded-xl border border-amber-500/40 bg-amber-500/12 p-2.5">
-            <div className="font-mono text-lg font-semibold text-[#A66F14] dark:text-amber-300">FP: {cm.fp}</div>
+          <div className="rounded-xl border border-[var(--sem-warn-border)] bg-[var(--sem-warn-soft)] p-2.5">
+            <div className="font-mono text-lg font-semibold text-[var(--sem-warn)]">FP: {cm.fp}</div>
             <div className="font-medium">False Alarm</div>
           </div>
-          <div className="rounded-xl border border-[#C84B31]/40 bg-[#C84B31]/12 p-2.5">
-            <div className="font-mono text-lg font-semibold text-[#C84B31]">FN: {cm.fn}</div>
+          <div className="rounded-xl border border-[var(--sem-negative-border)] bg-[var(--sem-negative-soft)] p-2.5">
+            <div className="font-mono text-lg font-semibold text-[var(--sem-negative)]">FN: {cm.fn}</div>
             <div className="font-medium">Missed Case</div>
           </div>
-          <div className="rounded-xl border border-[#1F5E8C]/40 bg-[#1F5E8C]/12 p-2.5">
-            <div className="font-mono text-lg font-semibold text-[#1F5E8C] dark:text-sky-300">TN: {cm.tn}</div>
+          <div className="rounded-xl border border-[var(--sem-info-border)] bg-[var(--sem-info-soft)] p-2.5">
+            <div className="font-mono text-lg font-semibold text-[var(--sem-info)]">TN: {cm.tn}</div>
             <div className="font-medium">True Negative</div>
           </div>
         </div>
       )}
 
-      {mode === "kmeans" && (
-        <svg viewBox="0 0 380 155" className="w-full h-40">
-          {[
-            [65, 45, 0],
-            [82, 58, 0],
-            [52, 68, 0],
-            [185, 110, 1],
-            [205, 122, 1],
-            [220, 96, 1],
-            [300, 44, 2],
-            [320, 58, 2],
-            [312, 32, 2],
-          ].map(([cx, cy, g], i) => {
-            const col = f.step === 0 ? "#94A3B8" : g === 0 ? "#58CC02" : g === 1 ? "#0A84FF" : "#BF5AF2";
-            return <circle key={i} cx={cx} cy={cy} r="6" fill={col} />;
-          })}
-          {(f.step === 0
-            ? [[120, 80, "#58CC02"], [175, 72, "#0A84FF"], [250, 82, "#BF5AF2"]]
-            : f.step === 1
-            ? [[95, 68, "#58CC02"], [192, 95, "#0A84FF"], [285, 60, "#BF5AF2"]]
-            : [[66, 57, "#58CC02"], [203, 109, "#0A84FF"], [310, 45, "#BF5AF2"]]
-          ).map(([x, y, c], idx) => (
-            <polygon key={idx} points={`${x},${y - 9} ${x + 9},${y + 7} ${x - 9},${y + 7}`} fill={c} stroke="#fff" strokeWidth="1.5" />
-          ))}
-        </svg>
-      )}
+      {mode === "kmeans" && (() => {
+        // Step 0 & Step 1 use initial centroids (points move clusters in Step 1 only; centroids update in Step 2)
+        const centroids = f.step === 2
+          ? [[66, 57, "var(--sem-positive)"], [203, 109, "var(--sem-info)"], [310, 45, "var(--accent-primary)"]]
+          : [[115, 78, "var(--sem-positive)"], [195, 98, "var(--sem-info)"], [265, 68, "var(--accent-primary)"]];
+        const pts = [
+          [65, 45],
+          [82, 58],
+          [52, 68],
+          [185, 110],
+          [205, 122],
+          [220, 96],
+          [300, 44],
+          [320, 58],
+          [312, 32],
+        ];
+        return (
+          <svg viewBox="0 0 380 155" className="w-full h-40">
+            {pts.map(([cx, cy], i) => {
+              let bestCol = "var(--text-muted)";
+              if (f.step > 0) {
+                let bestD = Infinity;
+                centroids.forEach(([kx, ky, col]) => {
+                  const d = (cx - kx) ** 2 + (cy - ky) ** 2;
+                  if (d < bestD) { bestD = d; bestCol = col; }
+                });
+              }
+              return <circle key={i} cx={cx} cy={cy} r="6" fill={bestCol} />;
+            })}
+            {centroids.map(([x, y, c], idx) => (
+              <polygon key={idx} points={`${x},${y - 9} ${x + 9},${y + 7} ${x - 9},${y + 7}`} fill={c} stroke="var(--bg-surface)" strokeWidth="1.5" />
+            ))}
+          </svg>
+        );
+      })()}
 
       {mode === "scaling" && (
         <div className="space-y-3 py-2">
@@ -831,11 +849,12 @@ export function MlFundamentalsViz({ initialMode = "regression" }) {
           <rect x="106" y="29" width="18" height="18" rx="4" fill="#A66F14" />
           <rect x="236" y="106" width="18" height="18" rx="4" fill="#A66F14" />
           {!f.mlp ? (
-            <line x1="75" y1="85" x2="290" y2="55" stroke="#C84B31" strokeWidth="3" strokeDasharray="5 4" />
+            <line x1="75" y1="85" x2="290" y2="55" stroke="var(--sem-negative)" strokeWidth="3" strokeDasharray="5 4" />
           ) : (
             <>
-              <line x1="115" y1="20" x2="235" y2="140" stroke="#157A4B" strokeWidth="3" />
-              <line x1="115" y1="140" x2="235" y2="20" stroke="#157A4B" strokeWidth="3" />
+              {/* Parallel hidden-ReLU strip enclosing both Blue XOR points (115,115) & (245,38) cleanly away from title */}
+              <line x1="68" y1="106" x2="200" y2="28" stroke="var(--sem-positive)" strokeWidth="3" />
+              <line x1="160" y1="148" x2="292" y2="70" stroke="var(--sem-positive)" strokeWidth="3" />
             </>
           )}
           <text x="14" y="20" className="text-[11px] font-semibold fill-[var(--text-main)]">

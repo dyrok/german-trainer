@@ -34,7 +34,7 @@ function genHashFrames(strategy, keys, M = 7) {
         hl: h,
         collided: isDup,
         totalProbes,
-        activeLine: isDup ? 1 : 0,
+        activeLine: isDup ? 2 : 1,
         vars: { key: k, "h(k)": h, size: uniqueSet.size, duplicate: isDup ? "IGNORED" : "INSERTED" },
         msg: isDup
           ? `${k} already exists in bucket ${h} — Hash Set ignores duplicates in O(1)!`
@@ -46,7 +46,7 @@ function genHashFrames(strategy, keys, M = 7) {
 
   for (let ki = 0; ki < keys.length; ki++) {
     const k = keys[ki];
-    const h = k % M;
+    const h = ((k % M) + M) % M;
     if (strategy === "chaining") {
       totalProbes++;
       const collided = table[h].length > 0;
@@ -81,6 +81,7 @@ function genHashFrames(strategy, keys, M = 7) {
           });
           break;
         } else {
+          const hasMoreProbes = i < M - 1;
           f.push({
             table: [...table],
             M,
@@ -89,22 +90,43 @@ function genHashFrames(strategy, keys, M = 7) {
             totalProbes,
             activeLine: 2,
             vars: { key: k, trySlot: pos, occupiedBy: table[pos], i },
-            msg: `Collision at slot ${pos} (${table[pos]}). Probe next offset (${strategy === "linear" ? "+1" : `+${(i + 1) * (i + 1)}`}).`,
+            msg: hasMoreProbes
+              ? `Collision at slot ${pos} (${table[pos]}). Probe next offset (${strategy === "linear" ? "+1" : `+${(i + 1) * (i + 1)}`}).`
+              : `Collision at slot ${pos} (${table[pos]}). No remaining probe offsets.`,
           });
         }
       }
-      if (!placed) break;
+      if (!placed) {
+        f.push({
+          table: [...table],
+          M,
+          hl: h,
+          collided: true,
+          totalProbes,
+          activeLine: 2,
+          vars: { key: k, "h(k)": h, status: "FULL / CYCLE" },
+          msg: strategy === "quadratic"
+            ? `Quadratic cycle exhausted for ${k} — no open slot found among reachable squares.`
+            : `Table full — no open slot left for ${k}.`,
+        });
+        break;
+      }
     }
   }
   return f;
 }
 
+const DEFAULT_HASH_KEYS = [14, 21, 28, 7, 15, 22];
+const DEFAULT_SET_KEYS = [14, 21, 14, 7, 21, 15];
+
 export function HashingViz({ initialMode = "linear" }) {
   const validInit = ["linear", "quadratic", "chaining", "hashset"].includes(initialMode) ? initialMode : "linear";
   const [strategy, setStrategy] = useState(validInit);
-  const [keys, setKeys] = useState(() => (validInit === "hashset" ? [14, 21, 14, 7, 21, 15] : [14, 21, 28, 7, 15, 22]));
+  const [keys, setKeys] = useState(() => (validInit === "hashset" ? [...DEFAULT_SET_KEYS] : [...DEFAULT_HASH_KEYS]));
   const [inp, setInp] = useState("");
   const M = 7;
+  const maxKeys = strategy === "chaining" || strategy === "hashset" ? 12 : M;
+  const isAtCap = keys.length >= maxKeys;
   const player = useFramePlayer(() => genHashFrames(strategy, keys, M), [strategy, keys]);
   const f = player.frame;
 
@@ -120,8 +142,15 @@ export function HashingViz({ initialMode = "linear" }) {
       ]}
       activeTab={strategy}
       onTab={(next) => {
+        const wasSet = strategy === "hashset";
         setStrategy(next);
-        if (next === "hashset") setKeys([14, 21, 14, 7, 21, 15]);
+        if (next === "hashset") {
+          setKeys([...DEFAULT_SET_KEYS]);
+        } else if (wasSet) {
+          setKeys([...DEFAULT_HASH_KEYS]);
+        } else if (next !== "chaining" && keys.length > M) {
+          setKeys((ks) => ks.slice(0, M));
+        }
       }}
       extraToolbar={
         <div className="flex flex-wrap items-center gap-2">
@@ -135,21 +164,22 @@ export function HashingViz({ initialMode = "linear" }) {
           />
           <button
             type="button"
+            disabled={isAtCap}
             onClick={() => {
               const v = parseInt(inp, 10);
-              if (!isNaN(v) && keys.length < 7) {
+              if (!isNaN(v) && keys.length < maxKeys) {
                 setKeys((ks) => [...ks, v]);
                 setInp("");
               }
             }}
-            className="rounded-lg bg-[var(--cta-bg)] hover:bg-[var(--cta-bg-hover)] text-[var(--cta-text)] px-3 py-1.5 text-xs font-medium"
+            className="rounded-lg bg-[var(--cta-bg)] hover:bg-[var(--cta-bg-hover)] text-[var(--cta-text)] px-3 py-1.5 text-xs font-medium disabled:opacity-45"
           >
-            + Insert
+            {isAtCap ? `Full (${maxKeys})` : "+ Insert"}
           </button>
           <button
             type="button"
             onClick={() =>
-              setKeys(strategy === "hashset" ? [14, 21, 14, 7, 21, 15] : [14, 21, 28, 7, 15, 22])
+              setKeys(strategy === "hashset" ? [...DEFAULT_SET_KEYS] : [...DEFAULT_HASH_KEYS])
             }
             className="rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] hover:border-[var(--border-strong)] px-3 py-1.5 text-xs font-medium"
           >
@@ -177,41 +207,43 @@ export function HashingViz({ initialMode = "linear" }) {
         )
       }
     >
-      <div className="grid grid-cols-7 gap-1.5 py-2">
-        {(f.table || []).map((cell, idx) => {
-          const isHl = f.hl === idx;
-          return (
-            <div
-              key={idx}
-              className={`rounded-xl border-2 p-2 text-center min-h-[76px] flex flex-col justify-between transition-all ${
-                isHl && f.collided
-                  ? "bg-rose-50 dark:bg-rose-950/50 border-[#FF4B4B]"
-                  : isHl
-                  ? "bg-emerald-50 dark:bg-emerald-950/50 border-[#58CC02]"
-                  : "bg-stone-50 dark:bg-[#131F24] border-stone-200 dark:border-[#2B3F4A]"
-              }`}
-            >
-              <span className="text-[10px] font-mono font-bold text-stone-400">[{idx}]</span>
-              {Array.isArray(cell) ? (
-                <div className="space-y-1">
-                  {cell.length === 0 ? (
-                    <span className="text-[11px] font-mono text-stone-300">—</span>
-                  ) : (
-                    cell.map((v, k) => (
-                      <div key={k} className="rounded bg-[#1CB0F6] text-white text-[11px] font-mono font-bold py-0.5">
-                        {v}
-                      </div>
-                    ))
-                  )}
-                </div>
-              ) : (
-                <div className="text-sm font-mono font-extrabold text-stone-800 dark:text-white">
-                  {cell ?? <span className="text-stone-300 dark:text-slate-600">—</span>}
-                </div>
-              )}
-            </div>
-          );
-        })}
+      <div className="overflow-x-auto py-2">
+        <div className="grid grid-cols-7 gap-1.5 min-w-[336px]">
+          {(f.table || []).map((cell, idx) => {
+            const isHl = f.hl === idx;
+            return (
+              <div
+                key={idx}
+                className={`rounded-xl border-2 p-1.5 sm:p-2 text-center min-h-[76px] flex flex-col justify-between transition-all ${
+                  isHl && f.collided
+                    ? "bg-[var(--sem-negative-soft)] border-[var(--sem-negative)]"
+                    : isHl
+                    ? "bg-[var(--sem-positive-soft)] border-[var(--sem-positive)]"
+                    : "bg-[var(--bg-subtle)] border-[var(--border-soft)]"
+                }`}
+              >
+                <span className="text-[10px] font-mono font-bold text-[var(--text-muted)]">[{idx}]</span>
+                {Array.isArray(cell) ? (
+                  <div className="space-y-1">
+                    {cell.length === 0 ? (
+                      <span className="text-[11px] font-mono text-[var(--text-muted)]">—</span>
+                    ) : (
+                      cell.map((v, k) => (
+                        <div key={k} className="rounded bg-[var(--sem-info)] text-white text-[11px] font-mono font-bold py-0.5">
+                          {v}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                ) : (
+                  <div className="text-xs sm:text-sm font-mono font-extrabold text-[var(--text-main)]">
+                    {cell ?? <span className="text-[var(--text-muted)]">—</span>}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
     </VizShell>
   );
@@ -235,8 +267,8 @@ export function GraphRepViz() {
   const edges = edgeText
     .split("\n")
     .map((l) => l.trim().split(/\s+/).map(Number))
-    .filter((a) => a.length >= 2 && a[0] >= 0 && a[0] < V && a[1] >= 0 && a[1] < V)
-    .map(([u, v, w]) => [u, v, isNaN(w) ? 1 : w]);
+    .filter((a) => a.length >= 2 && Number.isInteger(a[0]) && Number.isInteger(a[1]) && a[0] >= 0 && a[0] < V && a[1] >= 0 && a[1] < V)
+    .map(([u, v, w]) => [u, v, Number.isFinite(w) ? w : 1]);
 
   const matrix = Array.from({ length: V }, () => Array(V).fill(0));
   const adjList = Array.from({ length: V }, () => []);
@@ -288,47 +320,107 @@ export function GraphRepViz() {
       <div className="grid gap-3 md:grid-cols-12 items-start">
         {/* SVG Graph + Edge Input */}
         <div className="md:col-span-5 space-y-2">
-          <svg viewBox="0 0 250 148" className="w-full rounded-xl bg-stone-50 dark:bg-[#131F24] border border-stone-200 dark:border-[#2B3F4A]">
+          <svg viewBox="0 0 250 148" className="w-full rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-soft)]">
             <defs>
-              <marker id="arrow-g" viewBox="0 0 10 10" refX="21" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#1CB0F6" />
+              <marker id="rep-arrow" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                <path d="M 0 1 L 7 4 L 0 7 z" fill="var(--border-strong)" />
+              </marker>
+              <marker id="rep-arrow-hi" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                <path d="M 0 1 L 7 4 L 0 7 z" fill="var(--sem-positive)" />
               </marker>
             </defs>
             {edges.map(([u, v, w], idx) => {
               const a = GRAPH_NODES[u],
                 b = GRAPH_NODES[v];
               const hi = hoverV === u || (!directed && hoverV === v);
+              const strokeCol = hi ? "var(--sem-positive)" : "var(--border-strong)";
+              const marker = directed ? (hi ? "url(#rep-arrow-hi)" : "url(#rep-arrow)") : undefined;
+
+              if (u === v) {
+                const lx = a.x;
+                const ly = a.y - 26;
+                return (
+                  <g key={idx}>
+                    <path
+                      d={`M ${a.x - 9} ${a.y - 12} C ${a.x - 18} ${a.y - 38}, ${a.x + 18} ${a.y - 38}, ${a.x + 10} ${a.y - 14}`}
+                      fill="none"
+                      stroke={strokeCol}
+                      strokeWidth={hi ? 2.8 : 2}
+                      markerEnd={marker}
+                    />
+                    {weighted && (
+                      <g transform={`translate(${lx}, ${ly})`}>
+                        <rect x={-9} y={-7} width={18} height={14} rx={4} fill="var(--bg-surface)" stroke="var(--border-soft)" strokeWidth="0.8" />
+                        <text x={0} y={3} textAnchor="middle" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="800" fill="var(--sem-warn)">
+                          {w}
+                        </text>
+                      </g>
+                    )}
+                  </g>
+                );
+              }
+
+              const dx = b.x - a.x;
+              const dy = b.y - a.y;
+              const dist = Math.hypot(dx, dy) || 1;
+              const ux = dx / dist;
+              const uy = dy / dist;
+              const rPad = 17;
+              const hasOpp = directed && edges.some(([ou, ov]) => ou === v && ov === u);
+              const curveSign = hasOpp ? (u < v ? 1 : -1) : 0;
+              const x1 = a.x + ux * rPad;
+              const y1 = a.y + uy * rPad;
+              const x2 = b.x - ux * (directed ? rPad + 1 : rPad);
+              const y2 = b.y - uy * (directed ? rPad + 1 : rPad);
+              const mx = (x1 + x2) / 2 - uy * (curveSign * 16);
+              const my = (y1 + y2) / 2 + ux * (curveSign * 16);
+              const wx = curveSign ? (a.x + b.x) / 2 - uy * (curveSign * 14) : (a.x + b.x) / 2;
+              const wy = curveSign ? (a.y + b.y) / 2 + ux * (curveSign * 14) : (a.y + b.y) / 2;
+
               return (
                 <g key={idx}>
-                  <line
-                    x1={a.x}
-                    y1={a.y}
-                    x2={b.x}
-                    y2={b.y}
-                    stroke={hi ? "#58CC02" : "#94a3b8"}
-                    strokeWidth={hi ? 3 : 2}
-                    markerEnd={directed ? "url(#arrow-g)" : undefined}
-                  />
+                  {curveSign ? (
+                    <path
+                      d={`M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`}
+                      fill="none"
+                      stroke={strokeCol}
+                      strokeWidth={hi ? 2.8 : 2}
+                      markerEnd={marker}
+                    />
+                  ) : (
+                    <line
+                      x1={x1}
+                      y1={y1}
+                      x2={x2}
+                      y2={y2}
+                      stroke={strokeCol}
+                      strokeWidth={hi ? 2.8 : 2}
+                      markerEnd={marker}
+                    />
+                  )}
                   {weighted && (
-                    <text
-                      x={(a.x + b.x) / 2}
-                      y={(a.y + b.y) / 2 - 4}
-                      textAnchor="middle"
-                      fontSize="10"
-                      fontFamily="JetBrains Mono, monospace"
-                      fontWeight="800"
-                      fill="#FF9600"
-                    >
-                      {w}
-                    </text>
+                    <g transform={`translate(${wx}, ${wy})`}>
+                      <rect x={-9} y={-7} width={18} height={14} rx={4} fill="var(--bg-surface)" stroke="var(--border-soft)" strokeWidth="0.8" />
+                      <text
+                        x={0}
+                        y={3}
+                        textAnchor="middle"
+                        fontSize="9.5"
+                        fontFamily="JetBrains Mono, monospace"
+                        fontWeight="800"
+                        fill="var(--sem-warn)"
+                      >
+                        {w}
+                      </text>
+                    </g>
                   )}
                 </g>
               );
             })}
             {GRAPH_NODES.map((n) => (
               <g key={n.id} onMouseEnter={() => setHoverV(n.id)} onMouseLeave={() => setHoverV(null)} className="cursor-pointer">
-                <circle cx={n.x} cy={n.y} r="15" fill={hoverV === n.id ? "#58CC02" : "#1CB0F6"} stroke="#fff" strokeWidth="2" />
-                <text x={n.x} y={n.y + 4} textAnchor="middle" fontSize="11" fontFamily="JetBrains Mono, monospace" fontWeight="800" fill="#fff">
+                <circle cx={n.x} cy={n.y} r="15" fill={hoverV === n.id ? "var(--sem-positive)" : "var(--sem-info)"} stroke="var(--bg-surface)" strokeWidth="2" />
+                <text x={n.x} y={n.y + 4} textAnchor="middle" fontSize="11" fontFamily="JetBrains Mono, monospace" fontWeight="800" fill="#ffffff">
                   {n.id}
                 </text>
               </g>
@@ -337,7 +429,7 @@ export function GraphRepViz() {
           <div>
             <label className="block text-[10px] font-mono uppercase text-[var(--text-muted)] mb-1">Road connections (from to cost)</label>
             <textarea
-              rows={3}
+              rows={5}
               value={edgeText}
               onChange={(e) => setEdgeText(e.target.value)}
               className="w-full rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] px-2.5 py-1.5 text-xs font-mono"
@@ -348,25 +440,25 @@ export function GraphRepViz() {
         {/* Synchronized Matrix + List */}
         <div className="md:col-span-7 space-y-2.5">
           <div>
-            <div className="text-[10px] font-extrabold uppercase text-stone-400 mb-1">Adjacency Matrix ({V}×{V})</div>
+            <div className="text-[10px] font-extrabold uppercase text-[var(--text-muted)] mb-1">Adjacency Matrix ({V}×{V})</div>
             <table className="w-full text-center font-mono text-xs border-collapse">
               <thead>
                 <tr>
-                  <th className="p-1 text-stone-400" />
+                  <th className="p-1 text-[var(--text-muted)]" />
                   {[0, 1, 2, 3].map((j) => (
-                    <th key={j} className="p-1 text-stone-400">{j}</th>
+                    <th key={j} className="p-1 text-[var(--text-muted)]">{j}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {matrix.map((row, r) => (
-                  <tr key={r} className={hoverV === r ? "bg-[#58CC02]/15" : ""}>
-                    <th className="p-1 text-stone-400">{r}</th>
+                  <tr key={r} className={hoverV === r ? "bg-[var(--sem-positive-soft)]" : ""}>
+                    <th className="p-1 text-[var(--text-muted)]">{r}</th>
                     {row.map((val, c) => (
                       <td
                         key={c}
-                        className={`border border-stone-200 dark:border-[#2B3F4A] p-1 font-bold ${
-                          val ? "text-[#1CB0F6]" : "text-stone-300 dark:text-slate-600"
+                        className={`border border-[var(--border-soft)] p-1 font-bold ${
+                          val ? "text-[var(--sem-info)]" : "text-[var(--text-muted)] opacity-50"
                         }`}
                       >
                         {val}
@@ -378,19 +470,19 @@ export function GraphRepViz() {
             </table>
           </div>
           <div>
-            <div className="text-[10px] font-extrabold uppercase text-stone-400 mb-1">Adjacency List</div>
+            <div className="text-[10px] font-extrabold uppercase text-[var(--text-muted)] mb-1">Adjacency List</div>
             <div className="space-y-1 font-mono text-xs">
               {adjList.map((nbrs, u) => (
                 <div
                   key={u}
                   className={`rounded-lg border px-2.5 py-1 flex items-center gap-2 ${
                     hoverV === u
-                      ? "border-[#58CC02] bg-emerald-50 dark:bg-emerald-950/40"
-                      : "border-stone-200 dark:border-[#2B3F4A] bg-stone-50 dark:bg-[#131F24]"
+                      ? "border-[var(--sem-positive)] bg-[var(--sem-positive-soft)]"
+                      : "border-[var(--border-soft)] bg-[var(--bg-subtle)]"
                   }`}
                 >
-                  <span className="font-extrabold text-[#1CB0F6]">{u}:</span>
-                  <span>
+                  <span className="font-extrabold text-[var(--sem-info)]">{u}:</span>
+                  <span className="text-[var(--text-main)]">
                     {nbrs.length ? nbrs.map(([v, w]) => (weighted ? `(${v},w=${w})` : v)).join(" → ") : "∅"}
                   </span>
                 </div>
@@ -480,6 +572,7 @@ function genGraphAlgoFrames(algo) {
       for (const v of [...adj[u]].reverse()) if (!vis.has(v)) st.push(v);
       f.push({ curr: u, visited: [...vis], frontier: [...st], order: [...order], activeLine: 3, msg: `Pop and visit node ${u}. Stack holds [${st.join(", ")}].` });
     }
+    f.push({ visited: [...vis], frontier: [], order: [...order], activeLine: 1, msg: `Stack empty — DFS complete. Visit order is [${order.join(" -> ")}].` });
     return f;
   }
 
@@ -528,7 +621,19 @@ function genGraphAlgoFrames(algo) {
       }
       f.push({ customEdges: negEdges, directed: true, dist: [...dist], activeLine: 1, vars: { pass }, msg: `Finish pass ${pass} of 3. Distances become [${dist.slice(0, 4).map((x) => (x === Infinity ? "∞" : x)).join(", ")}].` });
     }
-    f.push({ customEdges: negEdges, directed: true, dist: [...dist], negCycle: true, activeLine: 2, vars: { pass: 4, status: "CYCLE!" }, msg: "Pass 4 still lowers dist[2]. Negative weight cycle found." });
+    for (const [u, v, w] of negEdges) {
+      if (dist[u] !== Infinity && dist[u] + w < dist[v]) dist[v] = dist[u] + w;
+    }
+    f.push({
+      customEdges: negEdges,
+      directed: true,
+      dist: [...dist],
+      negCycle: true,
+      cycleEdges: [[1, 2], [2, 3], [3, 1]],
+      activeLine: 2,
+      vars: { pass: 4, "dist[2]": dist[2], status: "CYCLE!" },
+      msg: `Pass 4 still lowers dist[2] to ${dist[2]}. Negative weight cycle (1 → 2 → 3 → 1) found!`,
+    });
     return f;
   }
 
@@ -577,7 +682,7 @@ function genGraphAlgoFrames(algo) {
     vis.add(v);
     mst.push([u, v]);
     totalW += w;
-    f.push({ visited: [...vis], mst: [...mst], edge: [u, v], totalW, activeLine: 2, vars: { added: `${u}-${v} (${w})`, mstWeight: totalW }, msg: `Add cheapest bridge (${u}, ${v}) with weight ${w}. Total becomes ${totalW}.` });
+    f.push({ visited: [...vis], mst: [...mst], edge: [u, v], totalW, activeLine: 3, vars: { added: `${u}-${v} (${w})`, mstWeight: totalW }, msg: `Add cheapest bridge (${u}, ${v}) with weight ${w}. Total becomes ${totalW}.` });
   }
   return f;
 }
@@ -627,28 +732,62 @@ export function GraphAlgoViz({ initialMode = "traversal" }) {
       }
     >
       <div className="space-y-3">
-        <svg viewBox="0 0 370 156" className="w-full max-w-[370px] mx-auto">
+        <svg viewBox="0 0 370 174" className="w-full max-w-[370px] mx-auto">
+          <defs>
+            <marker id="ga-arrow" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M 0 1 L 7 4 L 0 7 z" fill="var(--border-strong)" />
+            </marker>
+            <marker id="ga-arrow-red" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M 0 1 L 7 4 L 0 7 z" fill="var(--sem-negative)" />
+            </marker>
+          </defs>
           {edges.map(([u, v, w], idx) => {
             const a = GA_NODES[u],
               b = GA_NODES[v];
             const inMst = hasEdge(f.mst, u, v);
             const isCurEdge = f.edge && ((f.edge[0] === u && f.edge[1] === v) || (f.edge[0] === v && f.edge[1] === u));
+            const isCycle = f.negCycle && (f.cycleEdges || []).some(([cu, cv]) => cu === u && cv === v);
             const isRej = f.rejectEdge && ((f.rejectEdge[0] === u && f.rejectEdge[1] === v) || (f.rejectEdge[0] === v && f.rejectEdge[1] === u));
-            const stroke = f.negCycle || isRej ? "#FF4B4B" : isCurEdge ? "#1CB0F6" : inMst ? "#58CC02" : "#94a3b8";
+            const stroke = isCycle || isRej ? "var(--sem-negative)" : isCurEdge ? "var(--sem-info)" : inMst ? "var(--sem-positive)" : "var(--border-strong)";
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const dist = Math.hypot(dx, dy) || 1;
+            const ux = dx / dist;
+            const uy = dy / dist;
+            const rPad = 17;
+            const x1 = f.directed ? a.x + ux * rPad : a.x;
+            const y1 = f.directed ? a.y + uy * rPad : a.y;
+            const x2 = f.directed ? b.x - ux * (rPad + 1) : b.x;
+            const y2 = f.directed ? b.y - uy * (rPad + 1) : b.y;
+            const showWeight = algo !== "bfs" && algo !== "dfs" && algo !== "cc";
             return (
               <g key={idx}>
-                <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={stroke} strokeWidth={inMst || isCurEdge || isRej ? 3.5 : 2} strokeDasharray={isRej ? "4 3" : "none"} />
-                <text
-                  x={(a.x + b.x) / 2}
-                  y={(a.y + b.y) / 2 - 4}
-                  textAnchor="middle"
-                  fontSize="10"
-                  fontFamily="JetBrains Mono, monospace"
-                  fontWeight="800"
-                  fill={w < 0 ? "#FF4B4B" : "#FF9600"}
-                >
-                  {w}
-                </text>
+                <line
+                  x1={x1}
+                  y1={y1}
+                  x2={x2}
+                  y2={y2}
+                  stroke={stroke}
+                  strokeWidth={inMst || isCurEdge || isRej || isCycle ? 3.2 : 2}
+                  strokeDasharray={isRej ? "4 3" : "none"}
+                  markerEnd={f.directed ? (isCycle ? "url(#ga-arrow-red)" : "url(#ga-arrow)") : undefined}
+                />
+                {showWeight && (
+                  <g transform={`translate(${(a.x + b.x) / 2}, ${(a.y + b.y) / 2})`}>
+                    <rect x={-10} y={-7.5} width={20} height={15} rx={4} fill="var(--bg-surface)" stroke="var(--border-soft)" strokeWidth="0.8" />
+                    <text
+                      x={0}
+                      y={3.2}
+                      textAnchor="middle"
+                      fontSize="9.5"
+                      fontFamily="JetBrains Mono, monospace"
+                      fontWeight="800"
+                      fill={w < 0 ? "var(--sem-negative)" : "var(--sem-warn)"}
+                    >
+                      {w}
+                    </text>
+                  </g>
+                )}
               </g>
             );
           })}
@@ -656,15 +795,23 @@ export function GraphAlgoViz({ initialMode = "traversal" }) {
             const isCur = f.curr === n.id;
             const isVis = f.visited?.includes(n.id) || f.done?.includes(n.id);
             const comp = f.compMap?.[n.id];
-            const fill = isCur ? "#1CB0F6" : comp === 1 ? "#58CC02" : comp === 2 ? "#CE82FF" : isVis ? "#58CC02" : "#fff";
+            const fill = isCur
+              ? "var(--sem-info)"
+              : comp === 1
+              ? "var(--sem-positive)"
+              : comp === 2
+              ? "var(--accent-primary)"
+              : isVis
+              ? "var(--sem-positive)"
+              : "var(--bg-surface)";
             return (
               <g key={n.id}>
-                <circle cx={n.x} cy={n.y} r="16" fill={fill} stroke="#00CD9C" strokeWidth="2.5" />
-                <text x={n.x} y={n.y + 4} textAnchor="middle" fontSize="11" fontFamily="JetBrains Mono, monospace" fontWeight="800" fill={isCur || isVis || comp ? "#fff" : "#1f2937"}>
+                <circle cx={n.x} cy={n.y} r="16" fill={fill} stroke="var(--sem-positive)" strokeWidth="2.4" />
+                <text x={n.x} y={n.y + 4} textAnchor="middle" fontSize="11" fontFamily="JetBrains Mono, monospace" fontWeight="800" fill={isCur || isVis || comp ? "#ffffff" : "var(--text-main)"}>
                   {n.id}
                 </text>
                 {f.dist && (
-                  <text x={n.x} y={n.y + 27} textAnchor="middle" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="800" fill="#1CB0F6">
+                  <text x={n.x} y={n.y + 28} textAnchor="middle" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="800" fill="var(--sem-info)">
                     d={f.dist[n.id] === Infinity ? "∞" : f.dist[n.id]}
                   </text>
                 )}
@@ -673,10 +820,20 @@ export function GraphAlgoViz({ initialMode = "traversal" }) {
           })}
         </svg>
 
-        {f.order && (
-          <div className="flex items-center justify-center gap-2 text-xs font-mono">
-            <span className="font-sans font-extrabold text-stone-400">Visit Order:</span>
-            <span className="font-bold text-[#58CC02]">{f.order.length ? f.order.join(" → ") : "—"}</span>
+        {(f.order || f.frontier) && (
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs font-mono">
+            {f.frontier && (algo === "bfs" || algo === "dfs") && (
+              <div className="flex items-center gap-1.5">
+                <span className="font-sans font-extrabold text-[var(--text-muted)]">{algo === "bfs" ? "Queue:" : "Stack:"}</span>
+                <span className="font-bold text-[var(--sem-info)]">[{f.frontier.join(", ")}]</span>
+              </div>
+            )}
+            {f.order && (
+              <div className="flex items-center gap-1.5">
+                <span className="font-sans font-extrabold text-[var(--text-muted)]">Visit Order:</span>
+                <span className="font-bold text-[var(--sem-positive)]">{f.order.length ? f.order.join(" → ") : "—"}</span>
+              </div>
+            )}
           </div>
         )}
       </div>

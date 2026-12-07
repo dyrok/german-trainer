@@ -13,23 +13,38 @@ function bstInsertPure(root, key) {
   else if (key > c.key) c.right = bstInsertPure(c.right, key);
   return c;
 }
+function bstContains(root, key) {
+  let cur = root;
+  while (cur) {
+    if (key === cur.key) return true;
+    cur = key < cur.key ? cur.left : cur.right;
+  }
+  return false;
+}
 function layoutBinaryTree(root) {
   const nodes = [];
   const edges = [];
+  const pos = new Map();
   let x = 0;
-  (function walk(n, d) {
+  (function walk(n, d, side) {
     if (!n) return;
-    walk(n.left, d + 1);
+    walk(n.left, d + 1, "L");
     const px = x++;
-    n._x = px;
-    n._y = d;
-    nodes.push({ key: n.key, x: px, y: d, color: n.color, bf: n.bf });
-    walk(n.right, d + 1);
-  })(root, 0);
+    pos.set(n, { x: px, y: d });
+    nodes.push({ key: n.key, x: px, y: d, color: n.color, bf: n.bf, side });
+    walk(n.right, d + 1, "R");
+  })(root, 0, "root");
   (function link(n) {
     if (!n) return;
-    if (n.left) edges.push([n._x, n._y, n.left._x, n.left._y]);
-    if (n.right) edges.push([n._x, n._y, n.right._x, n.right._y]);
+    const p = pos.get(n);
+    if (n.left) {
+      const lp = pos.get(n.left);
+      edges.push([p.x, p.y, lp.x, lp.y]);
+    }
+    if (n.right) {
+      const rp = pos.get(n.right);
+      edges.push([p.x, p.y, rp.x, rp.y]);
+    }
     link(n.left);
     link(n.right);
   })(root);
@@ -105,19 +120,20 @@ export function TreeTraversalBSTViz({ initialMode = "traversals" }) {
       if (k < n.key) return { ...n, left: del(n.left, k) };
       if (k > n.key) return { ...n, right: del(n.right, k) };
       if (!n.left && !n.right) {
-        note = `Case 1 (Leaf): remove ${k} directly.`;
+        if (!note) note = `Case 1 (Leaf): remove ${k} directly.`;
         return null;
       }
       if (!n.left || !n.right) {
-        note = `Case 2 (One Child): promote single child to replace ${k}.`;
+        if (!note) note = `Case 2 (One Child): promote single child to replace ${k}.`;
         return n.left || n.right;
       }
       let succ = n.right;
       while (succ.left) succ = succ.left;
-      note = `Case 3 (Two Children): copy successor ${succ.key} into ${k}, then remove ${succ.key}.`;
+      if (!note) note = `Case 3 (Two Children): copy successor ${succ.key} into ${k}, then remove ${succ.key}.`;
       return { ...n, key: succ.key, right: del(n.right, succ.key) };
     }
-    setRoot((r) => del(r, target));
+    const nextRoot = del(root, target);
+    setRoot(nextRoot);
     setBstMsg(note || `Key ${target} is not in the BST.`);
   };
 
@@ -173,8 +189,12 @@ export function TreeTraversalBSTViz({ initialMode = "traversals" }) {
               onClick={() => {
                 const k = parseInt(valInput, 10);
                 if (!isNaN(k)) {
-                  setRoot((r) => bstInsertPure(r, k));
-                  setBstMsg(`Insert ${k} using left-smaller, right-bigger comparisons.`);
+                  if (bstContains(root, k)) {
+                    setBstMsg(`Key ${k} is already in the BST (duplicates ignored).`);
+                  } else {
+                    setRoot((r) => bstInsertPure(r, k));
+                    setBstMsg(`Insert ${k} using left-smaller, right-bigger comparisons.`);
+                  }
                   setValInput("");
                 }
               }}
@@ -224,7 +244,7 @@ export function TreeTraversalBSTViz({ initialMode = "traversals" }) {
           {root ? (
             <svg viewBox={`0 0 ${W} ${H}`} className="w-full max-h-56 mx-auto">
               {edges.map(([x1, y1, x2, y2], k) => (
-                <line key={k} x1={px(x1)} y1={py(y1)} x2={px(x2)} y2={py(y2)} stroke="#94a3b8" strokeWidth="2" />
+                <line key={k} x1={px(x1)} y1={py(y1)} x2={px(x2)} y2={py(y2)} stroke="var(--border-strong)" strokeWidth="2" />
               ))}
               {nodes.map((n) => {
                 const isAct = mode === "traversals" && f.active === n.key;
@@ -235,8 +255,8 @@ export function TreeTraversalBSTViz({ initialMode = "traversals" }) {
                       cx={px(n.x)}
                       cy={py(n.y)}
                       r="16"
-                      fill={isAct ? "#1CB0F6" : isVis ? "#58CC02" : "#FFFFFF"}
-                      stroke={isAct ? "#1899D6" : isVis ? "#46A302" : "#00CD9C"}
+                      fill={isAct ? "var(--sem-info)" : isVis ? "var(--sem-positive)" : "var(--bg-surface)"}
+                      stroke={isAct ? "var(--sem-info)" : isVis ? "var(--sem-positive)" : "var(--sem-positive)"}
                       strokeWidth="2.5"
                     />
                     <text
@@ -246,7 +266,7 @@ export function TreeTraversalBSTViz({ initialMode = "traversals" }) {
                       fontSize="11"
                       fontFamily="JetBrains Mono, monospace"
                       fontWeight="700"
-                      fill={isAct || isVis ? "#FFFFFF" : "#1F2937"}
+                      fill={isAct || isVis ? "#ffffff" : "var(--text-main)"}
                     >
                       {n.key}
                     </text>
@@ -386,9 +406,9 @@ export function BalancedTreeViz() {
   const f = player.frame;
   const activeTree = tab === "avl" ? f.tree : RBT_DEMO;
   const { nodes, edges, width, levels } = layoutBinaryTree(activeTree);
-  const W = width * 54 + 28,
-    H = levels * 60 + 28;
-  const px = (x) => 28 + x * 54,
+  const W = width * 54 + 84,
+    H = levels * 60 + 32;
+  const px = (x) => 42 + x * 54,
     py = (y) => 28 + y * 60;
 
   return (
@@ -400,7 +420,10 @@ export function BalancedTreeViz() {
         ["rbt", "Red-Black Inspector"],
       ]}
       activeTab={tab}
-      onTab={setTab}
+      onTab={(t) => {
+        player.pause();
+        setTab(t);
+      }}
       extraToolbar={
         tab === "avl" && (
           <div className="flex flex-wrap gap-1.5">
@@ -434,35 +457,61 @@ export function BalancedTreeViz() {
       <div className="space-y-3">
         <svg viewBox={`0 0 ${W} ${H}`} className="w-full max-h-56 mx-auto overflow-visible">
           {edges.map(([x1, y1, x2, y2], k) => (
-            <line key={k} x1={px(x1)} y1={py(y1)} x2={px(x2)} y2={py(y2)} stroke="#94a3b8" strokeWidth="2.5" />
+            <line key={k} x1={px(x1)} y1={py(y1)} x2={px(x2)} y2={py(y2)} stroke="var(--border-strong)" strokeWidth="2.5" />
           ))}
           {nodes.map((n) => {
             const isBad = tab === "avl" && f.bad === n.key;
             const fill =
               tab === "rbt"
                 ? n.color === "R"
-                  ? "#EF4444"
+                  ? "var(--sem-negative)"
                   : "#1F2937"
                 : isBad
-                ? "#FF4B4B"
-                : "#58CC02";
+                ? "var(--sem-negative)"
+                : "var(--sem-positive)";
+            const cx = px(n.x);
+            const cy = py(n.y);
+            // Place BF pill on the outer side of the node so diagonal parent/child edges never cross it
+            const bfOnLeft = n.side === "L";
+            const bfCenterX = bfOnLeft ? cx - 40 : cx + 40;
+            const bfCenterY = cy - 4;
             return (
               <g key={n.key}>
-                <circle cx={px(n.x)} cy={py(n.y)} r="17" fill={fill} stroke="#fff" strokeWidth="2" />
-                <text x={px(n.x)} y={py(n.y) + 4} textAnchor="middle" fontSize="11" fontFamily="JetBrains Mono, monospace" fontWeight="800" fill="#fff">
+                <circle
+                  cx={cx}
+                  cy={cy}
+                  r="17"
+                  fill={fill}
+                  stroke={tab === "rbt" && n.color !== "R" ? "var(--border-strong)" : "var(--bg-surface)"}
+                  strokeWidth="2"
+                />
+                <text x={cx} y={cy + 4} textAnchor="middle" fontSize="11" fontFamily="JetBrains Mono, monospace" fontWeight="800" fill="#ffffff">
                   {n.key}
                 </text>
                 {tab === "avl" && n.bf != null && (
-                  <text
-                    x={px(n.x) + 20}
-                    y={py(n.y) - 10}
-                    fontSize="10"
-                    fontFamily="JetBrains Mono, monospace"
-                    fontWeight="800"
-                    fill={isBad ? "#FF4B4B" : "#1CB0F6"}
-                  >
-                    BF:{n.bf}
-                  </text>
+                  <g transform={`translate(${bfCenterX}, ${bfCenterY})`}>
+                    <rect
+                      x={-20}
+                      y={-8.5}
+                      width={40}
+                      height={16}
+                      rx={5}
+                      fill="var(--bg-surface)"
+                      stroke={isBad ? "var(--sem-negative)" : "var(--sem-info-border)"}
+                      strokeWidth="1"
+                    />
+                    <text
+                      x={0}
+                      y={3}
+                      textAnchor="middle"
+                      fontSize="9.5"
+                      fontFamily="JetBrains Mono, monospace"
+                      fontWeight="800"
+                      fill={isBad ? "var(--sem-negative)" : "var(--sem-info)"}
+                    >
+                      BF:{n.bf}
+                    </text>
+                  </g>
                 )}
               </g>
             );
@@ -628,7 +677,8 @@ export function HeapViz() {
                 y1={coords[p][1]}
                 x2={coords[idx][0]}
                 y2={coords[idx][1]}
-                stroke={sortedOut ? "#e5e7eb" : "#94a3b8"}
+                stroke={sortedOut ? "var(--border-soft)" : "var(--border-strong)"}
+                strokeOpacity={sortedOut ? 0.35 : 1}
                 strokeWidth="2"
                 strokeDasharray={sortedOut ? "3 3" : "none"}
               />
@@ -637,6 +687,7 @@ export function HeapViz() {
           {arr.map((val, idx) => {
             const [cx, cy] = coords[idx];
             const isSwap = f.swap?.includes(idx);
+            const isLocked = f.locked?.includes(idx);
             const sortedOut = f.limit != null && idx >= f.limit;
             return (
               <g key={idx}>
@@ -644,11 +695,11 @@ export function HeapViz() {
                   cx={cx}
                   cy={cy}
                   r="16"
-                  fill={isSwap ? "#FF4B4B" : sortedOut || f.done ? "#58CC02" : "#1CB0F6"}
-                  stroke="#fff"
+                  fill={isSwap ? "var(--sem-negative)" : isLocked || sortedOut || f.done ? "var(--sem-positive)" : "var(--sem-info)"}
+                  stroke="var(--bg-surface)"
                   strokeWidth="2"
                 />
-                <text x={cx} y={cy + 4} textAnchor="middle" fontSize="11" fontFamily="JetBrains Mono, monospace" fontWeight="800" fill="#fff">
+                <text x={cx} y={cy + 4} textAnchor="middle" fontSize="11" fontFamily="JetBrains Mono, monospace" fontWeight="800" fill="#ffffff">
                   {val}
                 </text>
               </g>
@@ -660,14 +711,15 @@ export function HeapViz() {
         <div className="flex justify-center gap-1.5 flex-wrap">
           {arr.map((val, idx) => {
             const isSwap = f.swap?.includes(idx);
+            const isLocked = f.locked?.includes(idx);
             const sortedOut = f.limit != null && idx >= f.limit;
             return (
               <div
                 key={idx}
                 className={`w-10 h-10 rounded-xl border-2 flex flex-col items-center justify-center font-mono text-xs font-extrabold ${
                   isSwap
-                    ? "bg-[#FF4B4B] text-white border-[#EA2B2B]"
-                    : sortedOut || f.done
+                    ? "bg-[var(--sem-negative)] text-white border-[var(--sem-negative)]"
+                    : isLocked || sortedOut || f.done
                     ? "bg-[var(--sem-positive)] text-white border-[var(--sem-positive)]"
                     : "bg-[var(--bg-surface)] text-[var(--text-main)] border-[var(--border-soft)]"
                 }`}

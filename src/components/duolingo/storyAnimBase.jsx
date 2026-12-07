@@ -66,7 +66,11 @@ export function StoryPlaybackProvider({ isVisible = true, priority = 10, childre
   const registerPhase = useCallback((totalSteps, ms, reducedStep) => {
     const safeTotal = Math.max(1, Number(totalSteps) || 4);
     const safeMs = Math.max(250, Number(ms) || 1350);
-    const safeReduced = Math.max(0, Math.min(safeTotal - 1, Number(reducedStep) || safeTotal - 1));
+    const parsedReduced = Number(reducedStep);
+    const safeReduced = Math.max(
+      0,
+      Math.min(safeTotal - 1, Number.isFinite(parsedReduced) ? parsedReduced : safeTotal - 1)
+    );
     setMeta((prev) => {
       if (prev.total === safeTotal && prev.ms === safeMs && prev.reducedStep === safeReduced) {
         return prev;
@@ -79,15 +83,17 @@ export function StoryPlaybackProvider({ isVisible = true, priority = 10, childre
     if (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
       setStep(meta.reducedStep);
       setPlaying(false);
-      return;
     }
+  }, [meta.reducedStep]);
+
+  useEffect(() => {
     if (!playing || !isVisible || !tabVisible || meta.total <= 1) return;
     const delay = Math.max(220, Math.round((meta.ms || 1350) / (speed || 1)));
     const id = setInterval(() => {
       setStep((s) => (s + 1) % meta.total);
     }, delay);
     return () => clearInterval(id);
-  }, [playing, isVisible, tabVisible, meta.total, meta.ms, meta.reducedStep, speed]);
+  }, [playing, isVisible, tabVisible, meta.total, meta.ms, speed]);
 
   const togglePlay = useCallback(() => setPlaying((p) => !p), []);
   const stepNext = useCallback(() => {

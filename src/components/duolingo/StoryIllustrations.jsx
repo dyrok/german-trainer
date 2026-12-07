@@ -86,8 +86,11 @@ function AnimGymLockers() {
 
       {/* Active scanner marker hopping across lockers 0 -> 1 -> 2 */}
       <motion.circle
+        cx={66}
+        cy={18}
         r="6.5"
         fill={SC.accent}
+        initial={{ cx: 66, cy: 18, opacity: 0.3 }}
         animate={{
           cx: step === 0 ? 66 : step === 1 ? 66 : step === 2 ? 140 : 214,
           cy: step === 0 ? 18 : 20,
@@ -101,8 +104,9 @@ function AnimGymLockers() {
         <rect x="16" y="0" width="60" height="12" rx="4" fill={SC.amberSoft} stroke={SC.amber} strokeWidth="1.8" />
         <rect x="8" y="12" width="76" height="100" rx="14" fill={SC.paper} stroke={SC.ink} strokeWidth="1.8" />
         <motion.rect
-          x="12" width="68" rx="10" fill={SC.greenSoft}
-          animate={{ y: 108 - step * 22, height: Math.max(4, step * 22) }}
+          x="12" y={0} width="68" height={4} rx="10" fill={SC.greenSoft}
+          initial={{ y: 104, height: 4 }}
+          animate={{ y: step === 0 ? 104 : 108 - step * 22, height: Math.max(4, step * 22) }}
           transition={STORY_TRANS}
         />
         <rect x="18" y="34" width="56" height="26" rx="5" fill={SC.paper} stroke={SC.line} strokeWidth="1.2" />
@@ -142,7 +146,7 @@ function AnimGoogleDocVsCopier() {
       <text x="327" y="40" textAnchor="middle" fill={SC.muted} fontSize="10.5" fontFamily={FONT} fontWeight="600">Photocopy (no &amp;)</text>
       <rect x="252" y="64" width="76" height="56" rx="7" fill={SC.paper} stroke={SC.ink} strokeWidth="1.6" />
       <text x="290" y="96" textAnchor="middle" fill={SC.ink} fontSize="11" fontFamily={MONO}>orig: 10</text>
-      <motion.g animate={{ x: step === 0 ? 0 : step === 1 ? 24 : 44, y: step === 2 ? 16 : 0, opacity: step === 2 ? 0.35 : 1 }} transition={STORY_TRANS}>
+      <motion.g initial={false} animate={{ x: step === 0 ? 0 : step === 1 ? 16 : 28, y: step === 2 ? 16 : 0, opacity: step === 2 ? 0.35 : 1 }} transition={STORY_TRANS}>
         <rect x="334" y="68" width="52" height="44" rx="6" fill={SC.accentSoft} stroke={SC.accent} strokeWidth="1.5" />
         <text x="360" y="94" textAnchor="middle" fill={SC.accent} fontSize="10" fontFamily={MONO}>copy</text>
       </motion.g>
@@ -199,7 +203,7 @@ function AnimWeddingHandshakes() {
   });
   const edges = [];
   for (let i = 0; i < guests.length; i++) for (let j = i + 1; j < guests.length; j++) edges.push([guests[i], guests[j]]);
-  const visibleCount = [2, 10, 20, edges.length][step];
+  const visibleCount = [1, 10, 20, edges.length][step];
   const counterLabels = ["1 handshake", "10 handshakes", "20 handshakes", "124,750 handshakes"];
   const beats = [
     "Locker #5 takes 1 step — Wedding begins",
@@ -295,13 +299,12 @@ function AnimRipDictionary() {
       {/* Right kept half */}
       <rect x="234" y="34" width="166" height="122" rx="10" fill={SC.paper} stroke={step >= 2 ? SC.green : SC.ink} strokeWidth="2" />
       <text x="317" y="64" textAnchor="middle" fill={SC.green} fontSize="15" fontFamily={FONT} fontWeight="600">N – Z</text>
-      <motion.rect
+      <rect
         x={step >= 2 ? 290 : 254} y="82"
         width={step >= 2 ? 96 : 126} height="34" rx="7"
         fill={step >= 3 ? SC.greenSoft : SC.accentSoft}
         stroke={step >= 3 ? SC.green : SC.accent}
         strokeWidth="1.8"
-        transition={STORY_TRANS}
       />
       <text x={step >= 2 ? 338 : 317} y="104" textAnchor="middle" fill={SC.ink} fontSize="11.5" fontFamily={FONT} fontWeight="600">
         {step >= 3 ? "Zebra found" : step === 2 ? "S – Z left" : "Look here"}
@@ -335,7 +338,7 @@ function AnimPlayingCards() {
         const targetX = zipped ? c.x2 : step >= 1 ? c.x1 : c.x0;
         const targetY = zipped ? c.y2 : 44;
         return (
-          <motion.g key={c.v} animate={{ x: targetX, y: targetY }} transition={{ duration: 0.55, ease: STORY_EASE }}>
+          <motion.g key={c.v} initial={false} animate={{ x: targetX, y: targetY }} transition={{ duration: 0.55, ease: STORY_EASE }}>
             <rect
               x="0" y="0" width="40" height="52" rx="7"
               fill={zipped ? SC.greenSoft : SC.paper}
@@ -378,11 +381,11 @@ function AnimPlatesVsCoffee() {
       <rect x="234" y="88" width="44" height="44" rx="6" fill={SC.greenSoft} stroke={SC.green} strokeWidth="1.7" />
       <text x="256" y="114" textAnchor="middle" fill={SC.green} fontSize="9.5" fontFamily={FONT} fontWeight="600">Cafe</text>
       {[
-        { id: "1st", x: served ? 276 : 306, op: step === 2 ? 0.25 : 1, col: SC.green },
+        { id: "1st", x: served ? 292 : 306, op: step === 2 ? 0.25 : 1, col: SC.green },
         { id: "2nd", x: step === 2 ? 306 : 344, op: 1, col: SC.ink },
         { id: "3rd", x: step === 2 ? 344 : 382, op: 1, col: SC.muted },
       ].map((p) => (
-        <motion.g key={p.id} animate={{ x: p.x, opacity: p.op }} transition={STORY_TRANS}>
+        <motion.g key={p.id} initial={false} animate={{ x: p.x, opacity: p.op }} transition={STORY_TRANS}>
           <circle cx="0" cy="86" r="9" fill={SC.paper} stroke={p.col} strokeWidth="1.7" />
           <circle cx="-2.5" cy="85" r="1.1" fill={p.col} />
           <circle cx="2.5" cy="85" r="1.1" fill={p.col} />
@@ -417,7 +420,8 @@ function AnimScavengerHunt() {
         </g>
       ))}
       <motion.circle
-        r="6" fill={SC.accent}
+        cx={68} cy={56} r="6" fill={SC.accent}
+        initial={{ cx: 68, cy: 56 }}
         animate={{ cx: stops[step].x + 36, cy: stops[step].y - 10 }}
         transition={STORY_TRANS}
       />
@@ -444,7 +448,7 @@ function AnimFamilyTree() {
       <text x="122" y="142" textAnchor="middle" fill={SC.ink} fontSize="12" fontFamily={FONT} fontWeight="600">Left: 30</text>
       <rect x="262" y="114" width="112" height="46" rx="10" fill={step === 3 ? SC.accentSoft : SC.paper} stroke={SC.accent} strokeWidth="1.8" />
       <text x="318" y="142" textAnchor="middle" fill={SC.ink} fontSize="12" fontFamily={FONT} fontWeight="600">Right: 70</text>
-      <motion.circle r="8" fill={SC.accent} animate={{ cx: pos.x, cy: pos.y - 24 }} transition={STORY_TRANS} />
+      <motion.circle cx={220} cy={22} r="8" fill={SC.accent} initial={{ cx: 220, cy: 22 }} animate={{ cx: pos.x, cy: pos.y - 24 }} transition={STORY_TRANS} />
     </AnimStage>
   );
 }
@@ -474,10 +478,10 @@ function AnimThriftRack() {
           </g>
         );
       })}
-      <motion.g animate={{ x: xs[0] + 22 }} transition={STORY_TRANS}>
+      <motion.g initial={false} animate={{ x: xs[0] + 22 }} transition={STORY_TRANS}>
         <text x="0" y="138" textAnchor="middle" fill={SC.green} fontSize="10.5" fontFamily={FONT} fontWeight="600">L</text>
       </motion.g>
-      <motion.g animate={{ x: xs[rIdx] + 22 }} transition={STORY_TRANS}>
+      <motion.g initial={false} animate={{ x: xs[rIdx] + 22 }} transition={STORY_TRANS}>
         <text x="0" y="138" textAnchor="middle" fill={SC.accent} fontSize="10.5" fontFamily={FONT} fontWeight="600">R</text>
       </motion.g>
       <text x="220" y="172" textAnchor="middle" fill={step === 2 ? SC.green : SC.muted} fontSize="10.5" fontFamily={FONT} fontWeight="600">
@@ -493,12 +497,14 @@ function AnimHouseFrame() {
   const vals = [-1, 5, 2, 8, 1];
   const sums = [6, 15, 11];
   const frameX = [26, 104, 182][step];
+  const outVal = step > 0 ? vals[step - 1] : 0;
+  const outLabel = outVal < 0 ? `+${-outVal} out` : `-${outVal} out`;
   return (
     <AnimStage
       label="Looping sliding window animation moving a 3-house frame right across 5 houses"
       step={step}
       total={3}
-      beatText={`Frame [${step}..${step + 2}] -> sum = ${sums[step]} ${step > 0 ? `(+${vals[step + 2]} in, -${vals[step - 1]} out)` : "(initial count)"}`}
+      beatText={`Frame [${step}..${step + 2}] -> sum = ${sums[step]} ${step > 0 ? `(+${vals[step + 2]} in, ${outLabel})` : "(initial count)"}`}
     >
       <line x1="20" y1="150" x2="420" y2="150" stroke={SC.line} strokeWidth="2" />
       {vals.map((v, i) => {
@@ -513,7 +519,8 @@ function AnimHouseFrame() {
         );
       })}
       <motion.rect
-        y="44" width="228" height="114" rx="10" fill="none" stroke={SC.accent} strokeWidth="2.8" strokeDasharray="7 4"
+        x={0} y="44" width="228" height="114" rx="10" fill="none" stroke={SC.accent} strokeWidth="2.8" strokeDasharray="7 4"
+        initial={false}
         animate={{ x: frameX }}
         transition={{ duration: 0.55, ease: STORY_EASE }}
       />
@@ -549,7 +556,7 @@ function AnimCarOdometer() {
           <text x={s.x} y="110" textAnchor="middle" fill={SC.muted} fontSize="9.5" fontFamily={MONO}>{s.mi} mi</text>
         </g>
       ))}
-      <motion.rect y="36" width="28" height="14" rx="5" fill={SC.accent} animate={{ x: stops[step].x - 14 }} transition={STORY_TRANS} />
+      <motion.rect x={0} y="36" width="28" height="14" rx="5" fill={SC.accent} initial={false} animate={{ x: stops[step].x - 14 }} transition={STORY_TRANS} />
       <rect x="114" y="130" width="212" height="42" rx="10" fill="#141415" />
       <text x="220" y="156" textAnchor="middle" fill="#EDEDED" fontSize="12" fontFamily={MONO} fontWeight="600">
         {step === 3 ? "11 − 3 = 8 mi (O(1))" : `Odometer: ${stops[step].mi} mi`}
@@ -639,21 +646,32 @@ function AnimCongaLine() {
   return (
     <AnimStage label="Looping linked list reversal bookmarking next before flipping each arrow backward" step={step} total={4} beatText={beats[step]}>
       {[
-        { x: 76, n: "Alice", c: SC.green },
+        { x: 76, n: "Alice", c: step === 3 ? SC.muted : SC.green },
         { x: 220, n: "Bob", c: SC.accent },
-        { x: 364, n: "Cara", c: SC.blue },
-      ].map((d) => (
+        { x: 364, n: "Cara", c: step === 3 ? SC.accent : SC.blue },
+      ].map((d, idx) => (
         <g key={d.n}>
-          <rect x={d.x - 42} y="74" width="84" height="48" rx="10" fill={SC.paper} stroke={d.c} strokeWidth="2" />
+          <rect
+            x={d.x - 42} y="74" width="84" height="48" rx="10"
+            fill={step === 3 && idx === 2 ? SC.accentSoft : SC.paper}
+            stroke={d.c}
+            strokeWidth={step === 3 && idx >= 1 ? 2.4 : 2}
+          />
           <text x={d.x} y="103" textAnchor="middle" fill={SC.ink} fontSize="12" fontFamily={FONT} fontWeight="600">{d.n}</text>
         </g>
       ))}
       <motion.text x="148" y="104" textAnchor="middle" fill={flipped ? SC.accent : SC.muted} fontSize="20" fontFamily={MONO} fontWeight="600" animate={{ scale: flipped ? 1.2 : 1 }}>
         {flipped ? "←" : "→"}
       </motion.text>
-      <text x="292" y="104" textAnchor="middle" fill={SC.blue} fontSize="18" fontFamily={MONO}>→</text>
-      <motion.rect x="326" y="42" width="76" height="22" rx="6" fill={SC.blueSoft} stroke={SC.blue} strokeWidth="1.4" animate={{ opacity: step >= 1 ? 1 : 0.25 }} />
-      <text x="364" y="57" textAnchor="middle" fill={SC.blue} fontSize="9.5" fontFamily={MONO} fontWeight="600">saved nxt</text>
+      <text x="292" y="104" textAnchor="middle" fill={step === 3 ? SC.accent : SC.blue} fontSize="18" fontFamily={MONO} fontWeight={step === 3 ? "700" : "400"}>
+        {step === 3 ? "←" : "→"}
+      </text>
+      <motion.g initial={false} animate={{ opacity: step >= 1 ? 1 : 0.25 }} transition={STORY_TRANS}>
+        <rect x="326" y="42" width="76" height="22" rx="6" fill={SC.blueSoft} stroke={SC.blue} strokeWidth="1.4" />
+        <text x="364" y="57" textAnchor="middle" fill={SC.blue} fontSize="9.5" fontFamily={MONO} fontWeight="600">
+          {step === 3 ? "cur = Cara" : "saved nxt"}
+        </text>
+      </motion.g>
     </AnimStage>
   );
 }
@@ -665,26 +683,33 @@ function AnimRunningTrack() {
     const a = ((idx % 8) * Math.PI * 2) / 8 - Math.PI / 2;
     return { x: 220 + 116 * Math.cos(a), y: 94 + 46 * Math.sin(a) };
   };
-  const slow = pt(step);
-  const fast = pt(step * 2);
-  const meet = step % 8 === 0;
+  const tick = step === 0 ? 0 : step + 1;
+  const slow = pt(tick);
+  const fast = pt(tick * 2);
+  const meet = step === 7;
   return (
     <AnimStage
       label="Looping Floyd cycle animation with 2x sprinter visibly lapping 1x jogger on a looped track"
       step={step}
       total={8}
-      beatText={meet ? "Shoulder tap: 2x sprinter lapped 1x jogger -> loop proven" : `Slow +1 step · Fast +2 steps (closing gap every turn)`}
+      beatText={
+        step === 0
+          ? "Start together at top gate: Slow (+1) vs Fast (+2)"
+          : meet
+          ? "Shoulder tap: 2x sprinter lapped 1x jogger -> loop proven"
+          : `Slow +1 step · Fast +2 steps (closing gap every turn)`
+      }
     >
       <ellipse cx="220" cy="94" rx="116" ry="46" fill={SC.greenSoft} stroke={SC.accent} strokeWidth="2.4" />
       <ellipse cx="220" cy="94" rx="90" ry="26" fill={SC.paper} stroke={SC.line} strokeWidth="1.2" />
       <text x="220" y="98" textAnchor="middle" fill={meet ? SC.accent : SC.ink} fontSize="11" fontFamily={FONT} fontWeight="600">
-        {meet ? "Loop confirmed" : "Looped Track"}
+        {meet ? "Loop confirmed" : step === 0 ? "Start Line" : "Looped Track"}
       </text>
-      <motion.g animate={{ x: slow.x, y: slow.y }} transition={{ duration: 0.55, ease: STORY_EASE }}>
+      <motion.g initial={false} animate={{ x: slow.x, y: slow.y }} transition={{ duration: 0.55, ease: STORY_EASE }}>
         <circle r="12" fill={SC.paper} stroke={SC.blue} strokeWidth="2.2" />
         <text y="4" textAnchor="middle" fill={SC.blue} fontSize="9.5" fontFamily={MONO} fontWeight="600">1x</text>
       </motion.g>
-      <motion.g animate={{ x: fast.x, y: fast.y }} transition={{ duration: 0.55, ease: STORY_EASE }}>
+      <motion.g initial={false} animate={{ x: fast.x, y: fast.y }} transition={{ duration: 0.55, ease: STORY_EASE }}>
         <circle r="12" fill={SC.accent} />
         <text y="4" textAnchor="middle" fill="#FFFFFF" fontSize="9.5" fontFamily={MONO} fontWeight="600">2x</text>
       </motion.g>
@@ -739,7 +764,7 @@ function AnimTreehouseVillage() {
           <text x={h.x} y={h.y + 4} textAnchor="middle" fill={SC.ink} fontSize="10.5" fontFamily={FONT} fontWeight="600">{h.lbl}</text>
         </g>
       ))}
-      <motion.circle r="7" fill={SC.accent} animate={{ cx: huts[step].x, cy: huts[step].y - 28 }} transition={STORY_TRANS} />
+      <motion.circle cx={220} cy={20} r="7" fill={SC.accent} initial={{ cx: 220, cy: 20 }} animate={{ cx: huts[step].x, cy: huts[step].y - 28 }} transition={STORY_TRANS} />
     </AnimStage>
   );
 }
@@ -759,9 +784,11 @@ function AnimOfficePromotion() {
       <text x="124" y="127" textAnchor="middle" fill={SC.ink} fontSize="10.5" fontFamily={MONO}>Left 30</text>
       <rect x="274" y="106" width="84" height="34" rx="8" fill={SC.paper} stroke={SC.ink} strokeWidth="1.6" />
       <text x="316" y="127" textAnchor="middle" fill={SC.ink} fontSize="10.5" fontFamily={MONO}>Right 70</text>
-      <motion.g animate={{ x: step === 2 ? -44 : 0, y: step === 2 ? -124 : 0, opacity: step === 2 ? 0 : 1 }} transition={{ duration: 0.65, ease: STORY_EASE }}>
-        <rect x="216" y="148" width="96" height="30" rx="8" fill={SC.greenSoft} stroke={SC.green} strokeWidth="2" />
-        <text x="264" y="167" textAnchor="middle" fill={SC.green} fontSize="10.5" fontFamily={MONO} fontWeight="600">Next: 55</text>
+      <motion.g initial={false} animate={{ x: step === 2 ? -44 : 0, y: step === 2 ? -124 : 0, opacity: step === 2 ? 0 : 1 }} transition={{ duration: 0.65, ease: STORY_EASE }}>
+        <rect x="216" y="148" width="96" height="30" rx="8" fill={SC.greenSoft} stroke={SC.green} strokeWidth={step === 1 ? 2.6 : 1.6} />
+        <text x="264" y="167" textAnchor="middle" fill={SC.green} fontSize="10.5" fontFamily={MONO} fontWeight="600">
+          {step === 1 ? "Pick 55 ↑" : "Next: 55"}
+        </text>
       </motion.g>
     </AnimStage>
   );
@@ -773,14 +800,14 @@ function AnimHangingMobile() {
   const balanced = step === 1;
   return (
     <AnimStage label="Looping AVL rotation swinging leaning 10-20-30 stick into balanced tree with 20 on top" step={step} total={2} beatText={balanced ? "Balanced: 20 swings to top -> height shrinks to O(log n)" : "Tipping right (10 -> 20 -> 30) · Balance Factor = -2"}>
-      <motion.line stroke={balanced ? SC.green : SC.accent} strokeWidth="2" animate={{ x1: balanced ? 220 : 170, y1: balanced ? 56 : 48, x2: balanced ? 140 : 220, y2: balanced ? 128 : 96 }} transition={STORY_TRANS} />
-      <motion.line stroke={balanced ? SC.green : SC.accent} strokeWidth="2" animate={{ x1: balanced ? 220 : 220, y1: balanced ? 56 : 96, x2: balanced ? 300 : 270, y2: balanced ? 128 : 144 }} transition={STORY_TRANS} />
+      <motion.line x1={170} y1={48} x2={220} y2={96} stroke={balanced ? SC.green : SC.accent} strokeWidth="2" initial={{ x1: 170, y1: 48, x2: 220, y2: 96 }} animate={{ x1: balanced ? 220 : 170, y1: balanced ? 56 : 48, x2: balanced ? 140 : 220, y2: balanced ? 128 : 96 }} transition={STORY_TRANS} />
+      <motion.line x1={220} y1={96} x2={270} y2={144} stroke={balanced ? SC.green : SC.accent} strokeWidth="2" initial={{ x1: 220, y1: 96, x2: 270, y2: 144 }} animate={{ x1: balanced ? 220 : 220, y1: balanced ? 56 : 96, x2: balanced ? 300 : 270, y2: balanced ? 128 : 144 }} transition={STORY_TRANS} />
       {[
         { v: "10", x: balanced ? 140 : 170, y: balanced ? 128 : 48 },
         { v: "20", x: 220, y: balanced ? 56 : 96 },
         { v: "30", x: balanced ? 300 : 270, y: balanced ? 128 : 144 },
       ].map((n) => (
-        <motion.g key={n.v} animate={{ x: n.x, y: n.y }} transition={{ duration: 0.65, ease: STORY_EASE }}>
+        <motion.g key={n.v} initial={false} animate={{ x: n.x, y: n.y }} transition={{ duration: 0.65, ease: STORY_EASE }}>
           <circle r="18" fill={n.v === "20" && balanced ? SC.greenSoft : SC.paper} stroke={balanced ? SC.green : SC.accent} strokeWidth="2" />
           <text y="5" textAnchor="middle" fill={SC.ink} fontSize="11" fontFamily={MONO} fontWeight="600">{n.v}</text>
         </motion.g>
@@ -798,15 +825,15 @@ function AnimErTriage() {
   return (
     <AnimStage label="Looping Max-Heap bubble-up animation moving urgent priority 95 past 80 and 90 to top of ER board" step={step} total={3} beatText={step === 0 ? "Urgent 95 arrives at bottom slot" : step === 1 ? "95 > 80 -> swaps up one rank" : "95 > 90 -> takes #1 Top slot in O(log n)"}>
       <rect x="96" y="16" width="248" height="164" rx="14" fill={SC.paper} stroke={SC.ink} strokeWidth="1.8" />
-      <motion.g animate={{ y: y90 }} transition={STORY_TRANS}>
+      <motion.g initial={false} animate={{ y: y90 }} transition={STORY_TRANS}>
         <rect x="116" y="0" width="208" height="36" rx="8" fill={SC.fill} stroke={SC.line} strokeWidth="1.5" />
         <text x="220" y="22" textAnchor="middle" fill={SC.ink} fontSize="11" fontFamily={MONO}>Priority 90</text>
       </motion.g>
-      <motion.g animate={{ y: y80 }} transition={STORY_TRANS}>
+      <motion.g initial={false} animate={{ y: y80 }} transition={STORY_TRANS}>
         <rect x="116" y="0" width="208" height="36" rx="8" fill={SC.fill} stroke={SC.line} strokeWidth="1.5" />
         <text x="220" y="22" textAnchor="middle" fill={SC.muted} fontSize="11" fontFamily={MONO}>Priority 80</text>
       </motion.g>
-      <motion.g animate={{ y: y95 }} transition={STORY_TRANS}>
+      <motion.g initial={false} animate={{ y: y95 }} transition={STORY_TRANS}>
         <rect x="116" y="0" width="208" height="36" rx="8" fill={SC.accentSoft} stroke={SC.accent} strokeWidth="2" />
         <text x="220" y="22" textAnchor="middle" fill={SC.accent} fontSize="11" fontFamily={MONO} fontWeight="600">New Urgent: 95</text>
       </motion.g>
@@ -828,7 +855,7 @@ function AnimCoatCheck() {
           <text x={82 + i * 92} y="114" textAnchor="middle" fill={SC.ink} fontSize="9.5" fontFamily={FONT} fontWeight="600">{h}</text>
         </g>
       ))}
-      <motion.g animate={{ x: ticketX, y: ticketY }} transition={STORY_TRANS}>
+      <motion.g initial={false} animate={{ x: ticketX, y: ticketY }} transition={STORY_TRANS}>
         <circle r="11" fill={step === 2 ? SC.green : SC.accent} />
         <text y="4" textAnchor="middle" fill="#FFFFFF" fontSize="9" fontFamily={MONO} fontWeight="600">14</text>
       </motion.g>
@@ -871,7 +898,7 @@ function AnimCoffeeVsMaze() {
     <AnimStage label="Looping BFS expanding coffee rings beside DFS sprinting deep into a corn maze" step={step} total={4} beatText={`Step ${step + 1}: BFS expands ring ${step + 1} · DFS pushes deeper down 1 hallway`}>
       <rect x="20" y="16" width="188" height="164" rx="12" fill={SC.paper} stroke={SC.blue} strokeWidth="1.8" />
       <text x="114" y="36" textAnchor="middle" fill={SC.blue} fontSize="10.5" fontFamily={FONT} fontWeight="600">BFS · Coffee Ripples</text>
-      <motion.circle cx="114" cy="100" fill={SC.blueSoft} stroke={SC.blue} strokeWidth="2" animate={{ r: ringR }} transition={STORY_TRANS} />
+      <motion.circle cx="114" cy="100" r={14} fill={SC.blueSoft} stroke={SC.blue} strokeWidth="2" initial={{ r: 14 }} animate={{ r: ringR }} transition={STORY_TRANS} />
       <circle cx="114" cy="100" r="8" fill={SC.blue} />
       <text x="114" y="166" textAnchor="middle" fill={SC.muted} fontSize="9.5" fontFamily={FONT}>Ring by ring (fewest hops)</text>
 
@@ -899,7 +926,7 @@ function AnimGpsTolls() {
           <text x={t.x} y={t.y + 4} textAnchor="middle" fill={SC.ink} fontSize="8.8" fontFamily={FONT} fontWeight="600">{t.l}</text>
         </g>
       ))}
-      <motion.circle r="8" fill={SC.green} animate={{ cx: pos.x, cy: pos.y - 24 }} transition={STORY_TRANS} />
+      <motion.circle cx={66} cy={70} r="8" fill={SC.green} initial={{ cx: 66, cy: 70 }} animate={{ cx: pos.x, cy: pos.y - 24 }} transition={STORY_TRANS} />
       <text x="220" y="156" textAnchor="middle" fill={SC.accent} fontSize="9.5" fontFamily={FONT} fontWeight="600">-$5 negative toll breaks Dijkstra</text>
     </AnimStage>
   );

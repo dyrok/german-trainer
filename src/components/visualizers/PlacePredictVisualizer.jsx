@@ -261,7 +261,7 @@ export function PlacePredictViz({ initialMode = "simulator" }) {
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] p-4">
             <div className="space-y-0.5">
               <div className="text-sm font-medium text-[var(--text-main)]">
-                Toggle the `salary` column to see Target Leakage happen
+                Toggle the <code className="font-mono">salary</code> column to see Target Leakage happen
               </div>
               <div className="text-xs text-[var(--text-secondary)]">
                 All 67 blank salaries belong exclusively to Not Placed students.
@@ -359,7 +359,7 @@ export function PlacePredictViz({ initialMode = "simulator" }) {
           {/* Interactive Confusion Matrix + 5-Fold CV */}
           <div className="grid md:grid-cols-2 gap-4">
             <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] p-4 space-y-3">
-              <div className="flex items-center justify-between text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="font-mono text-[var(--text-muted)]">Tap any cell · Holdout CM (43 rows)</span>
                 <span className="font-mono text-[var(--text-main)] tabular-nums">38 right / 5 wrong</span>
               </div>
@@ -395,7 +395,7 @@ export function PlacePredictViz({ initialMode = "simulator" }) {
             </div>
 
             <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="font-mono text-[var(--text-muted)]">5-Fold CV (Random Forest)</span>
                 <span className="font-mono text-[var(--sem-positive)] tabular-nums whitespace-nowrap">Mean F1 91.2% ± 2.2%</span>
               </div>
@@ -462,7 +462,7 @@ export function PlacePredictViz({ initialMode = "simulator" }) {
                 Switch to {withGender ? "Without gender" : "With gender"}
               </button>
             </div>
-            <div className="grid grid-cols-4 gap-2 text-center">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
               {[
                 ["Accuracy", withGender ? "88.4%" : "83.7%"],
                 ["Precision", withGender ? "90.3%" : "84.8%"],

@@ -374,7 +374,12 @@ const SQ_PSEUDO = {
 export function StackQueueViz({ initialMode = "stack" }) {
   const validInit = initialMode === "queue" || initialMode === "deque" ? initialMode : "stack";
   const [mode, setMode] = useState(validInit);
-  const [items, setItems] = useState([12, 27, 45]);
+  const nextItemId = useRef(4);
+  const [items, setItems] = useState([
+    { id: 1, v: 12 },
+    { id: 2, v: 27 },
+    { id: 3, v: 45 },
+  ]);
   const [nextVal, setNextVal] = useState(64);
   const [lastOp, setLastOp] = useState(
     validInit === "deque"
@@ -383,7 +388,8 @@ export function StackQueueViz({ initialMode = "stack" }) {
   );
 
   const pushOrEnqueue = () => {
-    setItems((s) => [...s, nextVal]);
+    const id = nextItemId.current++;
+    setItems((s) => [...s, { id, v: nextVal }]);
     setLastOp(
       mode === "stack"
         ? `Push ${nextVal} onto the stack top in O(1) time.`
@@ -393,7 +399,8 @@ export function StackQueueViz({ initialMode = "stack" }) {
   };
 
   const pushFront = () => {
-    setItems((s) => [nextVal, ...s]);
+    const id = nextItemId.current++;
+    setItems((s) => [{ id, v: nextVal }, ...s]);
     setLastOp(`Push ${nextVal} onto deque front in O(1) time.`);
     setNextVal(Math.floor(Math.random() * 89) + 10);
   };
@@ -401,11 +408,11 @@ export function StackQueueViz({ initialMode = "stack" }) {
   const popOrDequeue = () => {
     if (!items.length) return;
     if (mode === "stack") {
-      const top = items[items.length - 1];
+      const top = items[items.length - 1].v;
       setItems((s) => s.slice(0, -1));
       setLastOp(`Pop ${top} from the stack top (LIFO order).`);
     } else {
-      const front = items[0];
+      const front = items[0].v;
       setItems((s) => s.slice(1));
       setLastOp(`Pop ${front} from the ${mode === "deque" ? "deque front" : "queue front (FIFO order)"}.`);
     }
@@ -413,7 +420,7 @@ export function StackQueueViz({ initialMode = "stack" }) {
 
   const popBack = () => {
     if (!items.length) return;
-    const back = items[items.length - 1];
+    const back = items[items.length - 1].v;
     setItems((s) => s.slice(0, -1));
     setLastOp(`Pop ${back} from deque back in O(1) time.`);
   };
@@ -430,7 +437,11 @@ export function StackQueueViz({ initialMode = "stack" }) {
       activeTab={mode}
       onTab={(m) => {
         setMode(m);
-        setItems([12, 27, 45]);
+        setItems([
+          { id: nextItemId.current++, v: 12 },
+          { id: nextItemId.current++, v: 27 },
+          { id: nextItemId.current++, v: 45 },
+        ]);
         setLastOp(
           m === "stack"
             ? "Open Stack (LIFO) view."
@@ -461,43 +472,43 @@ export function StackQueueViz({ initialMode = "stack" }) {
         <div className="min-h-[140px] flex items-center justify-center">
           {mode === "stack" ? (
             <div className="flex flex-col-reverse items-center gap-1.5">
-              {items.length === 0 && <div className="text-xs font-bold text-stone-400">Empty Stack</div>}
-              {items.map((v, idx) => {
+              {items.length === 0 && <div className="text-xs font-bold text-[var(--text-muted)]">Empty Stack</div>}
+              {items.map((it, idx) => {
                 const isTop = idx === items.length - 1;
                 return (
                   <div
-                    key={idx}
+                    key={it.id}
                     className={`w-32 py-2 rounded-xl border-2 text-center font-mono text-sm font-bold transition-all ${
                       isTop
-                        ? "bg-teal-50 dark:bg-teal-950/50 border-[#00CD9C] text-teal-800 dark:text-teal-200 scale-105"
+                        ? "bg-[var(--sem-positive-soft)] border-[var(--sem-positive)] text-[var(--text-main)] scale-105"
                         : "bg-[var(--bg-subtle)] border-[var(--border-soft)] text-[var(--text-main)]"
                     }`}
                   >
-                    {v} {isTop && <span className="text-[10px] font-sans uppercase text-teal-600 dark:text-teal-300 ml-1">← top</span>}
+                    {it.v} {isTop && <span className="text-[10px] font-sans uppercase text-[var(--sem-positive)] ml-1">← top</span>}
                   </div>
                 );
               })}
             </div>
           ) : (
             <div className="flex items-center gap-2 flex-wrap justify-center">
-              {items.length === 0 && <div className="text-xs font-bold text-stone-400">{mode === "deque" ? "Empty Deque" : "Empty Queue"}</div>}
-              {items.map((v, idx) => {
+              {items.length === 0 && <div className="text-xs font-bold text-[var(--text-muted)]">{mode === "deque" ? "Empty Deque" : "Empty Queue"}</div>}
+              {items.map((it, idx) => {
                 const isFront = idx === 0;
                 const isRear = idx === items.length - 1;
                 return (
                   <div
-                    key={idx}
-                    className={`px-4 py-2.5 rounded-xl border-2 text-center font-mono text-sm font-bold ${
+                    key={it.id}
+                    className={`px-4 py-2.5 rounded-xl border-2 text-center font-mono text-sm font-bold transition-all ${
                       isFront
-                        ? "bg-amber-50 dark:bg-amber-950/50 border-[#FFC800] text-amber-800 dark:text-amber-200"
+                        ? "bg-[var(--sem-warn-soft)] border-[var(--sem-warn)] text-[var(--text-main)]"
                         : isRear
-                        ? "bg-sky-50 dark:bg-sky-950/50 border-[#1CB0F6] text-sky-800 dark:text-sky-200"
+                        ? "bg-[var(--sem-info-soft)] border-[var(--sem-info)] text-[var(--text-main)]"
                         : "bg-[var(--bg-subtle)] border-[var(--border-soft)] text-[var(--text-main)]"
                     }`}
                   >
-                    <div>{v}</div>
-                    {isFront && <div className="text-[9px] font-sans font-extrabold uppercase text-amber-600">front</div>}
-                    {isRear && !isFront && <div className="text-[9px] font-sans font-extrabold uppercase text-sky-600">{mode === "deque" ? "back" : "rear"}</div>}
+                    <div>{it.v}</div>
+                    {isFront && <div className="text-[9px] font-sans font-extrabold uppercase text-[var(--sem-warn)]">front</div>}
+                    {isRear && !isFront && <div className="text-[9px] font-sans font-extrabold uppercase text-[var(--sem-info)]">{mode === "deque" ? "back" : "rear"}</div>}
                   </div>
                 );
               })}
@@ -509,7 +520,7 @@ export function StackQueueViz({ initialMode = "stack" }) {
             <button
               type="button"
               onClick={pushFront}
-              className="duo-btn inline-flex items-center gap-1.5 rounded-xl bg-[#FF9600] text-white border-b-4 border-[#D97706] active:border-b-0 px-3.5 py-2 text-xs font-extrabold"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--sem-warn)] text-white px-3.5 py-2 text-xs font-bold transition-opacity hover:opacity-90"
             >
               <Plus size={14} /> Push Front {nextVal}
             </button>
@@ -517,7 +528,7 @@ export function StackQueueViz({ initialMode = "stack" }) {
           <button
             type="button"
             onClick={pushOrEnqueue}
-            className="duo-btn inline-flex items-center gap-1.5 rounded-xl bg-[#58CC02] text-white border-b-4 border-[#46A302] active:border-b-0 px-4 py-2 text-xs font-extrabold"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] text-white px-4 py-2 text-xs font-bold transition-opacity hover:opacity-90"
           >
             <Plus size={14} /> {mode === "stack" ? `Push ${nextVal}` : mode === "deque" ? `Push Back ${nextVal}` : `Enqueue ${nextVal}`}
           </button>
@@ -525,7 +536,7 @@ export function StackQueueViz({ initialMode = "stack" }) {
             type="button"
             disabled={!items.length}
             onClick={popOrDequeue}
-            className="duo-btn inline-flex items-center gap-1.5 rounded-xl bg-[#1CB0F6] text-white border-b-4 border-[#1899D6] active:border-b-0 px-4 py-2 text-xs font-extrabold disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-main)] px-4 py-2 text-xs font-bold hover:border-[var(--accent-primary)] disabled:opacity-40"
           >
             {mode === "stack" ? "Pop (Top)" : mode === "deque" ? "Pop Front" : "Dequeue (Front)"}
           </button>
@@ -534,7 +545,7 @@ export function StackQueueViz({ initialMode = "stack" }) {
               type="button"
               disabled={!items.length}
               onClick={popBack}
-              className="duo-btn inline-flex items-center gap-1.5 rounded-xl bg-[#CE82FF] text-white border-b-4 border-[#A560E8] active:border-b-0 px-3.5 py-2 text-xs font-extrabold disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-main)] px-3.5 py-2 text-xs font-bold hover:border-[var(--accent-primary)] disabled:opacity-40"
             >
               Pop Back
             </button>
@@ -574,12 +585,12 @@ export function LinkedListViz() {
                 <div key={nd.id} className="flex items-center gap-1.5">
                   <div className="relative flex flex-col items-center">
                     {idx === 0 && (
-                      <span className="absolute -top-5 text-[10px] font-mono font-extrabold text-[#58CC02] uppercase">
+                      <span className="absolute -top-5 text-[10px] font-mono font-extrabold text-[var(--sem-positive)] uppercase">
                         head
                       </span>
                     )}
-                    <div className="flex items-stretch rounded-xl border-2 border-[#00CD9C] overflow-hidden shadow-sm">
-                      <div className="px-3 py-2 font-mono text-sm font-bold text-stone-800 dark:text-white bg-teal-50 dark:bg-teal-950/60">
+                    <div className="flex items-stretch rounded-xl border-2 border-[var(--sem-positive)] overflow-hidden shadow-sm">
+                      <div className="px-3 py-2 font-mono text-sm font-bold text-[var(--text-main)] bg-[var(--sem-positive-soft)]">
                         {nd.v}
                       </div>
                       <div className="px-2 py-2 flex items-center bg-[var(--bg-surface)] border-l border-[var(--border-soft)] text-[var(--accent-primary-ink)] font-mono text-xs font-bold">
@@ -589,7 +600,7 @@ export function LinkedListViz() {
                   </div>
                 </div>
               ))}
-              <span className="ml-1 text-xs font-mono font-bold text-stone-400">null</span>
+              <span className="ml-1 text-xs font-mono font-bold text-[var(--text-muted)]">null</span>
             </div>
           )}
         </div>
@@ -601,7 +612,7 @@ export function LinkedListViz() {
               setNodes((ns) => [nd, ...ns]);
               setMsg(`Add ${nd.v} at head in O(1) time.`);
             }}
-            className="duo-btn rounded-xl bg-[#58CC02] text-white border-b-4 border-[#46A302] active:border-b-0 px-3 py-2 text-xs font-extrabold"
+            className="rounded-xl bg-[var(--accent-primary)] text-white px-3.5 py-2 text-xs font-bold transition-opacity hover:opacity-90"
           >
             + Head
           </button>
@@ -612,7 +623,7 @@ export function LinkedListViz() {
               setNodes((ns) => [...ns, nd]);
               setMsg(`Append ${nd.v} at tail.`);
             }}
-            className="duo-btn rounded-xl bg-[#1CB0F6] text-white border-b-4 border-[#1899D6] active:border-b-0 px-3 py-2 text-xs font-extrabold"
+            className="rounded-xl bg-[var(--cta-bg)] text-[var(--cta-text)] px-3.5 py-2 text-xs font-bold transition-opacity hover:opacity-90"
           >
             + Tail
           </button>
@@ -691,17 +702,17 @@ export function ComplexityViz() {
           ))}
         </svg>
         <div>
-          <div className="flex justify-between text-xs font-bold text-stone-600 dark:text-slate-300 mb-1">
+          <div className="flex justify-between text-xs font-bold text-[var(--text-secondary)] mb-1">
             <span>Input size n</span>
-            <span className="font-mono text-[#58CC02]">{n}</span>
+            <span className="font-mono text-[var(--accent-primary-ink)]">{n}</span>
           </div>
-          <input type="range" min="2" max={MAXX} value={n} onChange={(e) => setN(+e.target.value)} className="w-full accent-[#58CC02]" />
+          <input type="range" aria-label="Input size n" min="2" max={MAXX} value={n} onChange={(e) => setN(+e.target.value)} className="w-full accent-[var(--accent-primary)]" />
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
           {BIGO_CLASSES.map((c) => (
-            <div key={c.k} className="rounded-xl border border-stone-200 dark:border-[#2B3F4A] bg-stone-50 dark:bg-[#131F24] px-2.5 py-1.5 text-center">
+            <div key={c.k} className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-center">
               <div className="text-[11px] font-mono font-extrabold" style={{ color: c.col }}>{c.k}</div>
-              <div className="text-xs font-mono font-bold text-stone-700 dark:text-slate-200">≈{Math.max(1, Math.round(c.f(n)))}</div>
+              <div className="text-xs font-mono font-bold text-[var(--text-main)]">≈{Math.max(1, Math.round(c.f(n)))}</div>
             </div>
           ))}
         </div>

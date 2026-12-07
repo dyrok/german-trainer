@@ -178,3 +178,15 @@
   - Logging raw `pointermove` JSON forever would fill disk inside `/app/data`. Quantizing normalized `(0..1000, 0..1000)` coordinates into **`48 x 32` spatial weight buckets** per `(screen, device)` on ingest caps memory and `DATA_DIR/ux_analytics.json` at `< 500 KB` with O(1) aggregation and zero container bloat (`read_only: true` friendly).
 - **Locked P0 Mandate (`v8.2.0`)**:
   - Rust `analytics.rs` + `/api/analytics/ingest` + admin-only `/api/admin/analytics` (`GET`/`DELETE`), passive throttled `uxTracker.js`, refactored 4-tab wide Admin Studio, and Canvas Gaussian KDE Cursor & Click Heatmaps.
+
+
+---
+
+## v8.3.0 Addendum — Visual Credibility Gate Across Every Animator (`founders_agent`)
+
+- **Commercial Product Strategist ("Visuals Are Our Trust Anchor")**:
+  - Beginners pick AlgoLingo because animations make hard invariants obvious in five seconds. When Container With Most Water spills past its walls, Bloom Filter's "Absent" test triggers a False Positive, or story SVGs spit console errors, learners immediately doubt the curriculum itself. Fixing every single visualizer and story beat protects our core product moat.
+- **Systems Hacker ("Eliminate State Mutation & Uninitialized SVG Motion")**:
+  - Enforce architectural hygiene across all 26 Visual Labs + 47 Story Scenes: zero Framer Motion SVG `Expected length, "undefined"` attribute writes, zero in-place render mutations on tree objects, zero React `key={idx}` list shifting bugs, and automated multi-viewport Playwright screenshot inspection before sign-off.
+- **Locked P0 Mandate (`v8.3.0`)**:
+  - Container With Most Water SVG rewrite + Circular Kadane + Stack/Queue/Deque keys + AdvLinkedList + BST/AVL/Heap + Hashing/Graph/Bellman-Ford + Trie/UnionFind/Bloom + CppGlance/Sem3/PlacePredict/LRU/Math + all 47 Story Animations, verified live on `https://learn.neels.live`.

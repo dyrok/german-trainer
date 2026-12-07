@@ -174,23 +174,32 @@ function Chain({ items, ends = ["head", "tail"], arrow = "⇄", compact = false,
   return (
     <div className="flex items-center gap-1 min-w-max">
       <span className="h-8 px-2 rounded-md border border-dashed border-[var(--border-strong)] text-[10px] font-mono text-[var(--text-muted)] flex items-center">{ends[0]}</span>
-      {items.length === 0 && <span className="px-2 text-[11px] text-[var(--text-muted)]">empty</span>}
-      {items.map(([k, v]) => (
-        <React.Fragment key={k}>
+      {items.length === 0 ? (
+        <>
           <span className="text-xs font-mono text-[var(--text-muted)]" aria-hidden="true">{arrow}</span>
-          <motion.div
-            layout
-            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            className={`${size} rounded-lg border flex flex-col items-center justify-center bg-[var(--bg-surface)] ${
-              flash === k ? "border-[var(--accent-primary)] ring-2 ring-[var(--accent-primary-soft)]" : "border-[var(--border-strong)]"
-            }`}
-          >
-            <span className="font-mono text-sm font-medium text-[var(--text-main)] leading-none">{k}</span>
-            <span className="font-mono text-[10px] text-[var(--text-muted)] mt-0.5">{v}</span>
-          </motion.div>
-        </React.Fragment>
-      ))}
-      <span className="text-xs font-mono text-[var(--text-muted)]" aria-hidden="true">{arrow}</span>
+          <span className="px-2 text-[11px] font-mono text-[var(--text-muted)]">empty</span>
+          <span className="text-xs font-mono text-[var(--text-muted)]" aria-hidden="true">{arrow}</span>
+        </>
+      ) : (
+        <>
+          {items.map(([k, v]) => (
+            <React.Fragment key={k}>
+              <span className="text-xs font-mono text-[var(--text-muted)]" aria-hidden="true">{arrow}</span>
+              <motion.div
+                layout
+                transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                className={`${size} rounded-lg border flex flex-col items-center justify-center bg-[var(--bg-surface)] ${
+                  flash === k ? "border-[var(--accent-primary)] ring-2 ring-[var(--accent-primary-soft)]" : "border-[var(--border-strong)]"
+                }`}
+              >
+                <span className="font-mono text-sm font-medium text-[var(--text-main)] leading-none">{k}</span>
+                <span className="font-mono text-[10px] text-[var(--text-muted)] mt-0.5">{v}</span>
+              </motion.div>
+            </React.Fragment>
+          ))}
+          <span className="text-xs font-mono text-[var(--text-muted)]" aria-hidden="true">{arrow}</span>
+        </>
+      )}
       <span className="h-8 px-2 rounded-md border border-dashed border-[var(--border-strong)] text-[10px] font-mono text-[var(--text-muted)] flex items-center">{ends[1]}</span>
     </div>
   );
@@ -198,6 +207,8 @@ function Chain({ items, ends = ["head", "tail"], arrow = "⇄", compact = false,
 
 function CodeBlock({ text, label, copy = true }) {
   const [copied, setCopied] = useState(false);
+  const timerRef = React.useRef(null);
+  React.useEffect(() => () => clearTimeout(timerRef.current), []);
   const doCopy = async () => {
     try {
       await navigator.clipboard.writeText(text);
@@ -208,7 +219,8 @@ function CodeBlock({ text, label, copy = true }) {
       ta.remove();
     }
     setCopied(true);
-    setTimeout(() => setCopied(false), 1400);
+    clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => setCopied(false), 1400);
   };
   return (
     <div className="relative rounded-lg border border-[var(--border-soft)] bg-[var(--bg-subtle)] min-w-0">

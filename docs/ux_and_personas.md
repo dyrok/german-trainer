@@ -212,3 +212,15 @@
   - **Scroll Depth Funnels (`25% / 50% / 75% / 100%`)** + **Active Dwell Time** reveal whether learners drop off before reaching lesson cards or visualizer controls.
 - **De-Cluttered Admin Workflows (`AdminDashboard.jsx`)**:
   - Sub-tabs separate **AI Allowlist**, **Registered Accounts**, and **Firestore Learners** inside **Users & AI Access**, eliminating redundant scrolling while keeping CSV export, grant/revoke, pause/resume, and password resets 1 click away.
+
+
+---
+
+## v8.3.0 Addendum — Pedagogical Visual Honesty & Zero-Spoiler Stepping (`ux_agent`)
+
+- **Visual Truth in Every Animation Frame**:
+  - **Container With Most Water**: Learners always see water flat against the inner walls at `min(h[L], h[R])`, and reaching the final summary step keeps the optimal `[1, 8]` (area `49`) container visibly filled instead of wiping the stage blank.
+  - **Bloom Filter**: Fixed the inverted `"Absent"` vs `"False Alarm!"` presets and replaced the premature `Inserted words` caption on empty Frame 0 with `Inserted so far`.
+  - **Union-Find, Trie & BST**: Aligned `find(5)` Path Compression copy with a curved bypass arc clear of Node 4, revealed Trie insertions node-by-node instead of pre-drawing finished words, and fixed BST deletion status banners so deleting leaves/roots reports the real action.
+  - **SEPM & ML Visuals**: Forward Pass shows `ES..EF` without spoiling Backward Pass slacks, Equivalence Boundary testing highlights both `60` and `61`, 6-Part Prompts include `Examples`, and XOR MLP boundaries validly enclose diagonally opposing classes.
+  - **Story Playback & 390px Mobile Clarity**: Separated `prefers-reduced-motion` initialization from manual stepping, tracked actual previous steps for non-linear dot/Prev jumps, and fixed narrow mobile grid wrapping across Pie/Ratio/PlacePredict/UnionFind/Hashing views.

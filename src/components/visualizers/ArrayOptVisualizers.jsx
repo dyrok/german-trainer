@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { motion } from "framer-motion";
 import { VizShell, useFramePlayer } from "./VizShell.jsx";
 
 // ───────────────────── 1. TWO-POINTER LAB (3 MODES) ─────────────────────
@@ -74,9 +75,11 @@ function genTwoPointerFrames(mode, target) {
     R = h.length - 1,
     best = 0,
     bestPair = [0, R];
-  f.push({ h, L, R, area: 0, best: 0, bestPair, activeLine: 0, vars: { L, R, area: 0, maxArea: 0 }, msg: "Start with widest container walls L at 0 and R at 8." });
+  const initWater = Math.min(h[L], h[R]);
+  f.push({ h, L, R, water: initWater, area: (R - L) * initWater, best: 0, bestPair, activeLine: 0, vars: { L, R, width: R - L, minH: initWater, area: 0, maxArea: 0 }, msg: "Start with widest container walls L at 0 and R at 8." });
   while (L < R) {
-    const area = (R - L) * Math.min(h[L], h[R]);
+    const minH = Math.min(h[L], h[R]);
+    const area = (R - L) * minH;
     if (area > best) {
       best = area;
       bestPair = [L, R];
@@ -85,22 +88,38 @@ function genTwoPointerFrames(mode, target) {
       h,
       L,
       R,
+      water: minH,
       area,
       best,
       bestPair,
       activeLine: 3,
-      vars: { L, R, width: R - L, minH: Math.min(h[L], h[R]), area, maxArea: best },
-      msg: `Compute width ${R - L} times min wall ${Math.min(h[L], h[R])} to get area ${area}.`,
+      vars: { L, R, width: R - L, minH, area, maxArea: best },
+      msg: `Compute width ${R - L} times min wall ${minH} to get area ${area}.`,
     });
     if (h[L] < h[R]) {
       L++;
-      f.push({ h, L, R, area, best, bestPair, activeLine: 4, vars: { L, R, maxArea: best }, msg: `Left wall is shorter. Move pointer L right to ${L}.` });
+      const nw = L < R ? Math.min(h[L], h[R]) : 0;
+      f.push({ h, L, R, water: nw, area, best, bestPair, activeLine: 4, vars: { L, R, maxArea: best }, msg: `Left wall is shorter. Move pointer L right to ${L}.` });
     } else {
       R--;
-      f.push({ h, L, R, area, best, bestPair, activeLine: 4, vars: { L, R, maxArea: best }, msg: `Right wall is shorter or equal. Move pointer R left to ${R}.` });
+      const nw = L < R ? Math.min(h[L], h[R]) : 0;
+      f.push({ h, L, R, water: nw, area, best, bestPair, activeLine: 4, vars: { L, R, maxArea: best }, msg: `Right wall is shorter or equal. Move pointer R left to ${R}.` });
     }
   }
-  f.push({ h, L, R, area: best, best, bestPair, done: true, activeLine: 1, vars: { maxArea: best }, msg: `Finished. Maximum water area is ${best} between indices [${bestPair.join(", ")}].` });
+  const winWater = Math.min(h[bestPair[0]], h[bestPair[1]]);
+  f.push({
+    h,
+    L: bestPair[0],
+    R: bestPair[1],
+    water: winWater,
+    area: best,
+    best,
+    bestPair,
+    done: true,
+    activeLine: 1,
+    vars: { bestL: bestPair[0], bestR: bestPair[1], width: bestPair[1] - bestPair[0], minH: winWater, maxArea: best },
+    msg: `Finished. Maximum water area is ${best} between indices [${bestPair.join(", ")}].`,
+  });
   return f;
 }
 
@@ -123,17 +142,17 @@ export function TwoPointerViz({ initialMode = "twosum" }) {
       onTab={setMode}
       extraToolbar={
         mode === "twosum" && (
-          <div className="flex items-center gap-2 text-xs font-bold text-stone-600 dark:text-slate-300">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-[var(--text-secondary)]">
             <span>Target:</span>
             {[16, 18, 22, 26].map((t) => (
               <button
                 key={t}
                 type="button"
                 onClick={() => setTarget(t)}
-                className={`px-2.5 py-1 rounded-lg font-mono font-bold border ${
+                className={`px-2.5 py-1 rounded-lg font-mono font-bold border transition-colors ${
                   target === t
-                    ? "bg-[#58CC02] text-white border-[#46A302]"
-                    : "bg-white dark:bg-[#1B2B33] border-stone-200 dark:border-[#2B3F4A]"
+                    ? "bg-[var(--cta-bg)] text-[var(--cta-text)] border-transparent"
+                    : "bg-[var(--bg-surface)] text-[var(--text-main)] border-[var(--border-soft)] hover:border-[var(--border-strong)]"
                 }`}
               >
                 {t}
@@ -155,46 +174,209 @@ export function TwoPointerViz({ initialMode = "twosum" }) {
         </p>
       }
     >
-      {mode === "water" ? (
-        <div className="overflow-x-auto py-2">
-          <div className="relative mx-auto flex items-end justify-center gap-2 h-44 px-2">
-            {(f.h || []).map((val, idx) => {
-              const isL = f.L === idx;
-              const isR = f.R === idx;
-              const inside = !f.done && f.L != null && idx >= f.L && idx <= f.R;
-              const waterH = inside ? Math.min(f.h[f.L], f.h[f.R]) : 0;
-              return (
-                <div key={idx} className="flex flex-col items-center justify-end h-full relative w-7">
-                  <div className="text-[10px] font-mono font-bold text-stone-500 mb-0.5">{val}</div>
-                  <div className="relative w-full flex items-end justify-center" style={{ height: 120 }}>
-                    {inside && waterH > 0 && (
-                      <div
-                        className="absolute bottom-0 left-[-4px] right-[-4px] bg-sky-400/25 border-t-2 border-[#1CB0F6] pointer-events-none"
-                        style={{ height: `${(waterH / 9) * 100}%` }}
-                      />
-                    )}
-                    <div
-                      className={`w-4 rounded-t-md relative z-10 transition-all ${
-                        isL
-                          ? "bg-[#58CC02]"
-                          : isR
-                          ? "bg-[#CE82FF]"
-                          : inside
-                          ? "bg-stone-500 dark:bg-slate-400"
-                          : "bg-stone-300 dark:bg-slate-700"
-                      }`}
-                      style={{ height: `${(val / 9) * 100}%` }}
+      {mode === "water" ? (() => {
+        const arr = f.h || [];
+        const activeL = f.done && Array.isArray(f.bestPair) ? f.bestPair[0] : (f.L ?? 0);
+        const activeR = f.done && Array.isArray(f.bestPair) ? f.bestPair[1] : (f.R ?? Math.max(0, arr.length - 1));
+        const hasSpan = activeR > activeL && arr[activeL] != null && arr[activeR] != null;
+        const activeWater = hasSpan ? Math.min(arr[activeL], arr[activeR]) : 0;
+        const maxVal = Math.max(...arr, 1);
+        const BASE_Y = 154;
+        const MAX_BAR_H = 112;
+        const stepX = 42;
+        const startX = 42;
+        const barW = 18;
+        const cx = (idx) => startX + idx * stepX;
+        const xL = cx(activeL);
+        const xR = cx(activeR);
+        const waterSpanW = Math.max(0, xR - xL);
+        const waterPxH = hasSpan ? Math.max(0, (activeWater / maxVal) * MAX_BAR_H) : 0;
+        const waterTopY = BASE_Y - waterPxH;
+        const liveArea = hasSpan ? (activeR - activeL) * activeWater : 0;
+        const badgeX = Math.min(350, Math.max(70, (xL + xR) / 2));
+        const badgeY = Math.max(18, waterTopY - 12);
+        const accentFill = f.done ? "var(--sem-positive-soft)" : "var(--sem-info-soft)";
+        const accentStroke = f.done ? "var(--sem-positive)" : "var(--sem-info)";
+
+        return (
+          <div className="py-2">
+            <svg viewBox="0 0 420 198" className="w-full max-w-[440px] mx-auto block overflow-visible">
+              {/* Soft horizontal baseline */}
+              <line x1={18} y1={BASE_Y} x2={402} y2={BASE_Y} stroke="var(--border-strong)" strokeWidth="1.5" strokeLinecap="round" />
+
+              {/* Single continuous water volume trapped cleanly behind active walls L and R */}
+              {hasSpan && waterPxH > 0 && (
+                <motion.g
+                  initial={false}
+                  animate={{ x: xL, y: waterTopY }}
+                  transition={{ type: "spring", stiffness: 280, damping: 28 }}
+                >
+                  <motion.rect
+                    x={0}
+                    y={0}
+                    width={waterSpanW}
+                    height={waterPxH}
+                    rx={2}
+                    initial={false}
+                    animate={{ width: waterSpanW, height: waterPxH }}
+                    transition={{ type: "spring", stiffness: 280, damping: 28 }}
+                    fill={f.done ? "rgba(22, 163, 74, 0.22)" : "rgba(14, 165, 233, 0.22)"}
+                  />
+                  {/* Subtle water depth shimmer line */}
+                  {waterPxH > 22 && (
+                    <motion.line
+                      x1={6}
+                      y1={Math.round(waterPxH * 0.45)}
+                      x2={Math.max(6, waterSpanW - 6)}
+                      y2={Math.round(waterPxH * 0.45)}
+                      initial={false}
+                      animate={{ x2: Math.max(6, waterSpanW - 6), y1: Math.round(waterPxH * 0.45), y2: Math.round(waterPxH * 0.45) }}
+                      transition={{ type: "spring", stiffness: 280, damping: 28 }}
+                      stroke={accentStroke}
+                      strokeOpacity="0.28"
+                      strokeWidth="1"
+                      strokeDasharray="6 6"
                     />
-                  </div>
-                  <div className="h-4 text-[10px] font-mono font-extrabold text-[#1CB0F6]">
-                    {isL && isR ? "L/R" : isL ? "L" : isR ? "R" : idx}
-                  </div>
-                </div>
-              );
-            })}
+                  )}
+                  {/* Water surface meniscus strictly between L and R */}
+                  <motion.line
+                    x1={0}
+                    y1={0}
+                    x2={waterSpanW}
+                    y2={0}
+                    initial={false}
+                    animate={{ x2: waterSpanW }}
+                    transition={{ type: "spring", stiffness: 280, damping: 28 }}
+                    stroke={accentStroke}
+                    strokeWidth="2.5"
+                    strokeDasharray={f.done ? undefined : "5 3"}
+                    strokeLinecap="round"
+                  />
+                </motion.g>
+              )}
+
+              {/* Wall bars rendered over water so water stops flush at inner faces */}
+              {arr.map((val, idx) => {
+                const isL = activeL === idx;
+                const isR = activeR === idx;
+                const isBetween = idx > activeL && idx < activeR;
+                const bh = Math.max(8, (val / maxVal) * MAX_BAR_H);
+                const bx = cx(idx) - barW / 2;
+                const by = BASE_Y - bh;
+                const barFill = isL
+                  ? (f.done ? "var(--sem-positive)" : "var(--accent-primary)")
+                  : isR
+                  ? (f.done ? "var(--sem-positive)" : "var(--sem-info)")
+                  : isBetween
+                  ? "var(--text-muted)"
+                  : "var(--border-strong)";
+
+                return (
+                  <g key={idx}>
+                    <rect
+                      x={bx}
+                      y={by}
+                      width={barW}
+                      height={bh}
+                      rx={5}
+                      fill={barFill}
+                      fillOpacity={isL || isR ? 1 : isBetween ? 0.48 : 0.42}
+                    />
+                    {/* Wall height value */}
+                    <text
+                      x={cx(idx)}
+                      y={by - 6}
+                      textAnchor="middle"
+                      fontSize="10.5"
+                      fontFamily="JetBrains Mono, monospace"
+                      fontWeight={isL || isR ? "800" : "600"}
+                      fill={isL || isR ? "var(--text-main)" : "var(--text-muted)"}
+                    >
+                      {val}
+                    </text>
+                    {/* Index below baseline */}
+                    <text
+                      x={cx(idx)}
+                      y={BASE_Y + 14}
+                      textAnchor="middle"
+                      fontSize="10"
+                      fontFamily="JetBrains Mono, monospace"
+                      fontWeight="600"
+                      fill="var(--text-muted)"
+                    >
+                      {idx}
+                    </text>
+                    {/* L / R pointer badge */}
+                    {(isL || isR) && (
+                      <g transform={`translate(${cx(idx)}, ${BASE_Y + 30})`}>
+                        <rect
+                          x={isL && isR ? -15 : -11}
+                          y={-11}
+                          width={isL && isR ? 30 : 22}
+                          height={16}
+                          rx={5}
+                          fill={f.done ? "var(--sem-positive)" : isL ? "var(--accent-primary)" : "var(--sem-info)"}
+                        />
+                        <text
+                          x={0}
+                          y={0.5}
+                          textAnchor="middle"
+                          fontSize="9.5"
+                          fontFamily="JetBrains Mono, monospace"
+                          fontWeight="800"
+                          fill="#ffffff"
+                        >
+                          {isL && isR ? "L/R" : f.done ? (isL ? "L*" : "R*") : isL ? "L" : "R"}
+                        </text>
+                      </g>
+                    )}
+                  </g>
+                );
+              })}
+
+              {/* Floating area callout pill centered above water meniscus */}
+              {hasSpan && (
+                <motion.g
+                  initial={false}
+                  animate={{ x: badgeX, y: badgeY }}
+                  transition={{ type: "spring", stiffness: 280, damping: 28 }}
+                >
+                  <rect
+                    x={-54}
+                    y={-12}
+                    width={108}
+                    height={21}
+                    rx={10.5}
+                    fill="var(--bg-surface)"
+                    stroke={accentStroke}
+                    strokeWidth="1.5"
+                  />
+                  <rect
+                    x={-54}
+                    y={-12}
+                    width={108}
+                    height={21}
+                    rx={10.5}
+                    fill={accentFill}
+                    fillOpacity="0.65"
+                  />
+                  <text
+                    x={0}
+                    y={2}
+                    textAnchor="middle"
+                    fontSize="10"
+                    fontFamily="JetBrains Mono, monospace"
+                    fontWeight="800"
+                    fill="var(--text-main)"
+                  >
+                    {f.done ? `BEST ${activeR - activeL}×${activeWater}=${liveArea}` : `${activeR - activeL}×${activeWater} = ${liveArea}`}
+                  </text>
+                </motion.g>
+              )}
+            </svg>
           </div>
-        </div>
-      ) : (
+        );
+      })() : (
         <div className="flex items-center justify-center gap-2 flex-wrap py-4">
           {(f.arr || []).map((val, idx) => {
             const isA = mode === "twosum" ? f.L === idx : f.slow === idx;
@@ -202,23 +384,23 @@ export function TwoPointerViz({ initialMode = "twosum" }) {
             const hit = f.found?.includes(idx) || f.wrote === idx || (f.done && mode === "dedupe" && idx <= f.slow);
             return (
               <div key={idx} className="flex flex-col items-center gap-1">
-                <div className="h-4 text-[10px] font-mono font-extrabold">
-                  {isA && <span className="text-[#58CC02]">{mode === "twosum" ? "L" : "slow"}</span>}
+                <div className="h-4 text-[10px] font-mono font-extrabold whitespace-nowrap">
+                  {isA && <span className="text-[var(--accent-primary-ink)]">{mode === "twosum" ? "L" : "slow"}</span>}
                   {isA && isB && " "}
-                  {isB && <span className="text-[#1CB0F6]">{mode === "twosum" ? "R" : "fast"}</span>}
+                  {isB && <span className="text-[var(--sem-info)]">{mode === "twosum" ? "R" : "fast"}</span>}
                 </div>
                 <div
                   className={`w-11 h-11 rounded-xl border-2 flex items-center justify-center font-mono text-sm font-extrabold transition-all ${
                     hit
-                      ? "bg-[#58CC02] text-white border-[#46A302] scale-105"
+                      ? "bg-[var(--sem-positive)] text-white border-[var(--sem-positive)] scale-105"
                       : isA || isB
-                      ? "bg-sky-50 dark:bg-sky-950/50 text-sky-900 dark:text-sky-100 border-[#1CB0F6]"
-                      : "bg-white dark:bg-[#22343D] text-stone-700 dark:text-slate-200 border-stone-200 dark:border-[#2B3F4A]"
+                      ? "bg-[var(--sem-info-soft)] text-[var(--text-main)] border-[var(--sem-info)]"
+                      : "bg-[var(--bg-surface)] text-[var(--text-main)] border-[var(--border-soft)]"
                   }`}
                 >
                   {val}
                 </div>
-                <div className="text-[10px] font-mono text-stone-400">{idx}</div>
+                <div className="text-[10px] font-mono text-[var(--text-muted)]">{idx}</div>
               </div>
             );
           })}
@@ -407,25 +589,25 @@ export function SlidingWindowViz({ initialMode = "fixed" }) {
             const isIn = f.addIdx === idx;
             return (
               <div key={idx} className="flex flex-col items-center gap-1">
-                <div className="h-4 text-[10px] font-mono font-extrabold">
-                  {f.L === idx && <span className="text-[#58CC02]">L</span>}
+                <div className="h-4 text-[10px] font-mono font-extrabold whitespace-nowrap">
+                  {f.L === idx && <span className="text-[var(--sem-positive)]">L</span>}
                   {f.L === idx && f.R === idx && "/"}
-                  {f.R === idx && <span className="text-[#1CB0F6]">R</span>}
+                  {f.R === idx && <span className="text-[var(--sem-info)]">R</span>}
                 </div>
                 <div
                   className={`w-10 h-11 rounded-xl border-2 flex items-center justify-center font-mono text-sm font-extrabold transition-all ${
                     isOut
-                      ? "bg-rose-50 dark:bg-rose-950/50 border-[#FF4B4B] text-rose-600"
+                      ? "bg-[var(--sem-negative-soft)] border-[var(--sem-negative)] text-[var(--sem-negative)]"
                       : isIn
-                      ? "bg-[#58CC02] text-white border-[#46A302] scale-105"
+                      ? "bg-[var(--sem-positive)] text-white border-[var(--sem-positive)] scale-105"
                       : inWin
-                      ? "bg-teal-50 dark:bg-teal-950/50 border-[#00CD9C] text-teal-800 dark:text-teal-200 scale-105"
+                      ? "bg-[var(--sem-info-soft)] border-[var(--sem-info)] text-[var(--text-main)] scale-105"
                       : "bg-[var(--bg-surface)] border-[var(--border-soft)] text-[var(--text-secondary)]"
                   }`}
                 >
                   {val}
                 </div>
-                <div className="text-[10px] font-mono text-stone-400">{idx}</div>
+                <div className="text-[10px] font-mono text-[var(--text-muted)]">{idx}</div>
               </div>
             );
           })}
@@ -589,7 +771,7 @@ export function PrefixSuffixViz({ initialMode = "prefix" }) {
     >
       <div className="space-y-3 py-2 overflow-x-auto">
         <div>
-          <div className="text-[10px] font-extrabold uppercase text-stone-400 mb-1">Original arr[]</div>
+          <div className="text-[10px] font-extrabold uppercase text-[var(--text-muted)] mb-1">Original arr[]</div>
           <div className="flex gap-1.5">
             {(f.arr || []).map((v, i) => {
               const inQuery = f.qL != null && i >= f.qL && i <= f.qR;
@@ -599,14 +781,14 @@ export function PrefixSuffixViz({ initialMode = "prefix" }) {
                   key={i}
                   className={`w-10 h-10 rounded-xl border-2 flex flex-col items-center justify-center font-mono text-xs font-bold ${
                     inQuery
-                      ? "bg-[#58CC02]/20 border-[#58CC02] text-stone-900 dark:text-white"
+                      ? "bg-[var(--sem-positive-soft)] border-[var(--sem-positive)] text-[var(--text-main)]"
                       : isAct
-                      ? "bg-amber-100 dark:bg-amber-900/50 border-[#FFC800] text-amber-900 dark:text-amber-100"
+                      ? "bg-[var(--sem-warn-soft)] border-[var(--sem-warn)] text-[var(--text-main)]"
                       : "bg-[var(--bg-surface)] border-[var(--border-soft)] text-[var(--text-main)]"
                   }`}
                 >
                   <span>{v}</span>
-                  <span className="text-[8px] text-stone-400">{i}</span>
+                  <span className="text-[8px] text-[var(--text-muted)]">{i}</span>
                 </div>
               );
             })}
@@ -615,7 +797,7 @@ export function PrefixSuffixViz({ initialMode = "prefix" }) {
 
         {mode === "prefix" && f.P && (
           <div>
-            <div className="text-[10px] font-extrabold uppercase text-[#1CB0F6] mb-1">Prefix Sum P[] (1-indexed)</div>
+            <div className="text-[10px] font-extrabold uppercase text-[var(--sem-info)] mb-1">Prefix Sum P[] (1-indexed)</div>
             <div className="flex gap-1.5">
               {f.P.map((v, i) => {
                 const hi = f.ans != null && (i === f.qR + 1 || i === f.qL);
@@ -624,8 +806,8 @@ export function PrefixSuffixViz({ initialMode = "prefix" }) {
                     key={i}
                     className={`w-10 h-10 rounded-xl border-2 flex flex-col items-center justify-center font-mono text-xs font-extrabold ${
                       hi
-                        ? "bg-[#1CB0F6] text-white border-[#1899D6] scale-105"
-                        : "bg-sky-50 dark:bg-sky-950/40 border-sky-200 dark:border-sky-800 text-sky-800 dark:text-sky-200"
+                        ? "bg-[var(--sem-info)] text-white border-[var(--sem-info)] scale-105"
+                        : "bg-[var(--sem-info-soft)] border-[var(--sem-info-border)] text-[var(--text-main)]"
                     }`}
                   >
                     <span>{v}</span>
@@ -639,15 +821,15 @@ export function PrefixSuffixViz({ initialMode = "prefix" }) {
 
         {mode === "suffix" && f.S && (
           <div>
-            <div className="text-[10px] font-extrabold uppercase text-[#CE82FF] mb-1">Suffix Sum S[] (right-to-left)</div>
+            <div className="text-[10px] font-extrabold uppercase text-[var(--accent-primary-ink)] mb-1">Suffix Sum S[] (right-to-left)</div>
             <div className="flex gap-1.5">
               {f.S.map((v, i) => (
                 <div
                   key={i}
                   className={`w-10 h-10 rounded-xl border-2 flex flex-col items-center justify-center font-mono text-xs font-extrabold ${
                     f.activeIdx === i
-                      ? "bg-[#CE82FF] text-white border-[#A560E8] scale-105"
-                      : "bg-purple-50 dark:bg-purple-950/40 border-purple-200 dark:border-purple-800 text-purple-800 dark:text-purple-200"
+                      ? "bg-[var(--accent-primary)] text-white border-[var(--accent-primary)] scale-105"
+                      : "bg-[var(--accent-primary-soft)] border-[var(--border-strong)] text-[var(--text-main)]"
                   }`}
                 >
                   <span>{v ?? "-"}</span>
@@ -661,15 +843,15 @@ export function PrefixSuffixViz({ initialMode = "prefix" }) {
         {mode === "diff" && f.diff && (
           <div className="space-y-2">
             <div>
-              <div className="text-[10px] font-extrabold uppercase text-amber-600 mb-1">Difference Array diff[]</div>
+              <div className="text-[10px] font-extrabold uppercase text-[var(--sem-warn)] mb-1">Difference Array diff[]</div>
               <div className="flex gap-1.5">
                 {f.diff.map((v, i) => (
                   <div
                     key={i}
                     className={`w-10 h-10 rounded-xl border-2 flex items-center justify-center font-mono text-xs font-extrabold ${
                       i === f.qL || i === f.qR + 1
-                        ? "bg-[#FFC800] text-stone-900 border-[#E5A400]"
-                        : "bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200"
+                        ? "bg-[var(--sem-warn)] text-white border-[var(--sem-warn)]"
+                        : "bg-[var(--sem-warn-soft)] border-[var(--sem-warn-border)] text-[var(--text-main)]"
                     }`}
                   >
                     {v}
@@ -679,12 +861,12 @@ export function PrefixSuffixViz({ initialMode = "prefix" }) {
             </div>
             {f.res && (
               <div>
-                <div className="text-[10px] font-extrabold uppercase text-[#58CC02] mb-1">Reconstructed (+5 on [{qL}..{qR}])</div>
+                <div className="text-[10px] font-extrabold uppercase text-[var(--sem-positive)] mb-1">Reconstructed (+5 on [{qL}..{qR}])</div>
                 <div className="flex gap-1.5">
                   {f.res.map((v, i) => (
                     <div
                       key={i}
-                      className="w-10 h-10 rounded-xl border-2 bg-emerald-50 dark:bg-emerald-950/40 border-[#58CC02] text-emerald-800 dark:text-emerald-200 flex items-center justify-center font-mono text-xs font-extrabold"
+                      className="w-10 h-10 rounded-xl border-2 bg-[var(--sem-positive-soft)] border-[var(--sem-positive)] text-[var(--text-main)] flex items-center justify-center font-mono text-xs font-extrabold"
                     >
                       {v}
                     </div>
@@ -771,36 +953,47 @@ function genKadaneFrames(mode) {
   const total = arr.reduce((a, b) => a + b, 0);
   let maxK = arr[0],
     cMax = 0,
+    maxS = 0,
+    bestSpan = [0, 0],
     minK = arr[0],
-    cMin = 0;
+    cMin = 0,
+    minS = 0,
+    minSpan = [0, 0];
   f.push({ arr, total, activeLine: 0, vars: { total }, msg: `Add all items in circular array [${arr.join(", ")}] to get total ${total}.` });
   for (let i = 0; i < arr.length; i++) {
-    cMax = Math.max(arr[i], cMax + arr[i]);
-    maxK = Math.max(maxK, cMax);
-    cMin = Math.min(arr[i], cMin + arr[i]);
-    minK = Math.min(minK, cMin);
+    if (cMax < 0) { cMax = arr[i]; maxS = i; } else { cMax += arr[i]; }
+    if (cMax > maxK) { maxK = cMax; bestSpan = [maxS, i]; }
+    if (cMin > 0) { cMin = arr[i]; minS = i; } else { cMin += arr[i]; }
+    if (cMin < minK) { minK = cMin; minSpan = [minS, i]; }
     f.push({
       arr,
       idx: i,
       total,
       maxK,
       minK,
+      bestSpan: [...bestSpan],
+      minSpan: [...minSpan],
       activeLine: 1,
       vars: { i, maxKadane: maxK, minKadane: minK },
       msg: `Step ${i}: Best positive streak is ${maxK}. Worst negative dip is ${minK}.`,
     });
   }
-  const ans = maxK < 0 ? maxK : Math.max(maxK, total - minK);
+  const wrapAns = total - minK;
+  const useWrap = maxK >= 0 && minK < 0 && wrapAns > maxK && !(minSpan[0] === 0 && minSpan[1] === arr.length - 1);
+  const ans = maxK < 0 ? maxK : Math.max(maxK, wrapAns);
   f.push({
     arr,
     total,
     maxK,
     minK,
+    bestSpan,
+    minSpan,
+    useWrap,
     ans,
     done: true,
     activeLine: 3,
-    vars: { nonWrap: maxK, wrap: `${total} - (${minK}) = ${total - minK}`, answer: ans },
-    msg: `Subtract worst dip (${minK}) from total (${total}) to get wrap answer ${total - minK}. Final best is ${ans}.`,
+    vars: { nonWrap: maxK, wrap: `${total} - (${minK}) = ${wrapAns}`, answer: ans },
+    msg: `Subtract worst dip (${minK}) from total (${total}) to get wrap answer ${wrapAns}. Final best is ${ans}.`,
   });
   return f;
 }
@@ -833,33 +1026,54 @@ export function KadaneViz({ initialMode = "standard" }) {
         </p>
       }
     >
-      <div className="flex items-center justify-center gap-2 flex-wrap py-5">
-        {(f.arr || []).map((v, idx) => {
-          const inBest = f.done && f.bestSpan && idx >= f.bestSpan[0] && idx <= f.bestSpan[1];
-          const inCur = !f.done && f.start != null && f.idx != null && idx >= f.start && idx <= f.idx;
-          const isCur = f.idx === idx;
-          return (
-            <div key={idx} className="flex flex-col items-center gap-1">
-              {f.reset && isCur && <span className="text-[9px] font-extrabold uppercase text-[#FF4B4B]">Reset!</span>}
-              <div
-                className={`w-11 h-11 rounded-xl border-2 flex items-center justify-center font-mono text-sm font-extrabold transition-all ${
-                  inBest
-                    ? "bg-[#58CC02] text-white border-[#46A302] scale-110"
-                    : isCur
-                    ? "bg-[#1CB0F6] text-white border-[#1899D6] scale-105"
-                    : inCur
-                    ? "bg-teal-50 dark:bg-teal-950/40 border-[#00CD9C] text-teal-800 dark:text-teal-200"
-                    : v < 0
-                    ? "bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/50 text-rose-600 dark:text-rose-300"
-                    : "bg-white dark:bg-[#22343D] border-stone-200 dark:border-[#2B3F4A] text-stone-700 dark:text-slate-200"
-                }`}
-              >
-                {v}
+      <div className="space-y-2.5 py-4">
+        <div className="flex items-center justify-center gap-1.5 flex-wrap">
+          {(f.arr || []).map((v, idx) => {
+            const inWrapBest = f.done && mode === "circular" && f.useWrap && f.minSpan && (idx < f.minSpan[0] || idx > f.minSpan[1]);
+            const inDipSkip = f.done && mode === "circular" && f.useWrap && f.minSpan && idx >= f.minSpan[0] && idx <= f.minSpan[1];
+            const inBest = (f.done && mode === "standard" && f.bestSpan && idx >= f.bestSpan[0] && idx <= f.bestSpan[1])
+              || (f.done && mode === "circular" && !f.useWrap && f.bestSpan && idx >= f.bestSpan[0] && idx <= f.bestSpan[1])
+              || inWrapBest;
+            const inCur = !f.done && f.start != null && f.idx != null && idx >= f.start && idx <= f.idx;
+            const isCur = f.idx === idx;
+            return (
+              <div key={idx} className="flex flex-col items-center gap-1">
+                <div className="h-3.5 text-[9px] font-extrabold uppercase whitespace-nowrap">
+                  {f.reset && isCur ? (
+                    <span className="text-[var(--sem-negative)]">Reset</span>
+                  ) : inDipSkip ? (
+                    <span className="text-[var(--sem-negative)]">skip</span>
+                  ) : inWrapBest ? (
+                    <span className="text-[var(--sem-positive)]">wrap</span>
+                  ) : null}
+                </div>
+                <div
+                  className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl border-2 flex items-center justify-center font-mono text-xs sm:text-sm font-extrabold transition-all ${
+                    inBest
+                      ? "bg-[var(--sem-positive)] text-white border-[var(--sem-positive)] scale-105"
+                      : inDipSkip
+                      ? "border-dashed bg-[var(--sem-negative-soft)] border-[var(--sem-negative)] text-[var(--sem-negative)] opacity-80"
+                      : isCur
+                      ? "bg-[var(--sem-info)] text-white border-[var(--sem-info)] scale-105"
+                      : inCur
+                      ? "bg-[var(--sem-info-soft)] border-[var(--sem-info)] text-[var(--text-main)]"
+                      : v < 0
+                      ? "bg-[var(--sem-negative-soft)] border-[var(--sem-negative-border)] text-[var(--sem-negative)]"
+                      : "bg-[var(--bg-surface)] border-[var(--border-soft)] text-[var(--text-main)]"
+                  }`}
+                >
+                  {v}
+                </div>
+                <div className="text-[10px] font-mono text-[var(--text-muted)]">{idx}</div>
               </div>
-              <div className="text-[10px] font-mono text-stone-400">{idx}</div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
+        {f.done && mode === "circular" && f.useWrap && (
+          <div className="text-center text-[11px] font-mono text-[var(--text-secondary)]">
+            Wrap outer items ({f.total} − ({f.minK}) = <span className="font-bold text-[var(--sem-positive)]">{f.ans}</span>) beats linear max ({f.maxK})
+          </div>
+        )}
       </div>
     </VizShell>
   );

@@ -442,7 +442,7 @@ export function RenderVisualizer({ vizId, preset }) {
           </div>
         }
       >
-        <Comp initialMode={preset} />
+        <Comp key={`${vizId}:${preset || ""}`} initialMode={preset} />
       </Suspense>
     </div>
   );

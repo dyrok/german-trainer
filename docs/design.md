@@ -262,3 +262,15 @@ A clean, geometric SVG companion owl-bot with code-bracket wing motifs and 5 dis
   - Set inside a recessed **Dark Graphite stage (`#111113`)** (`aspect-[16/10]` Desktop, `aspect-[9/16]` Mobile) with subtle hairlines (`rgba(255, 255, 255, 0.08)`) rendering a clean schematic wireframe of the selected AlgoLingo screen behind the data layer.
   - **Scientific 6-Stop Thermal LUT**: Transparent -> Indigo (`#1E3A8A`) -> Cyan (`#06B6D4`) -> Emerald (`#22C55E`) -> Amber (`#F59E0B`) -> Signal Vermilion (`#EF4444`) -> Hot Gold (`#FEF08A`).
   - Supports **Clicks**, **Cursor Attention**, **Combined**, and **Rage Clicks** (crisp coral halo beacons with callout indices), optional **Scroll Depth Fold Bands**, HiDPI scaling (`devicePixelRatio`), radius/intensity sliders, and live pointer coordinate hover probes.
+
+
+---
+
+## v8.3.0 Addendum — Animation Geometry, SVG Studio Tokens & Visual Integrity (`ui_agent`)
+
+- **Container With Most Water SVG Engine (`ArrayOptVisualizers.jsx`)**:
+  - Replaced legacy per-column flex fill divs (which spilled left/right past walls, left alpha seams, and vanished on completion) with an exact SVG coordinate canvas (`viewBox="0 0 420 196"`).
+  - Draws one continuous animated water volume bounded strictly inside `[centerX(activeL), centerX(activeR)]` behind the wall bars, a dashed meniscus surface line, a high-contrast centered `width x minH = area` pill, height values above every wall, and emerald-locked winning endpoints on `done: true`.
+- **Unified Semantic Studio Tokens Across All 26 Labs & 47 Story Scenes**:
+  - Eliminated harsh legacy neon/light-only colors (`#58CC02`, `#1CB0F6`, `#CE82FF`, `#FF4B4B`, `#FFC800`, `#fff`, `#1B2B33`) in favor of `var(--bg-surface)`, `var(--bg-subtle)`, `var(--border-strong)`, `var(--accent-primary)`, and semantic tokens (`--sem-positive`, `--sem-info`, `--sem-warn`, `--sem-negative`).
+  - Added `var(--bg-surface)` rounded pill backdrops to graph edge weights and AVL Balance Factor (`BF`) tags so text never collides with lines, and locked `AnimTerminalRun` to dark graphite (`#141415`) so dark mode stays crisp.

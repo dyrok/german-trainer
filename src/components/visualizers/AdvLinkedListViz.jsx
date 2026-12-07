@@ -43,18 +43,24 @@ function genAdvLLFrames(mode) {
     const vals = [10, 20, 30, 40];
     let prev = -1,
       curr = 0;
-    const dirs = [1, 1, 1, 1]; // 1 = forward, -1 = reversed
-    f.push({ vals, prev, curr, dirs: [...dirs], activeLine: 0, vars: { prev: "null", curr: "10" }, msg: "Set prev to null. Set curr to node 10." });
+    // Explicit link states so reversal renders zero off-by-one confusion:
+    // nullLink: null -> 10 ('rev' once node 0 points back to null)
+    // links[i]: link between vals[i] and vals[i+1] ('fwd' | 'broken' | 'rev')
+    let nullLink = false;
+    const links = ["fwd", "fwd", "fwd"];
+    f.push({ vals, prev, curr, nullLink, links: [...links], activeLine: 0, vars: { prev: "null", curr: "10" }, msg: "Set prev to null. Set curr to node 10." });
     while (curr < vals.length) {
       const nxt = curr + 1;
-      f.push({ vals, prev, curr, nxt, dirs: [...dirs], activeLine: 2, vars: { prev: prev < 0 ? "null" : vals[prev], curr: vals[curr], nxt: nxt < vals.length ? vals[nxt] : "null" }, msg: `Save next node ${nxt < vals.length ? vals[nxt] : "null"} inside nxt.` });
-      dirs[curr] = -1;
-      f.push({ vals, prev, curr, nxt, dirs: [...dirs], flipped: curr, activeLine: 3, vars: { flipped: `${vals[curr]} -> ${prev < 0 ? "null" : vals[prev]}` }, msg: `Point node ${vals[curr]} backward to ${prev < 0 ? "null" : vals[prev]}.` });
+      f.push({ vals, prev, curr, nxt, nullLink, links: [...links], activeLine: 2, vars: { prev: prev < 0 ? "null" : vals[prev], curr: vals[curr], nxt: nxt < vals.length ? vals[nxt] : "null" }, msg: `Save next node ${nxt < vals.length ? vals[nxt] : "null"} inside nxt.` });
+      if (curr === 0) nullLink = true;
+      else links[curr - 1] = "rev";
+      if (curr < vals.length - 1) links[curr] = "broken";
+      f.push({ vals, prev, curr, nxt, nullLink, links: [...links], flipped: curr, activeLine: 3, vars: { flipped: `${vals[curr]} -> ${prev < 0 ? "null" : vals[prev]}` }, msg: `Point node ${vals[curr]} backward to ${prev < 0 ? "null" : vals[prev]}.` });
       prev = curr;
       curr = nxt;
-      f.push({ vals, prev, curr, dirs: [...dirs], activeLine: 4, vars: { prev: vals[prev], curr: curr < vals.length ? vals[curr] : "null" }, msg: `Move prev to ${vals[prev]}. Move curr to ${curr < vals.length ? vals[curr] : "null"}.` });
+      f.push({ vals, prev, curr, nullLink, links: [...links], activeLine: 4, vars: { prev: vals[prev], curr: curr < vals.length ? vals[curr] : "null" }, msg: `Move prev to ${vals[prev]}. Move curr to ${curr < vals.length ? vals[curr] : "null"}.` });
     }
-    f.push({ vals, prev, curr, dirs: [...dirs], done: true, activeLine: 1, vars: { newHead: "40" }, msg: "List reversed. New head sits on node 40." });
+    f.push({ vals, prev, curr, nullLink, links: [...links], done: true, activeLine: 1, vars: { newHead: "40" }, msg: "List reversed. New head sits on node 40." });
     return f;
   }
 
@@ -167,6 +173,7 @@ function genAdvLLFrames(mode) {
     vals: ["D", 10, 20, 40],
     slow,
     deleted: 30,
+    done: true,
     activeLine: 3,
     vars: { removed: 30 },
     msg: "Set node 20 next pointer to 40. Target 30 is removed in one pass.",
@@ -174,8 +181,11 @@ function genAdvLLFrames(mode) {
   return f;
 }
 
+const VALID_ADVLL_MODES = new Set(["floyd", "reverse", "kgroup", "merge", "fastslow"]);
+
 export function AdvLinkedListViz({ initialMode = "floyd" }) {
-  const [mode, setMode] = useState(initialMode);
+  const safeInit = VALID_ADVLL_MODES.has(initialMode) ? initialMode : "floyd";
+  const [mode, setMode] = useState(safeInit);
   const player = useFramePlayer(() => genAdvLLFrames(mode), [mode]);
   const f = player.frame;
 
@@ -231,11 +241,11 @@ export function AdvLinkedListViz({ initialMode = "floyd" }) {
               </div>
             </div>
           ))}
-          <div className="flex items-center gap-2 overflow-x-auto pt-2 border-t border-stone-200 dark:border-[#2B3F4A]">
-            <span className="w-14 font-extrabold text-[#58CC02] shrink-0">Merged</span>
+          <div className="flex items-center gap-2 overflow-x-auto pt-2 border-t border-[var(--border-soft)]">
+            <span className="w-14 font-extrabold text-[var(--sem-positive)] shrink-0">Merged</span>
             <div className="flex items-center gap-1.5">
               {(f.merged || []).map((v, idx) => (
-                <div key={idx} className="px-3 py-1.5 rounded-xl bg-[#58CC02] text-white font-mono font-bold">
+                <div key={idx} className="px-3 py-1.5 rounded-xl bg-[var(--sem-positive)] text-white font-mono font-bold">
                   {v}
                 </div>
               ))}
@@ -244,33 +254,60 @@ export function AdvLinkedListViz({ initialMode = "floyd" }) {
         </div>
       ) : mode === "floyd" ? (
         <div className="overflow-x-auto py-2">
-          <svg viewBox="0 0 380 120" className="w-full max-w-[380px] mx-auto overflow-visible">
-            {/* Cycle back-edge from node 4 (x=320) to node 2 (x=180) */}
+          <svg viewBox="0 0 412 122" className="w-full max-w-[412px] mx-auto block overflow-visible">
+            <defs>
+              <marker id="advll-fwd" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                <path d="M 0 1 L 7 4 L 0 7 z" fill="var(--border-strong)" />
+              </marker>
+              <marker id="advll-cyc-info" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                <path d="M 0 1 L 7 4 L 0 7 z" fill="var(--sem-info)" />
+              </marker>
+              <marker id="advll-cyc-hit" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                <path d="M 0 1 L 7 4 L 0 7 z" fill="var(--sem-negative)" />
+              </marker>
+            </defs>
+            {/* Cycle back-edge from node 4 (x=320) cleanly touching node 2 bottom (x=180, y=64) */}
             {!f.loopBroken && (
               <path
-                d="M 320 62 C 320 108, 180 108, 180 68"
+                d="M 320 64 C 320 110, 180 110, 180 65"
                 fill="none"
-                stroke={f.met ? "#FF4B4B" : "#1CB0F6"}
+                stroke={f.met ? "var(--sem-negative)" : "var(--sem-info)"}
                 strokeWidth="2.5"
                 strokeDasharray={f.phase2 ? "4 3" : "none"}
+                markerEnd={f.met ? "url(#advll-cyc-hit)" : "url(#advll-cyc-info)"}
               />
             )}
             {(f.vals || []).map((v, idx) => {
               const x = 40 + idx * 70;
               const isSlow = f.slow === idx;
               const isFast = f.fast === idx;
+              const nodeFill = isSlow && isFast
+                ? "var(--sem-negative)"
+                : isSlow
+                ? "var(--sem-positive)"
+                : isFast
+                ? "var(--sem-info)"
+                : "var(--bg-surface)";
               return (
                 <g key={idx}>
                   {idx < f.vals.length - 1 && (
-                    <line x1={x + 20} y1="44" x2={x + 50} y2="44" stroke="#94a3b8" strokeWidth="2.5" />
+                    <line
+                      x1={x + 21}
+                      y1="44"
+                      x2={x + 48}
+                      y2="44"
+                      stroke="var(--border-strong)"
+                      strokeWidth="2.2"
+                      markerEnd="url(#advll-fwd)"
+                    />
                   )}
                   <circle
                     cx={x}
                     cy="44"
                     r="20"
-                    fill={isSlow && isFast ? "#FF4B4B" : isSlow ? "#58CC02" : isFast ? "#1CB0F6" : "#fff"}
-                    stroke={idx === 2 && !f.loopBroken ? "#FFC800" : "#00CD9C"}
-                    strokeWidth="3"
+                    fill={nodeFill}
+                    stroke={idx === 2 && !f.loopBroken ? "var(--sem-warn)" : "var(--sem-positive)"}
+                    strokeWidth="2.8"
                   />
                   <text
                     x={x}
@@ -279,12 +316,20 @@ export function AdvLinkedListViz({ initialMode = "floyd" }) {
                     fontSize="12"
                     fontFamily="JetBrains Mono, monospace"
                     fontWeight="700"
-                    fill={isSlow || isFast ? "#fff" : "#1f2937"}
+                    fill={isSlow || isFast ? "#ffffff" : "var(--text-main)"}
                   >
                     {v}
                   </text>
                   {(isSlow || isFast) && (
-                    <text x={x} y="16" textAnchor="middle" fontSize="10" fontFamily="JetBrains Mono, monospace" fontWeight="800" fill={isSlow ? "#58CC02" : "#1CB0F6"}>
+                    <text
+                      x={x}
+                      y="16"
+                      textAnchor="middle"
+                      fontSize="10"
+                      fontFamily="JetBrains Mono, monospace"
+                      fontWeight="800"
+                      fill={isSlow && isFast ? "var(--sem-negative)" : isSlow ? "var(--sem-positive)" : "var(--sem-info)"}
+                    >
                       {isSlow && isFast ? "S/F" : isSlow ? "slow" : "fast"}
                     </text>
                   )}
@@ -292,33 +337,53 @@ export function AdvLinkedListViz({ initialMode = "floyd" }) {
               );
             })}
             {f.loopBroken && (
-              <text x="355" y="48" fontSize="11" fontFamily="JetBrains Mono, monospace" fontWeight="700" fill="#58CC02">
+              <text x="348" y="48" fontSize="11" fontFamily="JetBrains Mono, monospace" fontWeight="700" fill="var(--sem-positive)">
                 → null
               </text>
             )}
           </svg>
         </div>
       ) : (
-        <div className="overflow-x-auto py-5 flex items-center justify-center gap-2">
+        <div className="overflow-x-auto py-5 flex items-center justify-center gap-1.5">
+          {mode === "reverse" && (
+            <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex flex-col items-center gap-1">
+                <div className="h-4" />
+                <div className="px-2.5 py-2 rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[11px] font-mono font-bold text-[var(--text-muted)]">
+                  null
+                </div>
+              </div>
+              {f.nullLink && (
+                <span className="font-mono text-base font-extrabold text-[var(--sem-positive)] mt-4">←</span>
+              )}
+            </div>
+          )}
           {(f.vals || []).map((v, idx) => {
             const isPrev = f.prev === idx;
             const isCurr = f.curr === idx || f.slow === idx;
             const isNxt = f.nxt === idx || f.fast === idx;
-            const revArrow = f.dirs && f.dirs[idx] === -1;
+            const bothSF = mode === "fastslow" && f.slow === idx && f.fast === idx;
+            const linkKind = mode === "reverse" && f.links ? f.links[idx] : "fwd";
             return (
-              <div key={idx} className="flex items-center gap-1.5">
+              <div key={idx} className="flex items-center gap-1.5 shrink-0">
                 <div className="flex flex-col items-center gap-1">
-                  <div className="h-4 text-[10px] font-mono font-extrabold">
-                    {isPrev && <span className="text-amber-500">prev </span>}
-                    {isCurr && <span className="text-[#58CC02]">{mode === "fastslow" ? "slow" : "curr"} </span>}
-                    {isNxt && <span className="text-[#1CB0F6]">{mode === "fastslow" ? "fast" : "nxt"}</span>}
+                  <div className="h-4 text-[10px] font-mono font-extrabold whitespace-nowrap">
+                    {bothSF ? (
+                      <span className="text-[var(--sem-info)]">S/F</span>
+                    ) : (
+                      <>
+                        {isPrev && <span className="text-[var(--sem-warn)]">prev </span>}
+                        {isCurr && <span className="text-[var(--sem-positive)]">{mode === "fastslow" ? "slow" : "curr"} </span>}
+                        {isNxt && <span className="text-[var(--sem-info)]">{mode === "fastslow" ? "fast" : "nxt"}</span>}
+                      </>
+                    )}
                   </div>
                   <div
                     className={`px-3.5 py-2 rounded-xl border-2 font-mono text-sm font-extrabold ${
                       f.doneIdx?.includes(idx) || f.done
                         ? "bg-[var(--sem-positive)] text-white border-[var(--sem-positive)]"
                         : isCurr
-                        ? "bg-[var(--sem-info-soft)] border-[var(--sem-info)] text-[var(--sem-info)]"
+                        ? "bg-[var(--sem-info-soft)] border-[var(--sem-info)] text-[var(--text-main)]"
                         : "bg-[var(--bg-surface)] border-[var(--border-soft)] text-[var(--text-main)]"
                     }`}
                   >
@@ -326,13 +391,36 @@ export function AdvLinkedListViz({ initialMode = "floyd" }) {
                   </div>
                 </div>
                 {idx < (f.vals || []).length - 1 && (
-                  <span className={`font-mono text-base font-extrabold ${revArrow ? "text-[#58CC02]" : "text-stone-400"}`}>
-                    {revArrow ? "←" : "→"}
+                  <span
+                    className={`font-mono text-base font-extrabold mt-4 ${
+                      linkKind === "rev"
+                        ? "text-[var(--sem-positive)]"
+                        : linkKind === "broken"
+                        ? "text-[var(--sem-negative)]"
+                        : "text-[var(--text-muted)]"
+                    }`}
+                  >
+                    {linkKind === "rev" ? "←" : linkKind === "broken" ? "×" : "→"}
                   </span>
                 )}
               </div>
             );
           })}
+          {(mode === "fastslow" || (mode === "reverse" && !f.done && f.flipped !== f.vals.length - 1 && (f.prev ?? -1) < f.vals.length - 1)) && (
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="font-mono text-base font-extrabold text-[var(--text-muted)] mt-4">→</span>
+              <div className="flex flex-col items-center gap-1">
+                <div className="h-4 text-[10px] font-mono font-extrabold whitespace-nowrap">
+                  {mode === "fastslow" && f.fast >= (f.vals || []).length && (
+                    <span className="text-[var(--sem-info)]">fast</span>
+                  )}
+                </div>
+                <div className="px-2.5 py-2 rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[11px] font-mono font-bold text-[var(--text-muted)]">
+                  null
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </VizShell>

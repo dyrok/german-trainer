@@ -33,7 +33,7 @@ function AnimPpMission() {
     "3. Outputs Placed / Not Placed + estimated probability",
     "4. Pattern estimate only — never a guarantee",
   ];
-  const gaugeProgress = step >= 2 ? 1 : step === 1 ? 0.45 : 0.08;
+  const gaugeProgress = step >= 2 ? 0.94 : step === 1 ? 0.48 : 0.08;
   return (
     <AnimStage label="Looping animation of 12 student clues entering PlacePredict and sweeping the placement probability gauge" step={step} total={4} beatText={beats[step]}>
       {/* Student Profile Card sliding subtly toward model */}
@@ -51,9 +51,11 @@ function AnimPpMission() {
       {/* Moving data pulse dot along arrow */}
       <line x1="166" y1="96" x2="236" y2="96" stroke={SC.line} strokeWidth="2" strokeDasharray="4 4" />
       <motion.circle
+        cx={172}
         cy="96"
         r="5.5"
         fill={SC.accent}
+        initial={{ cx: 172, opacity: 1 }}
         animate={{ cx: step === 0 ? 172 : step === 1 ? 204 : 234, opacity: step === 3 ? 0.3 : 1 }}
         transition={STORY_TRANS}
       />
@@ -154,17 +156,17 @@ function AnimPpSalaryTrap() {
       <motion.line
         x1="138" y1="30" x2="138" y2="168"
         stroke={SC.accent} strokeWidth="2.4" strokeLinecap="round"
+        initial={{ pathLength: 0, opacity: 0 }}
         animate={{ pathLength: dropped ? 1 : 0, opacity: dropped ? 0.85 : 0 }}
         transition={STORY_TRANS}
       />
 
       {/* Right Verdict Card */}
-      <motion.rect
+      <rect
         x="302" y="28" width="120" height="138" rx="12"
         fill={step === 1 ? SC.accentSoft : step >= 3 ? SC.greenSoft : SC.paper}
         stroke={step === 1 ? SC.accent : step >= 2 ? SC.green : SC.line}
         strokeWidth="1.8"
-        transition={STORY_TRANS}
       />
       <text x="362" y="64" textAnchor="middle" fill={step === 1 ? SC.accent : SC.green} fontSize="10.5" fontFamily={FONT} fontWeight="600">
         {step === 0 ? "67 Blanks" : step === 1 ? "Data Leakage" : step === 2 ? "Dropped" : "Honest Data"}
@@ -200,7 +202,8 @@ function AnimPpEda() {
       <text x="116" y="38" textAnchor="middle" fill={SC.ink} fontSize="10.5" fontFamily={FONT} fontWeight="600">Avg 10th Marks</text>
       {/* Not Placed 57.5% */}
       <motion.rect
-        x="48" width="48" rx="6" fill={SC.fill} stroke={SC.muted} strokeWidth="1.5"
+        x="48" y={0} width="48" height={2} rx="6" fill={SC.fill} stroke={SC.muted} strokeWidth="1.5"
+        initial={{ y: 146, height: 2 }}
         animate={{ y: grow10 ? 96 : 146, height: grow10 ? 52 : 2 }}
         transition={STORY_TRANS}
       />
@@ -209,7 +212,8 @@ function AnimPpEda() {
 
       {/* Placed 71.7% */}
       <motion.rect
-        x="128" width="48" rx="6" fill={SC.greenSoft} stroke={SC.green} strokeWidth="1.8"
+        x="128" y={0} width="48" height={2} rx="6" fill={SC.greenSoft} stroke={SC.green} strokeWidth="1.8"
+        initial={{ y: 146, height: 2 }}
         animate={{ y: grow10 ? 64 : 146, height: grow10 ? 84 : 2 }}
         transition={STORY_TRANS}
       />
@@ -223,8 +227,9 @@ function AnimPpEda() {
       <text x="246" y="64" fill={SC.ink} fontSize="10" fontFamily={FONT} fontWeight="600">Mkt&amp;Fin (95/120)</text>
       <rect x="246" y="70" width="156" height="22" rx="6" fill={SC.fill} />
       <motion.rect
-        x="246" y="70" height="22" rx="6" fill={SC.accentSoft} stroke={SC.accent} strokeWidth="1.5"
-        animate={{ width: growTrack ? 124 : 16 }}
+        x="246" y="70" width={16} height="22" rx="6" fill={SC.accentSoft} stroke={SC.accent} strokeWidth="1.5"
+        initial={{ width: 16 }}
+        animate={{ width: growTrack ? 108 : 16 }}
         transition={STORY_TRANS}
       />
       <text x="396" y="85" textAnchor="end" fill={SC.accent} fontSize="10" fontFamily={MONO} fontWeight="600">79.2%</text>
@@ -232,8 +237,9 @@ function AnimPpEda() {
       <text x="246" y="114" fill={SC.ink} fontSize="10" fontFamily={FONT} fontWeight="600">Mkt&amp;HR (53/95)</text>
       <rect x="246" y="120" width="156" height="22" rx="6" fill={SC.fill} />
       <motion.rect
-        x="246" y="120" height="22" rx="6" fill={SC.blueSoft} stroke={SC.blue} strokeWidth="1.5"
-        animate={{ width: growTrack ? 87 : 16 }}
+        x="246" y="120" width={16} height="22" rx="6" fill={SC.blueSoft} stroke={SC.blue} strokeWidth="1.5"
+        initial={{ width: 16 }}
+        animate={{ width: growTrack ? 80 : 16 }}
         transition={STORY_TRANS}
       />
       <text x="396" y="135" textAnchor="end" fill={SC.blue} fontSize="10" fontFamily={MONO} fontWeight="600">55.8%</text>
@@ -263,7 +269,7 @@ function AnimPpPipeline() {
       </text>
 
       {/* StandardScaler box */}
-      <motion.rect
+      <rect
         x="32" y="54" width="116" height="84" rx="9"
         fill={step === 1 ? SC.blueSoft : SC.fill}
         stroke={step === 1 ? SC.blue : SC.line}
@@ -271,10 +277,10 @@ function AnimPpPipeline() {
       />
       <text x="90" y="75" textAnchor="middle" fill={SC.blue} fontSize="10" fontFamily={FONT} fontWeight="600">StandardScaler</text>
       <text x="90" y="96" textAnchor="middle" fill={SC.ink} fontSize="9.5" fontFamily={MONO}>5 percentages</text>
-      <motion.rect x="48" y="110" height="8" rx="4" fill={SC.blue} animate={{ width: step >= 1 ? 84 : 24 }} transition={STORY_TRANS} />
+      <motion.rect x="48" y="110" width={24} height="8" rx="4" fill={SC.blue} initial={{ width: 24 }} animate={{ width: step >= 1 ? 84 : 24 }} transition={STORY_TRANS} />
 
       {/* OneHotEncoder switches */}
-      <motion.rect
+      <rect
         x="164" y="54" width="118" height="84" rx="9"
         fill={step === 2 ? SC.amberSoft : SC.fill}
         stroke={step === 2 ? SC.amber : SC.line}
@@ -338,8 +344,9 @@ function AnimPpThreeModels() {
             </text>
             <rect x="38" y={y + 17} width="216" height="14" rx="5" fill={SC.fill} />
             <motion.rect
-              x="38" y={y + 17} height="14" rx="5"
+              x="38" y={y + 17} width={12} height="14" rx="5"
               fill={m.col}
+              initial={{ width: 12 }}
               animate={{ width: m.show ? m.w : 12 }}
               transition={{ duration: 0.6, ease: STORY_EASE }}
             />
@@ -462,8 +469,9 @@ function AnimPpImportance() {
             <text x="34" y={y + 13} fill={SC.ink} fontSize="10" fontFamily={FONT} fontWeight={b.top ? "600" : "400"}>{b.lbl}</text>
             <rect x="142" y={y + 3} width="212" height="13" rx="4" fill={SC.fill} />
             <motion.rect
-              x="142" y={y + 3} height="13" rx="4"
+              x="142" y={y + 3} width={10} height="13" rx="4"
               fill={b.top ? SC.accent : SC.blue}
+              initial={{ width: 10 }}
               animate={{ width: b.show ? b.w : 10 }}
               transition={{ duration: 0.55, ease: STORY_EASE }}
             />
@@ -505,7 +513,7 @@ function AnimPpGenderAudit() {
             <text x="36" y={y + 8} fill={SC.muted} fontSize="9.5" fontFamily={FONT}>{m.lbl}</text>
             <text x="240" y={y + 8} textAnchor="end" fill={m.col} fontSize="10" fontFamily={MONO} fontWeight="600">{m.val}</text>
             <rect x="36" y={y + 13} width="204" height="10" rx="4" fill={SC.fill} />
-            <motion.rect x="36" y={y + 13} height="10" rx="4" fill={m.col} animate={{ width: m.w }} transition={STORY_TRANS} />
+            <motion.rect x="36" y={y + 13} width={m.w} height="10" rx="4" fill={m.col} initial={false} animate={{ width: m.w }} transition={STORY_TRANS} />
           </g>
         );
       })}
@@ -544,7 +552,7 @@ function AnimPpPklToApp() {
 
       {/* Track + Gliding .pkl Suitcase */}
       <line x1="138" y1="96" x2="238" y2="96" stroke={SC.line} strokeWidth="2" strokeDasharray="4 4" />
-      <motion.g animate={{ x: step === 0 ? 140 : step === 1 ? 164 : 186 }} transition={{ duration: 0.6, ease: STORY_EASE }}>
+      <motion.g initial={false} animate={{ x: step === 0 ? 140 : step === 1 ? 164 : 186 }} transition={{ duration: 0.6, ease: STORY_EASE }}>
         <rect x="0" y="76" width="50" height="38" rx="7" fill={SC.amberSoft} stroke={SC.amber} strokeWidth="1.8" />
         <text x="25" y="99" textAnchor="middle" fill={SC.ink} fontSize="9" fontFamily={MONO} fontWeight="600">.pkl</text>
       </motion.g>
@@ -555,7 +563,7 @@ function AnimPpPklToApp() {
       <text x="332" y="40" textAnchor="middle" fill={SC.muted} fontSize="8.5" fontFamily={MONO}>placepredicter.streamlit.app</text>
       <text x="332" y="68" textAnchor="middle" fill={SC.ink} fontSize="10.5" fontFamily={FONT} fontWeight="600">app.py · Cached</text>
       <rect x="260" y="80" width="144" height="16" rx="5" fill={SC.fill} />
-      <motion.rect x="260" y="80" height="16" rx="5" fill={SC.green} animate={{ width: step >= 3 ? 134 : step === 2 ? 64 : 14 }} transition={STORY_TRANS} />
+      <motion.rect x="260" y="80" width={14} height="16" rx="5" fill={SC.green} initial={{ width: 14 }} animate={{ width: step >= 3 ? 134 : step === 2 ? 64 : 14 }} transition={STORY_TRANS} />
       <text x="332" y="122" textAnchor="middle" fill={step >= 3 ? SC.green : SC.muted} fontSize="12" fontFamily={MONO} fontWeight="600">
         {step >= 3 ? "94.0% Placed" : step === 2 ? "Predicting..." : "Waiting..."}
       </text>
@@ -589,7 +597,7 @@ function AnimPpVivaDemo() {
           <text x="32" y={62 + i * 32} fill={SC.muted} fontSize="9.5" fontFamily={FONT}>{s.lbl}</text>
           <text x="218" y={62 + i * 32} textAnchor="end" fill={SC.ink} fontSize="9.5" fontFamily={MONO} fontWeight="600">{s.val}</text>
           <rect x="32" y={68 + i * 32} width="186" height="9" rx="4" fill={SC.fill} />
-          <motion.rect x="32" y={68 + i * 32} height="9" rx="4" fill={strong ? SC.green : SC.amber} animate={{ width: s.w }} transition={STORY_TRANS} />
+          <motion.rect x="32" y={68 + i * 32} width={s.w} height="9" rx="4" fill={strong ? SC.green : SC.amber} initial={false} animate={{ width: s.w }} transition={STORY_TRANS} />
         </g>
       ))}
       <text x="125" y="164" textAnchor="middle" fill={SC.ink} fontSize="9.5" fontFamily={MONO}>
@@ -603,7 +611,7 @@ function AnimPpVivaDemo() {
         {strong ? "94%" : "23%"}
       </text>
       <rect x="266" y="106" width="136" height="10" rx="5" fill={SC.paper} />
-      <motion.rect x="266" y="106" height="10" rx="5" fill={strong ? SC.green : SC.amber} animate={{ width: strong ? 128 : 34 }} transition={STORY_TRANS} />
+      <motion.rect x="266" y="106" width={128} height="10" rx="5" fill={strong ? SC.green : SC.amber} initial={false} animate={{ width: strong ? 128 : 34 }} transition={STORY_TRANS} />
       <text x="334" y="142" textAnchor="middle" fill={SC.ink} fontSize="11" fontFamily={FONT} fontWeight="600">
         {strong ? "Likely Placed" : "Not Likely Placed"}
       </text>

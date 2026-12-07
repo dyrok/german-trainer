@@ -290,3 +290,16 @@ Rather than brittle imperative `setTimeout` cascades that cannot rewind, every v
   - Passive `pointermove` (`140ms` throttle + `14px` deadband), `click` (resolving semantic label while redacting input/textarea contents), client-side **Rage Click** (`>= 3` clicks within `750ms` & `36px` radius) and **Dead Click** detection, `scroll` (`25/50/75/100%` milestones), active `dwell` timing, `5s` batched fetch with `keepalive`, and `navigator.sendBeacon` on `pagehide`.
 - **Admin UI Architecture (`src/components/admin/*`)**:
   - Modularized across `AdminDashboard.jsx`, `UxHeatmapCanvas.jsx` (offscreen alpha accumulation + 256-entry thermal pixel LUT + HiDPI DPR scaling + schematic view wireframes), `AdminUxOverview.jsx`, `AdminUsersPanel.jsx`, and `AdminSystemPanel.jsx`, lazy-loaded exclusively on admin visits.
+
+
+---
+
+## v8.3.0 Addendum — SVG Motion Invariants, Pure Layouts & Visualizer Contracts (`tech_lead_agent`)
+
+- **Framer Motion SVG Initialization Invariant (`StoryIllustrations.jsx`, `StoryAnimPlacePredict.jsx`, `StoryAnimLRU.jsx`)**:
+  - Every `<motion.circle>`, `<motion.rect>`, `<motion.line>`, and `<motion.path>` animating SVG geometry attributes (`cx`, `cy`, `r`, `width`, `height`, `x1`, `y1`, `x2`, `y2`, `pathLength`, `d`) MUST provide both static numeric fallback props (`x={0} y={0}` for transform-based `<motion.rect>`) AND explicit `initial` (or `initial={false}`), guaranteeing zero `"undefined"` / `"nullpx"` DOM writes on frame 0.
+- **Pure Coordinates & Deterministic State (`TreeHeapVisualizers.jsx`, `storyAnimBase.jsx`, `VisualizerRegistry.jsx`)**:
+  - `layoutBinaryTree` returns an immutable `Map` of `{ x, y }` positions rather than mutating `_x`/`_y` onto React state or module constants.
+  - `TreeTraversalBSTViz.deleteKey` computes the next BST root & deletion banner synchronously prior to `setRoot`, preserving Case-3 two-child narration across recursion.
+  - `storyAnimBase.jsx` parses `reducedStep = 0` cleanly without `0 || fallback` coercion and initializes reduced-motion snapshots only on mount/metadata change; LRU multi-slot scenes (`AnimFridgeRoommates`, `AnimSofaTrace`, `AnimTrayRackWaiter`) diff against `prevStepRef` instead of `(step - 1 + N) % N`.
+  - `VisualizerRegistry.jsx` keys `<Comp key={`${vizId}:${preset || ""}`} />` so preset jumps reset `initialMode` reliably.

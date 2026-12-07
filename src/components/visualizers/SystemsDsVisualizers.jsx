@@ -69,11 +69,70 @@ function layoutTrie(root) {
   return { nodes, edges, posMap, width: maxX, height: maxY };
 }
 
+function cloneTrieNode(n) {
+  const ch = {};
+  for (const k of Object.keys(n.children)) ch[k] = cloneTrieNode(n.children[k]);
+  return { id: n.id, ch: n.ch, children: ch, isEnd: n.isEnd };
+}
+
 function genTrieFrames(mode, words, query) {
   const cleanWord = (query || "car").toLowerCase().replace(/[^a-z]/g, "").slice(0, 7) || "car";
-  const allWords = mode === "insert" && !words.includes(cleanWord) ? [...words, cleanWord] : words;
-  const root = buildTrieTree(allWords);
   const frames = [];
+
+  if (mode === "insert") {
+    // Progressive insertion: start WITHOUT target's newly inserted nodes (unless already present from base)
+    const baseWords = words.filter((w) => w !== cleanWord);
+    const root = buildTrieTree(baseWords);
+    let idSeq = 100;
+    const path = ["root"];
+    let cur = root;
+
+    frames.push({
+      root: cloneTrieNode(root),
+      path: [...path],
+      fail: false,
+      found: false,
+      activeLine: 0,
+      vars: { query: cleanWord, mode, step: "root" },
+      msg: `Start at root to insert "${cleanWord}".`,
+    });
+
+    for (let i = 0; i < cleanWord.length; i++) {
+      const c = cleanWord[i];
+      const created = !cur.children[c];
+      if (created) {
+        idSeq++;
+        cur.children[c] = { id: `${cur.id}-${c}-${idSeq}`, ch: c, children: {}, isEnd: false };
+      }
+      cur = cur.children[c];
+      path.push(cur.id);
+      frames.push({
+        root: cloneTrieNode(root),
+        path: [...path],
+        fail: false,
+        found: false,
+        activeLine: created ? 2 : 3,
+        vars: { char: c, prefix: cleanWord.slice(0, i + 1), created },
+        msg: created
+          ? `Create new TrieNode('${c}') under "${cleanWord.slice(0, i) || "*"}"!`
+          : `Reuse existing branch '${c}' (prefix "${cleanWord.slice(0, i + 1)}").`,
+      });
+    }
+
+    cur.isEnd = true;
+    frames.push({
+      root: cloneTrieNode(root),
+      path: [...path],
+      fail: false,
+      found: true,
+      activeLine: 4,
+      vars: { word: cleanWord, isEnd: true, match: true },
+      msg: `Mark terminal node isEnd = true for "${cleanWord}".`,
+    });
+    return frames;
+  }
+
+  const root = buildTrieTree(words);
   const path = ["root"];
   let cur = root;
 
@@ -84,7 +143,7 @@ function genTrieFrames(mode, words, query) {
     found: false,
     activeLine: 0,
     vars: { query: cleanWord, mode, step: "root" },
-    msg: `Start at root to ${mode === "insert" ? "insert" : "trace"} "${cleanWord}".`,
+    msg: `Start at root to trace "${cleanWord}".`,
   });
 
   for (let i = 0; i < cleanWord.length; i++) {
@@ -115,7 +174,7 @@ function genTrieFrames(mode, words, query) {
     });
   }
 
-  const ok = mode === "prefix" ? true : mode === "insert" ? true : cur.isEnd;
+  const ok = mode === "prefix" ? true : cur.isEnd;
   frames.push({
     root,
     path: [...path],
@@ -123,24 +182,23 @@ function genTrieFrames(mode, words, query) {
     found: ok,
     activeLine: 4,
     vars: { word: cleanWord, isEnd: cur.isEnd, match: ok },
-    msg:
-      mode === "insert"
-        ? `Mark terminal node isEnd = true for "${cleanWord}".`
-        : ok
-        ? mode === "prefix"
-          ? `Prefix "${cleanWord}" exists in O(L) steps!`
-          : `Exact word "${cleanWord}" found (isEnd = true)!`
-        : `Prefix "${cleanWord}" exists, but isEnd is false — not a complete word!`,
+    msg: ok
+      ? mode === "prefix"
+        ? `Prefix "${cleanWord}" exists in O(L) steps!`
+        : `Exact word "${cleanWord}" found (isEnd = true)!`
+      : `Prefix "${cleanWord}" exists, but isEnd is false — not a complete word!`,
   });
 
   return frames;
 }
 
 export function TrieViz({ initialMode = "search" }) {
-  const [mode, setMode] = useState(initialMode === "insert" || initialMode === "prefix" ? initialMode : "search");
+  const initM = initialMode === "insert" || initialMode === "prefix" ? initialMode : "search";
+  const [mode, setMode] = useState(initM);
   const [words, setWords] = useState(["cat", "car", "card", "dog"]);
-  const [query, setQuery] = useState("car");
-  const [inp, setInp] = useState("cart");
+  const [query, setQuery] = useState(initM === "insert" ? "cart" : "car");
+  const [inp, setInp] = useState(initM === "insert" ? "cart" : "car");
+  const atWordCap = words.length >= 7;
 
   const player = useFramePlayer(() => genTrieFrames(mode, words, query), [mode, words, query]);
   const f = player.frame;
@@ -157,7 +215,14 @@ export function TrieViz({ initialMode = "search" }) {
         ["insert", "Insert Word"],
       ]}
       activeTab={mode}
-      onTab={setMode}
+      onTab={(next) => {
+        setMode(next);
+        if (next === "insert" && words.includes(query)) {
+          const fresh = "cart";
+          setQuery(fresh);
+          setInp(fresh);
+        }
+      }}
       extraToolbar={
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <input
@@ -166,10 +231,12 @@ export function TrieViz({ initialMode = "search" }) {
             maxLength={7}
             onChange={(e) => setInp(e.target.value)}
             placeholder="word (a-z)"
+            aria-label="Word to trace or insert in Trie"
             className="w-28 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] px-2.5 py-1 font-mono text-xs text-[var(--text-main)]"
           />
           <button
             type="button"
+            disabled={mode === "insert" && atWordCap && !words.includes(inp.toLowerCase().replace(/[^a-z]/g, "").slice(0, 7))}
             onClick={() => {
               const clean = inp.toLowerCase().replace(/[^a-z]/g, "").slice(0, 7);
               if (!clean) return;
@@ -178,9 +245,9 @@ export function TrieViz({ initialMode = "search" }) {
               }
               setQuery(clean);
             }}
-            className="duo-btn rounded-lg bg-[var(--cta-bg)] text-[var(--cta-text)] px-3 py-1 text-xs font-medium"
+            className="duo-btn rounded-lg bg-[var(--cta-bg)] text-[var(--cta-text)] px-3 py-1 text-xs font-medium disabled:opacity-45"
           >
-            {mode === "insert" ? "+ Add & Trace" : "Trace"}
+            {mode === "insert" ? (atWordCap ? "Max 7 Words" : "+ Add & Trace") : "Trace"}
           </button>
           {["cat", "ca", "cab"].map((presetW) => (
             <button
@@ -188,9 +255,16 @@ export function TrieViz({ initialMode = "search" }) {
               type="button"
               onClick={() => {
                 setInp(presetW);
+                if (mode === "insert" && !words.includes(presetW) && words.length < 7) {
+                  setWords((w) => [...w, presetW]);
+                }
                 setQuery(presetW);
               }}
-              className="rounded-lg border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-2.5 py-1 font-mono text-xs text-[var(--text-secondary)]"
+              className={`rounded-lg border px-2.5 py-1 font-mono text-xs ${
+                query === presetW
+                  ? "border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] text-[var(--accent-primary-ink)] font-bold"
+                  : "border-[var(--border-soft)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
+              }`}
             >
               "{presetW}"
             </button>
@@ -230,14 +304,21 @@ export function TrieViz({ initialMode = "search" }) {
           })}
           {layout.nodes.map((n) => {
             const active = pathSet.has(n.id);
-            const fill = active
-              ? f.fail && n.id === f.path[f.path.length - 1]
-                ? "var(--sem-negative)"
-                : "var(--accent-primary)"
+            const isTerm = active && n.id === f.path[f.path.length - 1];
+            const fill = isTerm && f.fail
+              ? "var(--sem-negative)"
+              : isTerm && f.found
+              ? "var(--sem-positive)"
+              : active
+              ? "var(--accent-primary)"
               : n.isEnd
               ? "var(--sem-positive-soft)"
               : "var(--bg-surface)";
-            const stroke = active
+            const stroke = isTerm && f.fail
+              ? "var(--sem-negative)"
+              : isTerm && f.found
+              ? "var(--sem-positive)"
+              : active
               ? "var(--accent-primary)"
               : n.isEnd
               ? "var(--sem-positive)"
@@ -320,11 +401,10 @@ function genDsuFrames() {
     }
   }
 
-  // Path compression demo on find(4)
-  pushFrame([4, 5, 0], 1, "Call find(4): walks 4 -> 5 -> 0 and wires 4 directly to group boss 0.");
-  parent[4] = 0;
+  // Path compression demo on find(5): 5 -> 4 -> 0
+  pushFrame([5, 4, 0], 1, "Call find(5): walks 5 -> 4 -> 0 and wires 5 directly to group boss 0.");
   parent[5] = 0;
-  pushFrame([4, 0], 1, "Shortcut complete! Members 4 and 5 now point straight to boss 0 in nearly O(1) time.");
+  pushFrame([5, 0], 1, "Shortcut complete! Member 5 now points straight to boss 0 in nearly O(1) time.");
 
   return frames;
 }
@@ -375,6 +455,23 @@ export function UnionFindViz() {
             if (p === i) return null;
             const c = coords[i];
             const pc = coords[p];
+            const isLong = Math.abs(i - p) > 1;
+            const stroke = hlSet.has(i) ? "var(--accent-primary)" : "var(--border-strong)";
+            const width = hlSet.has(i) ? "2.4" : "1.6";
+            if (isLong) {
+              // Curve long jumps upward/around intermediate siblings so compressed 5 -> 0 avoids slicing Node 4
+              const mx = (c.x + pc.x) / 2;
+              const arcY = Math.max(8, Math.min(c.y, pc.y) - 34);
+              return (
+                <path
+                  key={`e-${i}`}
+                  d={`M ${c.x} ${c.y} Q ${mx} ${arcY} ${pc.x} ${pc.y}`}
+                  fill="none"
+                  stroke={stroke}
+                  strokeWidth={width}
+                />
+              );
+            }
             return (
               <line
                 key={`e-${i}`}
@@ -382,8 +479,8 @@ export function UnionFindViz() {
                 y1={c.y}
                 x2={pc.x}
                 y2={pc.y}
-                stroke={hlSet.has(i) ? "var(--accent-primary)" : "var(--border-strong)"}
-                strokeWidth={hlSet.has(i) ? "2.4" : "1.6"}
+                stroke={stroke}
+                strokeWidth={width}
               />
             );
           })}
@@ -416,7 +513,7 @@ export function UnionFindViz() {
           })}
         </svg>
 
-        <div className="grid grid-cols-6 gap-1.5 text-center font-mono text-xs">
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-center font-mono text-xs">
           {parent.map((p, i) => (
             <div
               key={i}
@@ -455,23 +552,26 @@ function bloomProbes(word, m = 16) {
     const c = word.charCodeAt(i);
     h1 = (h1 * 31 + c) % m;
     h2 = (h2 * 17 + c * 3 + i) % m;
-    h3 = (h3 * 23 + c * 7) % m;
+    h3 = (h3 * 29 + c * 7 + i * 5) % m;
   }
   return [h1, h2, h3];
 }
 
 function genBloomFrames(inserted, query) {
   const bits = Array(16).fill(0);
+  const soFar = [];
   const frames = [
-    { bits: [...bits], probe: [], status: "init", activeLine: 0, vars: { bits: 16, hashes: 3 }, msg: "Empty 16-bit Bloom Filter bit array (all zeros)." },
+    { bits: [...bits], probe: [], insertedSoFar: [], status: "init", activeLine: 0, vars: { bits: 16, hashes: 3 }, msg: "Empty 16-bit Bloom Filter bit array (all zeros)." },
   ];
 
   for (const w of inserted) {
     const p = bloomProbes(w);
     p.forEach((b) => { bits[b] = 1; });
+    soFar.push(w);
     frames.push({
       bits: [...bits],
       probe: p,
+      insertedSoFar: [...soFar],
       status: "add",
       activeLine: 2,
       vars: { added: w, setBits: p.join(",") },
@@ -485,6 +585,7 @@ function genBloomFrames(inserted, query) {
   frames.push({
     bits: [...bits],
     probe: qp,
+    insertedSoFar: [...soFar],
     status: !allOne ? "negative" : actuallyIn ? "true_pos" : "false_pos",
     activeLine: !allOne ? 5 : 6,
     vars: { query, checkBits: qp.join(","), allOne, actuallyInserted: actuallyIn },
@@ -500,12 +601,12 @@ function genBloomFrames(inserted, query) {
 
 export function BloomFilterViz() {
   const inserted = ["apple", "berry", "mango"];
-  // Precomputed collision word against 16-bit probes of apple/berry/mango (find cleanly at runtime!)
+  const absentWord = "kiwi";
   const collisionWord = React.useMemo(() => {
     const bits = Array(16).fill(0);
     inserted.forEach((w) => bloomProbes(w).forEach((b) => { bits[b] = 1; }));
-    const candidates = ["plum", "kiwi", "pear", "fig", "lime", "date", "melon", "peach", "grape", "olive", "guava", "yuzu"];
-    return candidates.find((c) => bloomProbes(c).every((b) => bits[b] === 1)) || "plum";
+    const candidates = ["almond", "carrot", "koala", "zebra", "cheese"];
+    return candidates.find((c) => !inserted.includes(c) && bloomProbes(c).every((b) => bits[b] === 1)) || "almond";
   }, []);
 
   const [query, setQuery] = useState("berry");
@@ -528,10 +629,10 @@ export function BloomFilterViz() {
           </button>
           <button
             type="button"
-            onClick={() => setQuery("zebra")}
-            className={`rounded-lg border px-2.5 py-1 font-mono ${query === "zebra" ? "border-[var(--sem-info)] bg-[var(--sem-info-soft)] text-[var(--sem-info)]" : "border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)]"}`}
+            onClick={() => setQuery(absentWord)}
+            className={`rounded-lg border px-2.5 py-1 font-mono ${query === absentWord ? "border-[var(--sem-info)] bg-[var(--sem-info-soft)] text-[var(--sem-info)]" : "border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)]"}`}
           >
-            Check "zebra" (Absent)
+            Check "{absentWord}" (Absent)
           </button>
           <button
             type="button"
@@ -559,18 +660,21 @@ export function BloomFilterViz() {
         <div className="grid grid-cols-8 gap-1.5">
           {(f.bits || Array(16).fill(0)).map((b, idx) => {
             const isProbe = probeSet.has(idx);
+            const probeStyle = isProbe && b === 0
+              ? "border-[var(--sem-negative)] bg-[var(--sem-negative-soft)] text-[var(--sem-negative)]"
+              : isProbe && f.status === "false_pos"
+              ? "border-[var(--sem-warn)] bg-[var(--sem-warn)] text-white"
+              : isProbe && f.status === "true_pos"
+              ? "border-[var(--sem-positive)] bg-[var(--sem-positive)] text-white"
+              : isProbe
+              ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white"
+              : b === 1
+              ? "border-[var(--sem-positive-border)] bg-[var(--sem-positive-soft)] text-[var(--sem-positive)]"
+              : "border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-muted)]";
             return (
               <div
                 key={idx}
-                className={`rounded-lg border-2 py-2 text-center font-mono text-xs font-bold tabular-nums transition-colors ${
-                  isProbe && b === 0
-                    ? "border-[var(--sem-negative)] bg-[var(--sem-negative-soft)] text-[var(--sem-negative)]"
-                    : isProbe
-                    ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white"
-                    : b === 1
-                    ? "border-[var(--sem-positive-border)] bg-[var(--sem-positive-soft)] text-[var(--sem-positive)]"
-                    : "border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-muted)]"
-                }`}
+                className={`rounded-lg border-2 py-2 text-center font-mono text-xs font-bold tabular-nums transition-colors ${probeStyle}`}
               >
                 <div className="text-[9px] opacity-70">{idx}</div>
                 <div>{b}</div>
@@ -579,7 +683,7 @@ export function BloomFilterViz() {
           })}
         </div>
         <div className="text-center text-xs font-mono text-[var(--text-muted)]">
-          Inserted words: {inserted.join(", ")}
+          Inserted so far: {(f.insertedSoFar || []).length ? f.insertedSoFar.join(", ") : "none yet"}
         </div>
       </div>
     </VizShell>

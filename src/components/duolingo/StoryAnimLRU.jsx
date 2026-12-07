@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import {
   STORY_EASE,
@@ -179,8 +179,13 @@ function FridgeItem({ x0, label, curSlot, prevSlot, glow }) {
 }
 
 function Fridge({ x0, title, caption, states, step, status, statusTone }) {
+  const prevStepRef = useRef(step);
+  const prevStep = prevStepRef.current;
+  useEffect(() => {
+    prevStepRef.current = step;
+  }, [step]);
   const cur = states[step];
-  const prev = states[(step + states.length - 1) % states.length];
+  const prev = states[prevStep] || cur;
   return (
     <g>
       <text x={x0 + 65} y="24" textAnchor="middle" fill={SC.ink} fontSize="10.5" fontFamily={FONT} fontWeight="600">{title}</text>
@@ -294,6 +299,7 @@ function AnimCongaClipboard() {
 
       {/* Pointer from clipboard row "3" to person 3 */}
       <motion.path
+        d="M 112 109 Q 208 26 290 82"
         initial={false}
         animate={{
           d: moved ? "M 112 109 Q 176 30 226 82" : "M 112 109 Q 208 26 290 82",
@@ -409,10 +415,15 @@ function AnimSofaTrace() {
     "8. GET(3) → HIT (val=30) · sofa: 3, 4",
     "9. GET(4) → HIT (val=40) · final sofa: 4, 3",
   ];
+  const prevStepRef = useRef(step);
+  const prevStep = prevStepRef.current;
+  useEffect(() => {
+    prevStepRef.current = step;
+  }, [step]);
   const op = SOFA_OPS[step];
   const tone = TONE[op.tone];
   const cur = SOFA[step];
-  const prev = SOFA[(step + 8) % 9];
+  const prev = SOFA[prevStep] || cur;
   const knocking = op.tone === "miss";
   return (
     <AnimStage label="Looping animation of a two-seat sofa replaying the nine LRU trace steps with capacity 2" step={step} total={9} beatText={beats[step]}>
@@ -487,8 +498,13 @@ function AnimTrayRackWaiter() {
     "3. Tray 3 arrives, rack full → tray 1 at the front leaves first",
     "4. No Cache waiter remembers nothing → every order is a kitchen trip (MISS)",
   ];
+  const prevStepRef = useRef(step);
+  const prevStep = prevStepRef.current;
+  useEffect(() => {
+    prevStepRef.current = step;
+  }, [step]);
   const cur = RACK[step];
-  const prev = RACK[(step + 3) % 4];
+  const prev = RACK[prevStep] || cur;
   const chip = [
     { t: "front = oldest", c: SC.muted, f: SC.paper },
     { t: "HIT · nothing moves", c: SC.green, f: SC.greenSoft },
@@ -681,6 +697,7 @@ function AnimRaceStopwatch() {
           <rect x="72" y={l.y - 11} width="232" height="22" rx="11" fill={SC.fill} stroke={SC.line} strokeWidth="1.2" />
           <motion.circle
             key={`${l.name}-${step}`}
+            cx={84}
             cy={l.y}
             r="7"
             fill={l.color}
@@ -776,7 +793,7 @@ function AnimRaceStopwatch() {
         {[126, 138, 150].map((y) => (
           <line key={y} x1="346" y1={y} x2="398" y2={y} stroke={SC.line} strokeWidth="1" />
         ))}
-        <line x1="366" y1="118" x2="366" y2="162" stroke={SC.line} strokeWidth="1" />
+        <line x1="366" y1="118" x2="366" y2="150" stroke={SC.line} strokeWidth="1" />
         <text x="372" y="163" textAnchor="middle" fill={SC.green} fontSize="9" fontFamily={MONO} fontWeight="600">24 rows</text>
         <text x="372" y="182" textAnchor="middle" fill={SC.ink} fontSize="9" fontFamily={MONO}>summary.csv</text>
       </motion.g>
@@ -800,6 +817,7 @@ function ScoreBar({ x, value, visible, color }) {
         x={x}
         y="0"
         width="24"
+        height={0}
         rx="3"
         fill={color}
         initial={false}
@@ -859,12 +877,12 @@ function AnimScoreboard() {
         <text x="220" y="34" textAnchor="middle" fill={SC.ink} fontSize="10.5" fontFamily={FONT} fontWeight="600">Total cost · Locality 80/20 · 2,000 requests</text>
         <text x="20" y="72" fill={SC.ink} fontSize="10" fontFamily={FONT} fontWeight="600">LRU</text>
         <rect x="96" y="60" width="300" height="18" rx="4" fill={SC.fill} />
-        <motion.rect x="96" y="60" height="18" rx="4" fill={SC.accent} initial={false} animate={{ width: step === 3 ? 56 : 0 }} transition={{ duration: 0.7, ease: STORY_EASE }} />
+        <motion.rect x="96" y="60" width={0} height="18" rx="4" fill={SC.accent} initial={false} animate={{ width: step === 3 ? 56 : 0 }} transition={{ duration: 0.7, ease: STORY_EASE }} />
         <text x="160" y="73" fill={SC.accent} fontSize="10" fontFamily={MONO} fontWeight="600">18,807</text>
         <text x="96" y="94" fill={SC.muted} fontSize="9" fontFamily={MONO}>stopwatch 0.023 ms</text>
         <text x="20" y="124" fill={SC.ink} fontSize="10" fontFamily={FONT} fontWeight="600">No Cache</text>
         <rect x="96" y="112" width="300" height="18" rx="4" fill={SC.fill} />
-        <motion.rect x="96" y="112" height="18" rx="4" fill={SC.amber} initial={false} animate={{ width: step === 3 ? 300 : 0 }} transition={{ duration: 0.9, ease: STORY_EASE }} />
+        <motion.rect x="96" y="112" width={0} height="18" rx="4" fill={SC.amber} initial={false} animate={{ width: step === 3 ? 300 : 0 }} transition={{ duration: 0.9, ease: STORY_EASE }} />
         <text x="390" y="125" textAnchor="end" fill={SC.paper} fontSize="10" fontFamily={MONO} fontWeight="600">100,000</text>
         <text x="96" y="146" fill={SC.green} fontSize="9" fontFamily={MONO} fontWeight="600">stopwatch 0.002 ms (fastest)</text>
         <text x="220" y="174" textAnchor="middle" fill={SC.muted} fontSize="9.5" fontFamily={FONT}>fast only because it never checks anything</text>
@@ -895,16 +913,18 @@ function AnimTerminalRun() {
     "3. ./cache_eval → comparison table for 4 workloads × 3 policies",
     "4. [OK] saved results/summary.csv (24 rows)",
   ];
-  const color = { cmd: SC.paper, out: SC.paper, muted: SC.muted, ok: SC.green };
+  // Fixed dark graphite palette so dark mode never flips terminal white
+  const term = { bg: "#141415", text: "#EDEDED", muted: "#9A9A9F", ok: "#4CC38A", cmd: "#F47C54" };
+  const color = { cmd: term.text, out: term.text, muted: term.muted, ok: term.ok };
   let withinBeat = 0;
   let lastBeat = -1;
   return (
     <AnimStage label="Looping animation of a terminal compiling the project, running trace mode, running the benchmark and saving the CSV" step={step} total={4} beatText={beats[step]}>
-      <rect x="12" y="8" width="416" height="180" rx="10" fill={SC.ink} />
-      <circle cx="28" cy="22" r="4" fill={SC.accent} />
-      <circle cx="42" cy="22" r="4" fill={SC.amber} />
-      <circle cx="56" cy="22" r="4" fill={SC.green} />
-      <text x="220" y="25" textAnchor="middle" fill={SC.muted} fontSize="9" fontFamily={MONO}>terminal · minip/</text>
+      <rect x="12" y="8" width="416" height="180" rx="10" fill={term.bg} stroke="rgba(255,255,255,0.1)" strokeWidth="1" />
+      <circle cx="28" cy="22" r="4" fill={term.cmd} />
+      <circle cx="42" cy="22" r="4" fill="#F59E0B" />
+      <circle cx="56" cy="22" r="4" fill={term.ok} />
+      <text x="220" y="25" textAnchor="middle" fill={term.muted} fontSize="9" fontFamily={MONO}>terminal · minip/</text>
       {TERM_LINES.map((l, i) => {
         if (l.b !== lastBeat) {
           lastBeat = l.b;
@@ -920,7 +940,7 @@ function AnimTerminalRun() {
             key={i}
             x="24"
             y={46 + i * 14}
-            fill={l.kind === "cmd" && highlight ? SC.accent : color[l.kind]}
+            fill={l.kind === "cmd" && highlight ? term.cmd : color[l.kind]}
             fontSize="9.5"
             fontFamily={MONO}
             fontWeight={l.kind === "cmd" || l.kind === "ok" ? "600" : "400"}
@@ -960,7 +980,7 @@ function AnimCrashTests() {
   const newlyPassed = (i) => (step === 1 && i < 5) || (step === 2 && i >= 5);
   const firstNew = step === 2 ? 5 : 0;
   const status = [
-    { t: "g++ -std=c++17 tests/test_caches.cpp -o run_tests", c: SC.muted },
+    { t: "g++ -std=c++17 test_caches.cpp -o run_tests", c: SC.muted },
     { t: "5 edge cases passed", c: SC.green },
     { t: "fuzz: 400 ops, every link checked", c: SC.green },
     { t: "7 / 7 PASS → safe to demo", c: SC.green },
@@ -1031,7 +1051,7 @@ function AnimCrashTests() {
           </g>
         );
       })}
-      <text x="296" y="182" textAnchor="middle" fill={status.c} fontSize="9" fontFamily={MONO} fontWeight="600">{status.t}</text>
+      <text x="296" y="182" textAnchor="middle" fill={status.c} fontSize="8.3" fontFamily={MONO} fontWeight="600">{status.t}</text>
     </AnimStage>
   );
 }

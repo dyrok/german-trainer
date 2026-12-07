@@ -2059,31 +2059,55 @@ function PercentBar() {
     <div className="space-y-4">
       <div className="studio-card p-5">
         <div className="flex items-end gap-4" style={{ height: 176 }}>
-          {[[base, "bg-[var(--bg-hover)]", "Start"], [up, "bg-[var(--sem-positive)]", `+${pct}%`], [net, "bg-[var(--accent-primary)]", `-${pct}%`]].map(([v, c, l]) => (
-            <div key={l} className="flex-1 flex flex-col items-center justify-end">
+          {[
+            ["start", base, "bg-[var(--bg-hover)]", "Start"],
+            ["up", up, "bg-[var(--sem-positive)]", `+${pct}%`],
+            ["net", net, "bg-[var(--accent-primary)]", `-${pct}%`],
+          ].map(([id, v, c, l]) => (
+            <div key={id} className="flex-1 flex flex-col items-center justify-end">
               <div className="text-xs font-mono font-medium mb-1 tabular-nums">{Math.round(v * 100) / 100}</div>
-              <div className={`w-full rounded-t-lg ${c}`} style={{ height: `${(v / max) * 130}px` }} />
+              <div className={`w-full rounded-t-lg transition-all ${c}`} style={{ height: `${(v / max) * 130}px` }} />
               <div className="text-xs font-mono text-[var(--text-muted)] mt-2">{l}</div>
             </div>
           ))}
         </div>
         <div className="mt-3 text-center text-sm font-medium tabular-nums">Net change: <span className="font-mono text-[var(--sem-negative)]">−{Math.round((1 - net / base) * 10000) / 100}%</span></div>
       </div>
-      <input type="range" min="5" max="50" value={pct} onChange={(e) => setPct(+e.target.value)} className="w-full accent-[var(--accent-primary)]" />
+      <input type="range" aria-label="Percentage change" min="5" max="50" value={pct} onChange={(e) => setPct(+e.target.value)} className="w-full accent-[var(--accent-primary)]" />
     </div>
   );
 }
 
 function RatioBars() {
-  const [ratio, setRatio] = useState("2:3:5"), [total, setTotal] = useState(1000);
+  const [ratio, setRatio] = useState("2:3:5"), [totalStr, setTotalStr] = useState("1000");
+  const total = Math.max(1, Number(totalStr) || 0);
   const parts = ratio.split(":").map((x) => parseInt(x, 10)).filter((x) => x > 0), sum = parts.reduce((a, b) => a + b, 0) || 1;
   const cols = ["bg-[#C84317]", "bg-[#1D56D8]", "bg-[#15803D]", "bg-[#B45309]", "bg-[#57534D]"];
   return (
     <div className="space-y-4">
       <div className="studio-card p-5">
-        <div className="flex h-12 w-full rounded-xl overflow-hidden">{parts.map((p, i) => <div key={i} className={`${cols[i % cols.length]} flex items-center justify-center text-white text-xs font-mono font-medium tabular-nums`} style={{ width: `${(p / sum) * 100}%` }}>{Math.round((p / sum) * total)}</div>)}</div>
+        {parts.length === 0 ? (
+          <div className="h-12 w-full rounded-xl border border-dashed border-[var(--border-strong)] flex items-center justify-center text-xs text-[var(--text-muted)]">
+            Enter positive ratio like 2:3:5
+          </div>
+        ) : (
+          <div className="flex h-12 w-full rounded-xl overflow-hidden">
+            {parts.map((p, i) => (
+              <div
+                key={i}
+                className={`${cols[i % cols.length]} min-w-0 overflow-hidden truncate px-1 flex items-center justify-center text-white text-xs font-mono font-medium tabular-nums`}
+                style={{ width: `${(p / sum) * 100}%` }}
+              >
+                {Math.round((p / sum) * total)}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
-      <div className="flex gap-2"><input value={ratio} onChange={(e) => setRatio(e.target.value)} className="flex-1 h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3 text-sm font-mono" /><input value={total} onChange={(e) => setTotal(Math.max(1, +e.target.value || 0))} type="number" className="w-28 h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3 text-sm font-mono tabular-nums" /></div>
+      <div className="flex gap-2">
+        <input aria-label="Ratio parts (colon separated)" placeholder="2:3:5" value={ratio} onChange={(e) => setRatio(e.target.value)} className="flex-1 h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3 text-sm font-mono" />
+        <input aria-label="Total amount" placeholder="1000" value={totalStr} onChange={(e) => setTotalStr(e.target.value)} type="number" min="1" className="w-28 h-10 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] px-3 text-sm font-mono tabular-nums" />
+      </div>
     </div>
   );
 }
@@ -2100,7 +2124,16 @@ function PieViz() {
   return (
     <div className="studio-card p-5 flex flex-col items-center">
       <svg viewBox="0 0 180 180" width="180" height="180">{arcs.map((a, i) => <path key={i} d={a.d} fill={a.col} stroke="var(--bg-surface)" strokeWidth="2" />)}</svg>
-      <div className="mt-4 grid grid-cols-2 gap-3 w-full">{arcs.map((a, i) => <div key={i} className="flex items-center gap-2 text-xs"><span className="w-3 h-3 rounded-sm shrink-0" style={{ background: a.col }} /><span className="flex-1 truncate font-medium text-[var(--text-main)]">{a.it.label}</span><span className="font-mono text-[var(--text-muted)] tabular-nums">{a.angle}°</span><input type="range" min="10" max="120" value={a.it.v} onChange={(e) => setItems((arr) => arr.map((x, k) => k === i ? { ...x, v: +e.target.value } : x))} className="w-16 accent-[var(--accent-primary)]" /></div>)}</div>
+      <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
+        {arcs.map((a, i) => (
+          <div key={i} className="flex items-center gap-2 text-xs">
+            <span className="w-3 h-3 rounded-sm shrink-0" style={{ background: a.col }} />
+            <span className="flex-1 truncate font-medium text-[var(--text-main)]">{a.it.label}</span>
+            <span className="font-mono text-[var(--text-muted)] tabular-nums">{a.angle}°</span>
+            <input type="range" aria-label={`${a.it.label} value`} min="10" max="120" value={a.it.v} onChange={(e) => setItems((arr) => arr.map((x, k) => k === i ? { ...x, v: +e.target.value } : x))} className="w-20 sm:w-16 accent-[var(--accent-primary)]" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

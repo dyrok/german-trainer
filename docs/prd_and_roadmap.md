@@ -186,3 +186,15 @@ Evolve the multi-subject spaced-repetition app into **AlgoLingo** — an animati
   - **Phase 55**: Passive zero-PII client `uxTracker.js`, `analyticsApi.js`, `App.jsx` active-screen tracking hook, and wide `1200px` Admin Studio layout (hiding learner right rail).
   - **Phase 56**: Refactored `AdminDashboard.jsx` (6-KPI strip, 4-tab studio) + `UxHeatmapCanvas.jsx` (Gaussian KDE `<canvas>`, Click/Cursor/Combined/Rage layers, Scroll-Fold overlay, hover probe) + `AdminUxOverview.jsx` + `AdminUsersPanel.jsx` + `AdminSystemPanel.jsx`.
   - **Phase 57**: `cargo test`, `bun run build`, GitHub push -> Coolify auto-deploy, live `https://learn.neels.live` ingestion/security API checks + Playwright E2E visual inspection of Admin Telemetry & Heatmaps, and `[x]` checklist closure.
+
+
+---
+
+## v8.3.0 Addendum — Complete Animation & Visualizer Audit Overhaul (Phases 58–62)
+
+- **Milestone Target (`v8.3.0`)**: Audit and repair every visual, geometric, algorithmic, theme-contrast, playback, and SVG-attribute error across all **26 Interactive Visual Labs**, **3 Math Visualizers**, and **47 Story Animations**:
+  - **Phase 58**: 5-Agent `v8.3.0` visual integrity specifications (`docs/*.md` + checklist Phases 58–62).
+  - **Phase 59**: Rewrite Container With Most Water (`TwoPointerViz`) as an exact animated SVG + polish Circular Kadane, ArrayOpt studio tokens, `Dsa1Visualizers` list keys, and `AdvLinkedListViz` reversal/arrowheads/mobile fit.
+  - **Phase 60**: Fix `TreeHeapVisualizers` (synchronous BST delete, AVL `BF` pill placement, pure tree layout, Heap `locked` highlights), `HashGraphVisualizers` (negative key modulo, GraphRep/GraphAlgo arrowheads & weight backdrops, Bellman-Ford Pass 4 & `cycleEdges`), and `SystemsDsVisualizers` (progressive Trie insert, Union-Find `find(5)` curved arc, Bloom Filter verified Absent vs False Alarm words).
+  - **Phase 61**: Fix `VisualizerRegistry` preset key reset, `CppGlanceVisualizer`, `Sem3Visualizers` (6-part prompt + `Examples`, CPM ES/EF, Scrum slice bounds, SDLC height, UML `Delivered`, ML KMeans/Perceptron XOR), `PlacePredictVisualizer`, `LRUCacheVisualizer`, Math visualizers in `App.jsx`, and ALL 47 Story Animations (`storyAnimBase.jsx`, `StoryIllustrations.jsx`, `StoryAnimPlacePredict.jsx`, `StoryAnimLRU.jsx`).
+  - **Phase 62**: `bun run build`, GitHub webhook deploy to `https://learn.neels.live`, multi-viewport Playwright live verification + `read_file` visual inspection of every key fix, and `[x]` checklist closure.
