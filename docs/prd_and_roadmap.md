@@ -174,3 +174,15 @@ Evolve the multi-subject spaced-repetition app into **AlgoLingo** — an animati
   - **Phase 50**: `src/utils/animationBus.js` registry, Story Animation Play/Pause + Prev/Next controls in `storyAnimBase.jsx` & `StoryIllustrations.jsx`, `VizShell.jsx` transport wiring + inline Byte Mentor Bar, `CppSimulationPlayer.jsx` / `CppLabWorkbench.jsx` / `LearningPath.jsx` / `App.jsx` safe `data-mentor-target` anchors.
   - **Phase 51**: Client `mentorGuard.js` (`ALLOWED_UI_TARGETS`, `ALLOWED_CLICK_TARGETS`), 19 tools in `mentorTools.js`, gliding `MentorPointerOverlay.jsx`, post-navigation action execution + friendly status copy in `useMentorEngine.js`, and learner-clean copy across `MentorCompanion.jsx`, `MentorStudio.jsx`, and `App.jsx`.
   - **Phase 52**: `cargo test`, `bun run build`, GitHub auto-deploy to `https://learn.neels.live`, live security + zero-spillover + tool verification + Playwright Desktop/Mobile UI QA, and `[x]` checklist closure.
+
+
+---
+
+## v8.2.0 Addendum — Privacy-Safe UX Analytics, Cursor Heatmaps & Admin Console Refactor (Phases 53–57)
+
+- **Milestone Target (`v8.2.0`)**: Capture actionable UX analytics (cursor attention, clicks, rage clicks, dead clicks, scroll depth, dwell time, device viewports) and refactor the Admin Dashboard into a modern wide-canvas Instrument & Telemetry Console:
+  - **Phase 53**: 5-Agent `v8.2.0` design, UX, co-founder, and technical specs (`docs/*.md` + checklist Phases 53–57).
+  - **Phase 54**: Rust `analytics.rs` quantized telemetry store + `/api/analytics/ingest` (`64 KB`, `120/min`) + admin-only `/api/admin/analytics` (`GET`/`DELETE`) + Rust tests.
+  - **Phase 55**: Passive zero-PII client `uxTracker.js`, `analyticsApi.js`, `App.jsx` active-screen tracking hook, and wide `1200px` Admin Studio layout (hiding learner right rail).
+  - **Phase 56**: Refactored `AdminDashboard.jsx` (6-KPI strip, 4-tab studio) + `UxHeatmapCanvas.jsx` (Gaussian KDE `<canvas>`, Click/Cursor/Combined/Rage layers, Scroll-Fold overlay, hover probe) + `AdminUxOverview.jsx` + `AdminUsersPanel.jsx` + `AdminSystemPanel.jsx`.
+  - **Phase 57**: `cargo test`, `bun run build`, GitHub push -> Coolify auto-deploy, live `https://learn.neels.live` ingestion/security API checks + Playwright E2E visual inspection of Admin Telemetry & Heatmaps, and `[x]` checklist closure.

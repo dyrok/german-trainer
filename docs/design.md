@@ -249,3 +249,16 @@ A clean, geometric SVG companion owl-bot with code-bracket wing motifs and 5 dis
   - Every story illustration footer now renders a compact Braun-inspired transport bar (`Play / Pause`, `Prev Step`, `Next Step`, and clickable beat dots) aligned with existing studio keycap spacing (`h-7`, `1px` border) so learners or Byte can freeze any metaphor mid-beat and inspect it.
 - **Inline Studio Integration & Learner-Clean Copy**:
   - `VizShell.jsx` embeds a sleek **1-line Byte Mentor Bar** directly under the playback controls (`Ask Byte about Step X/Y`), eliminating generic developer jargon (`NVIDIA NIM`, `Prompt Injection Firewall · 16 safe website tools`, raw tool slugs) from learner-facing chrome.
+
+
+---
+
+## v8.2.0 Addendum — Admin Telemetry Console & Thermal Heatmap Language (`ui_agent`)
+
+- **Wide-Canvas Studio Architecture (`App.jsx` & `AdminDashboard.jsx`)**:
+  - When `tab === "admin"`, the learner right-hand XP/checklist rail hides cleanly so `<main>` expands from `820px` to **`max-w-[1200px]`**, giving multi-column analytics charts and heatmaps genuine room to breathe.
+  - Refactored from a vertically overloaded 740-line stack into a focused **Instrument & Telemetry Console** with a **6-metric KPI strip** and 4 tabbed workspaces: **Overview & UX**, **Cursor Heatmaps**, **Users & AI Access**, and **System & Health**.
+- **Signature Heatmap Instrument (`UxHeatmapCanvas.jsx`)**:
+  - Set inside a recessed **Dark Graphite stage (`#111113`)** (`aspect-[16/10]` Desktop, `aspect-[9/16]` Mobile) with subtle hairlines (`rgba(255, 255, 255, 0.08)`) rendering a clean schematic wireframe of the selected AlgoLingo screen behind the data layer.
+  - **Scientific 6-Stop Thermal LUT**: Transparent -> Indigo (`#1E3A8A`) -> Cyan (`#06B6D4`) -> Emerald (`#22C55E`) -> Amber (`#F59E0B`) -> Signal Vermilion (`#EF4444`) -> Hot Gold (`#FEF08A`).
+  - Supports **Clicks**, **Cursor Attention**, **Combined**, and **Rage Clicks** (crisp coral halo beacons with callout indices), optional **Scroll Depth Fold Bands**, HiDPI scaling (`devicePixelRatio`), radius/intensity sliders, and live pointer coordinate hover probes.

@@ -166,3 +166,15 @@
   - Giving an AI model `clickSelector("#foo")` or raw CSS querying would invite UI tampering and brittle breakage. Locking `point_to_element` and `click_ui_control` to **explicit Rust + JS enums (`ALLOWED_UI_TARGETS` / `ALLOWED_CLICK_TARGETS`)** anchored via safe `data-mentor-target="..."` attributes gives pixel-accurate guidance with zero clickjacking or privilege blast radius.
 - **Locked P0 Mandate (`v8.1.0`)**:
   - Eliminate reasoning/tool/infra jargon leakage across Rust sanitizer + React UI; ship Play/Pause/Step transport on all Story Animations + unified `animationBus.js`; ship `point_to_element`, `control_animation`, `click_ui_control` + `MentorPointerOverlay.jsx` + inline `VizShell` mentor controls.
+
+
+---
+
+## v8.2.0 Addendum — First-Party Bounded Telemetry vs. Bloated Trackers (`founders_agent`)
+
+- **Product & Growth Strategist ("See Where Learners Hesitate Without Spyware Scripts")**:
+  - Installing Hotjar/FullStory adds heavy 3rd-party JS, cookie-banner friction, and external data sharing over students' code editors. Shipping **first-party UX heatmaps** built directly into our Rust backend shows exact cursor dwell zones, dead clicks on misleading cards, rage clicks, scroll depth drop-offs, and device splits right inside AlgoLingo's Admin Studio.
+- **Systems Hacker ("Quantize at Ingestion So Storage Stays Bounded Forever")**:
+  - Logging raw `pointermove` JSON forever would fill disk inside `/app/data`. Quantizing normalized `(0..1000, 0..1000)` coordinates into **`48 x 32` spatial weight buckets** per `(screen, device)` on ingest caps memory and `DATA_DIR/ux_analytics.json` at `< 500 KB` with O(1) aggregation and zero container bloat (`read_only: true` friendly).
+- **Locked P0 Mandate (`v8.2.0`)**:
+  - Rust `analytics.rs` + `/api/analytics/ingest` + admin-only `/api/admin/analytics` (`GET`/`DELETE`), passive throttled `uxTracker.js`, refactored 4-tab wide Admin Studio, and Canvas Gaussian KDE Cursor & Click Heatmaps.

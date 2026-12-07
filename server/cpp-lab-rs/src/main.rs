@@ -1,4 +1,5 @@
 mod ai_access;
+mod analytics;
 mod auth;
 mod cpp_headers;
 mod harness;
@@ -31,6 +32,10 @@ use crate::ai_access::{
     admin_add_user_handler, admin_delete_user_handler, admin_list_users_handler,
     admin_login_handler, admin_nim_test_handler, admin_update_user_handler, ai_access_handler,
     ai_chat_handler, AiState,
+};
+use crate::analytics::{
+    admin_clear_analytics_handler, admin_get_analytics_handler, analytics_ingest_handler,
+    AnalyticsState,
 };
 use crate::auth::{
     admin_list_accounts_handler, admin_reset_password_handler, admin_update_account_handler,
@@ -77,6 +82,7 @@ struct AppState {
     sandbox: Arc<SandboxConfig>,
     ai: Arc<AiState>,
     auth: Arc<AuthState>,
+    analytics: Arc<AnalyticsState>,
     limiter: Arc<RateLimiter>,
 }
 
@@ -95,6 +101,12 @@ impl FromRef<AppState> for Arc<AiState> {
 impl FromRef<AppState> for Arc<AuthState> {
     fn from_ref(s: &AppState) -> Self {
         s.auth.clone()
+    }
+}
+
+impl FromRef<AppState> for Arc<AnalyticsState> {
+    fn from_ref(s: &AppState) -> Self {
+        s.analytics.clone()
     }
 }
 
@@ -267,6 +279,8 @@ async fn rate_limit_middleware(
         ("cpp", cpp_limit)
     } else if path.starts_with("/api/ai") {
         ("ai", 35)
+    } else if path.starts_with("/api/analytics") {
+        ("analytics", 120)
     } else if path.starts_with("/api/admin") {
         ("admin", 60)
     } else if path == "/api/auth/login" || path == "/api/auth/register" {
@@ -335,6 +349,10 @@ fn build_app(state: AppState) -> Router {
         )
         .layer(DefaultBodyLimit::max(512 * 1024));
 
+    let analytics_ingest_routes = Router::new()
+        .route("/api/analytics/ingest", post(analytics_ingest_handler))
+        .layer(DefaultBodyLimit::max(64 * 1024));
+
     let standard_routes = Router::new()
         .route("/health", get(health_handler))
         .route("/api/cpp/health", get(health_handler))
@@ -349,6 +367,10 @@ fn build_app(state: AppState) -> Router {
         .route("/api/ai/access", get(ai_access_handler))
         .route("/api/ai/chat", post(ai_chat_handler))
         .route("/api/admin/login", post(admin_login_handler))
+        .route(
+            "/api/admin/analytics",
+            get(admin_get_analytics_handler).delete(admin_clear_analytics_handler),
+        )
         .route(
             "/api/admin/users",
             get(admin_list_users_handler).post(admin_add_user_handler),
@@ -371,6 +393,7 @@ fn build_app(state: AppState) -> Router {
 
     standard_routes
         .merge(progress_routes)
+        .merge(analytics_ingest_routes)
         .layer(middleware::from_fn_with_state(state.clone(), rate_limit_middleware))
         .layer(build_cors_layer())
         .layer(TraceLayer::new_for_http())
@@ -392,6 +415,7 @@ async fn main() {
     let sandbox = Arc::new(SandboxConfig::from_env());
     let ai = Arc::new(AiState::from_env());
     let auth = Arc::new(AuthState::from_env());
+    let analytics = Arc::new(AnalyticsState::from_env());
     let limiter = Arc::new(RateLimiter::default());
 
     info!(
@@ -399,7 +423,7 @@ async fn main() {
         version = %sandbox.compiler.version_line,
         sandbox = %sandbox_capabilities_label(),
         nim_configured = !ai.cfg.nim_api_key.is_empty(),
-        "Initialized C++17 sandbox judge, Argon2id Auth & NVIDIA NIM AI gateway"
+        "Initialized C++17 sandbox judge, Argon2id Auth, UX Analytics & NVIDIA NIM AI gateway"
     );
 
     let port: u16 = std::env::var("PORT")
@@ -419,6 +443,7 @@ async fn main() {
             sandbox,
             ai,
             auth,
+            analytics,
             limiter,
         })
         .into_make_service_with_connect_info::<SocketAddr>(),
@@ -459,6 +484,7 @@ mod tests {
                 vec!["dyrokg@gmail.com".to_string()],
                 "test-passcode",
             )),
+            analytics: Arc::new(AnalyticsState::for_tests(tmp.path().to_path_buf())),
             limiter: Arc::new(RateLimiter::default()),
         };
         (tmp, state)
@@ -1358,5 +1384,191 @@ int main() {
         .await;
         assert_eq!(del_code, StatusCode::BAD_REQUEST);
         assert_eq!(del_body["code"], "PROMPT_INJECTION_BLOCKED");
+    }
+
+    #[tokio::test]
+    async fn test_ux_analytics_ingest_rbac_heatmaps_and_clear() {
+        use crate::analytics::{AnalyticsQuery, IngestRequest, UxEventInput};
+
+        let (_tmp, st) = test_state();
+
+        // 1. Unauthenticated read must fail with 401
+        let unauth_res = admin_get_analytics_handler(
+            State(st.ai.clone()),
+            State(st.auth.clone()),
+            State(st.analytics.clone()),
+            axum::extract::Query(AnalyticsQuery {
+                screen: None,
+                device: None,
+            }),
+            HeaderMap::new(),
+        )
+        .await;
+        assert!(matches!(unauth_res, Err((StatusCode::UNAUTHORIZED, _))));
+
+        // 2. Register non-admin student & verify 403 Forbidden
+        let (_rc, reg_headers, _) = auth_register_handler(
+            State(st.auth.clone()),
+            Json(RegisterRequest {
+                email: "uxstudent@example.com".into(),
+                name: "UX Student".into(),
+                password: "password123".into(),
+            }),
+        )
+        .await;
+        let stu_cookie = cookie_from_resp(&reg_headers);
+        let stu_res = admin_get_analytics_handler(
+            State(st.ai.clone()),
+            State(st.auth.clone()),
+            State(st.analytics.clone()),
+            axum::extract::Query(AnalyticsQuery {
+                screen: None,
+                device: None,
+            }),
+            stu_cookie,
+        )
+        .await;
+        assert!(matches!(stu_res, Err((StatusCode::FORBIDDEN, _))));
+
+        // 3. Ingest telemetry batch including views, cursor moves, clicks, rage_click, scroll & excluded admin screen
+        let (ing_code, Json(ing_body)) = analytics_ingest_handler(
+            State(st.analytics.clone()),
+            Json(IngestRequest {
+                session_id: "sess_alpha_01".into(),
+                device: "desktop".into(),
+                viewport: "1440x900".into(),
+                events: vec![
+                    UxEventInput {
+                        kind: "view".into(),
+                        screen: "learn".into(),
+                        x: None,
+                        y: None,
+                        target: None,
+                        dwell_ms: None,
+                        scroll_pct: None,
+                    },
+                    UxEventInput {
+                        kind: "move".into(),
+                        screen: "learn".into(),
+                        x: Some(320),
+                        y: Some(410),
+                        target: None,
+                        dwell_ms: None,
+                        scroll_pct: None,
+                    },
+                    UxEventInput {
+                        kind: "click".into(),
+                        screen: "learn".into(),
+                        x: Some(320),
+                        y: Some(410),
+                        target: Some("start-next-lesson".into()),
+                        dwell_ms: None,
+                        scroll_pct: None,
+                    },
+                    UxEventInput {
+                        kind: "rage_click".into(),
+                        screen: "learn".into(),
+                        x: Some(610),
+                        y: Some(500),
+                        target: Some("locked-chest".into()),
+                        dwell_ms: None,
+                        scroll_pct: None,
+                    },
+                    UxEventInput {
+                        kind: "scroll".into(),
+                        screen: "learn".into(),
+                        x: None,
+                        y: None,
+                        target: None,
+                        dwell_ms: None,
+                        scroll_pct: Some(50),
+                    },
+                    UxEventInput {
+                        kind: "dwell".into(),
+                        screen: "learn".into(),
+                        x: None,
+                        y: None,
+                        target: None,
+                        dwell_ms: Some(12400),
+                        scroll_pct: None,
+                    },
+                    UxEventInput {
+                        kind: "click".into(),
+                        screen: "admin".into(),
+                        x: Some(100),
+                        y: Some(100),
+                        target: Some("admin-secret".into()),
+                        dwell_ms: None,
+                        scroll_pct: None,
+                    },
+                ],
+            }),
+        )
+        .await;
+        assert_eq!(ing_code, StatusCode::ACCEPTED);
+        assert_eq!(ing_body["accepted"], 6);
+
+        // 4. Login as admin and read aggregated analytics + heatmaps
+        let (_lc, adm_headers, _) = auth_login_handler(
+            State(st.auth.clone()),
+            HeaderMap::new(),
+            Json(LoginRequest {
+                email: "dyrokg@gmail.com".into(),
+                password: "test-passcode".into(),
+            }),
+        )
+        .await;
+        let adm_cookie = cookie_from_resp(&adm_headers);
+
+        let Json(data) = admin_get_analytics_handler(
+            State(st.ai.clone()),
+            State(st.auth.clone()),
+            State(st.analytics.clone()),
+            axum::extract::Query(AnalyticsQuery {
+                screen: Some("learn".into()),
+                device: Some("desktop".into()),
+            }),
+            adm_cookie.clone(),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(data["summary"]["totalSessions"], 1);
+        assert_eq!(data["summary"]["totalClicks"], 1);
+        assert_eq!(data["summary"]["totalMoves"], 1);
+        assert_eq!(data["summary"]["totalRageClicks"], 1);
+        assert_eq!(data["heatmap"]["clickCells"].as_array().unwrap().len(), 1);
+        assert_eq!(data["heatmap"]["moveCells"].as_array().unwrap().len(), 1);
+        assert_eq!(data["heatmap"]["ragePoints"].as_array().unwrap().len(), 1);
+        assert!(!data["availableScreens"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v == "admin"));
+
+        // 5. Clear telemetry as admin
+        let Json(clr) = admin_clear_analytics_handler(
+            State(st.ai.clone()),
+            State(st.auth.clone()),
+            State(st.analytics.clone()),
+            adm_cookie.clone(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(clr["cleared"], true);
+
+        let Json(after_clear) = admin_get_analytics_handler(
+            State(st.ai.clone()),
+            State(st.auth.clone()),
+            State(st.analytics.clone()),
+            axum::extract::Query(AnalyticsQuery {
+                screen: None,
+                device: None,
+            }),
+            adm_cookie,
+        )
+        .await
+        .unwrap();
+        assert_eq!(after_clear["summary"]["totalSessions"], 0);
     }
 }

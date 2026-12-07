@@ -19,7 +19,7 @@ export const NIM_MODELS = [
 
 export const DEFAULT_NIM_MODEL = "nvidia/nemotron-3.5-bolt-e4b";
 
-function apiUrl(path) {
+export function apiUrl(path) {
   const base = getCppLabBaseUrl();
   if (!base) return path; // Proxied in Vite dev or same-origin host
   if (base.endsWith("/api/cpp")) {
@@ -148,7 +148,7 @@ export async function adminLogin(email, passcode) {
   return data;
 }
 
-function adminHeaders() {
+export function adminHeaders() {
   const adminTok = getAdminToken();
   const sessionTok = getAuthToken();
   const bearer = adminTok || sessionTok;

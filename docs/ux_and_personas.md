@@ -197,3 +197,18 @@
   - Beginners reading a story card or watching a 26-lab visualizer can pause/resume/step animations directly OR tell Byte *"Pause this and point to where the two pointers meet"* -> Byte opens/pauses the exact animation frame, minimizes mobile drawer clutter on narrow screens, scrolls smoothly if needed, and glides an on-screen pointer + plain-English explanation right beside the canvas.
 - **Non-Destructive UI Assistance Boundary**:
   - Byte can click study controls (`Play/Pause`, `Prev/Next`, `Toggle Code`, `Compile & Simulate`, `Continue with Mentor`, `How Everything Connects`), while Account/Admin/Reset-All actions remain strictly human-only.
+
+
+---
+
+## v8.2.0 Addendum — Zero-PII UX Telemetry, Friction Discovery & Admin Ergonomics (`ux_agent`)
+
+- **Privacy-First Passive Collection Contract (`uxTracker.js`)**:
+  - Assigns an anonymous random `sessionStorage` token per tab (`zero` emails, names, passwords, IP logs, or keystrokes stored).
+  - Input/textarea/CodeMirror text is NEVER read (`label` normalized to `"input"` / `"editor"`).
+  - Admin Console views (`screen === "admin"`) are excluded on both client tracker and Rust ingestion endpoint so admin workflows never skew learner metrics.
+- **Actionable UX Friction Signals**:
+  - **Rage Clicks** (`>= 3` rapid clicks within `750ms` & `36px` radius) and **Dead Clicks** (clicks landing outside interactive elements) surface immediately in **Overview -> UX Friction Radar** with a 1-tap **"Inspect on Heatmap"** jump directly to that screen's thermal view.
+  - **Scroll Depth Funnels (`25% / 50% / 75% / 100%`)** + **Active Dwell Time** reveal whether learners drop off before reaching lesson cards or visualizer controls.
+- **De-Cluttered Admin Workflows (`AdminDashboard.jsx`)**:
+  - Sub-tabs separate **AI Allowlist**, **Registered Accounts**, and **Firestore Learners** inside **Users & AI Access**, eliminating redundant scrolling while keeping CSV export, grant/revoke, pause/resume, and password resets 1 click away.

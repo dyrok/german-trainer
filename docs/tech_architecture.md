@@ -274,3 +274,19 @@ Rather than brittle imperative `setTimeout` cascades that cannot rewind, every v
 - **Safe `data-mentor-target` Anchors & Deferred Post-Nav Execution**:
   - `mentorGuard.js` defines `ALLOWED_UI_TARGETS` (`19` safe DOM targets) and `ALLOWED_CLICK_TARGETS` (`11` strictly non-destructive study buttons).
   - `useMentorEngine.js` defers `postNavActions` (spotlight/animation/click) by `300ms` when a view navigation occurs in the same turn so newly mounted panels register in `animationBus` and appear in the DOM before `MentorPointerOverlay.jsx` locks coordinates via `ResizeObserver` + viewport clamping.
+
+
+---
+
+## v8.2.0 Addendum — Rust UX Analytics Engine & Gaussian KDE Heatmap Pipeline (`tech_lead_agent`)
+
+- **Rust Telemetry Subsystem (`server/cpp-lab-rs/src/analytics.rs`)**:
+  - **Persistence**: Atomic temp-file + rename persistence at `DATA_DIR/ux_analytics.json` (`<= 2000` rolling session summaries, `<= 64` screen aggregates, `<= 168` hourly buckets, `<= 160` rage points/screen, `<= 80` recent friction alerts).
+  - **48 x 32 Quantized Heat Grids**: Incoming coordinates `(x, y)` in `0..=1000` (tenths of a percent) map cleanly onto `(desktopClickGrid, mobileClickGrid, desktopMoveGrid, mobileMoveGrid)` (`"col,row" -> count`), preventing unbounded raw coordinate growth.
+  - **Endpoints (`main.rs`)**:
+    - `POST /api/analytics/ingest`: Public unauthenticated endpoint (`64 KB` body limit, `120 req/min` IP rate bucket `"analytics"`), accepts `<= 120` events per batch, ignores `screen == "admin"`, returns `202 Accepted`.
+    - `GET /api/admin/analytics` & `DELETE /api/admin/analytics`: Strictly gated by `require_admin()`. Supports `?screen=<id|all>&device=<all|desktop|mobile>`, returning `summary`, `screens`, `heatmap`, `topTargets`, `devices`, `hourly`, `recentFriction`, and `availableScreens`.
+- **Passive Client Collector (`src/utils/uxTracker.js`)**:
+  - Passive `pointermove` (`140ms` throttle + `14px` deadband), `click` (resolving semantic label while redacting input/textarea contents), client-side **Rage Click** (`>= 3` clicks within `750ms` & `36px` radius) and **Dead Click** detection, `scroll` (`25/50/75/100%` milestones), active `dwell` timing, `5s` batched fetch with `keepalive`, and `navigator.sendBeacon` on `pagehide`.
+- **Admin UI Architecture (`src/components/admin/*`)**:
+  - Modularized across `AdminDashboard.jsx`, `UxHeatmapCanvas.jsx` (offscreen alpha accumulation + 256-entry thermal pixel LUT + HiDPI DPR scaling + schematic view wireframes), `AdminUxOverview.jsx`, `AdminUsersPanel.jsx`, and `AdminSystemPanel.jsx`, lazy-loaded exclusively on admin visits.

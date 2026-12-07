@@ -333,3 +333,32 @@
 - [x] Stage only v8.1.0 files (leaving `src/data/lruCurriculum.js` untouched), commit, push `main`, and verify Coolify GitHub webhook auto-deploy finishes healthy
 - [x] Verify live `https://learn.neels.live` API: zero `<|channel>thought` / tool-name leakage, `400 PROMPT_INJECTION_BLOCKED` on attacks, `200` on educational AI safety questions, and `point_to_element`/`control_animation`/`click_ui_control` allowlist + live tool calls
 - [x] Run Playwright UI QA (Desktop 1440px Light/Dark + Mobile 390px): verify Story Play/Pause, VizShell Play/Pause & inline Mentor strip, `MentorPointerOverlay` spotlight alignment, zero technical jargon strings, inspect screenshots via `read_file`, and close Phase 48–52 checklist items
+
+
+---
+
+## Phase 53 — v8.2.0 5-Agent UX Analytics & Admin Console Refactor Documentation
+- [ ] Append `v8.2.0` specifications to `docs/design.md`, `docs/ux_and_personas.md`, `docs/founders_debate_and_strategy.md`, `docs/tech_architecture.md`, and `docs/prd_and_roadmap.md`
+- [ ] Add granular Phase 53–57 items in `docs/implementation_checklist.md`
+
+## Phase 54 — Rust UX Analytics & Quantized Heatmap Backend
+- [ ] Create `server/cpp-lab-rs/src/analytics.rs` (`48x32` quantized desktop/mobile click & cursor grids, scroll funnel counters, rage/dead clicks, dwell, hourly trend buckets, bounded session map, atomic `DATA_DIR/ux_analytics.json`)
+- [ ] Expose `POST /api/analytics/ingest` (`64 KB` body cap, `120/min` rate bucket, ignores `"admin"` screen) and admin-only `GET`/`DELETE /api/admin/analytics` in `server/cpp-lab-rs/src/main.rs`
+- [ ] Add Rust tests covering ingestion, `"admin"` exclusion, admin-only RBAC guard, grid query filtering by screen/device, and reset, and pass `cargo test`
+
+## Phase 55 — Zero-PII Client UX Tracker & Wide Admin Studio Shell
+- [ ] Export `apiUrl`/`adminHeaders` cleanly in `src/utils/aiMentorApi.js` and create `src/utils/analyticsApi.js` (`adminFetchAnalytics`, `adminClearAnalytics`)
+- [ ] Create `src/utils/uxTracker.js` (anonymous `sessionStorage` ID, throttled `pointermove`, safe click target labels redacting inputs, rage-click & dead-click detection, scroll milestones, dwell tracking, batched fetch + `sendBeacon`, auto-paused on `"admin"`)
+- [ ] Wire `initUxTracker` + `setUxScreen` in `src/App.jsx`, hide the learner XP right rail on `tab === "admin"`, and widen Admin `<main>` to `max-w-[1200px]`
+
+## Phase 56 — Refactored Admin Studio Dashboard & Gaussian KDE Thermal Heatmaps
+- [ ] Create `src/components/admin/UxHeatmapCanvas.jsx` (HiDPI Gaussian KDE thermal `<canvas>` with 256-color LUT, schematic view wireframes, Click/Cursor/Combined/Rage layers, Scroll-Fold overlay, Device/Screen/Radius/Intensity filters, hover probe, JSON export & purge)
+- [ ] Create `src/components/admin/AdminUxOverview.jsx` (hourly trend SVG chart, screen engagement table with dwell & scroll reach, device/viewport breakdown, UX Friction Radar with 1-click Heatmap jump)
+- [ ] Create `src/components/admin/AdminUsersPanel.jsx` (sub-tabbed AI Allowlist, Registered Accounts, and Firestore Learners + CSV export) and `src/components/admin/AdminSystemPanel.jsx` (NVIDIA NIM diagnostics & telemetry/security posture)
+- [ ] Refactor `src/components/admin/AdminDashboard.jsx` into the 6-KPI + 4-tab Instrument & Telemetry Console
+
+## Phase 57 — Build Verification, GitHub Auto-Deploy & Live Production QA
+- [ ] Pass `cargo test` in `server/cpp-lab-rs` and `bun run build` in `/Users/ns/code/german-trainer`
+- [ ] Stage only v8.2.0 files (leaving `src/data/lruCurriculum.js` untouched), commit, push `main`, and verify Coolify webhook auto-deploy completes cleanly
+- [ ] Verify live `https://learn.neels.live`: unauthenticated `GET /api/admin/analytics` returns `401`, `POST /api/analytics/ingest` returns `202` and excludes `"admin"`, admin `GET /api/admin/analytics` returns live aggregated heatmaps & funnels
+- [ ] Run Playwright E2E + visual QA on Desktop (`1440px` Light/Dark) & Mobile (`390px`): generate real cursor/click/scroll/rage events, inspect refactored Admin Overview, Cursor Heatmaps canvas, Users & System tabs via screenshots (`read_file`), and close Phase 53–57 checklist items

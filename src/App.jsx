@@ -21,6 +21,7 @@ import { useMentorEngine } from "./utils/useMentorEngine.js";
 import { MentorCompanion } from "./components/mentor/MentorCompanion.jsx";
 import { MentorStudio } from "./components/mentor/MentorStudio.jsx";
 import { MentorPointerOverlay } from "./components/mentor/MentorPointerOverlay.jsx";
+import { initUxTracker, setUxScreen } from "./utils/uxTracker.js";
 import { getKatexSync, loadKatex } from "./utils/lazyKatex.js";
 import {
   DECKS, VERBS, TF, PASSAGES, EN2DE,
@@ -2949,6 +2950,24 @@ function AppInner() {
 
   const renderMentorMarkdown = useCallback((txt) => <Markdown text={txt} />, []);
 
+  useEffect(() => {
+    return initUxTracker("learn");
+  }, []);
+
+  const uxScreenKey = useMemo(() => {
+    if (!onboarded) return "onboarding";
+    if (tab === "admin") return "admin";
+    if (lessonView?.lesson?.id) return `lesson:${lessonView.lesson.id}`;
+    if (subview) return subview;
+    if (session) return "review:session";
+    if (tab === "practice" && subject === "dsa") return `practice:${dsaPracticeTab}`;
+    return `${tab}:${subject}`;
+  }, [onboarded, tab, lessonView, subview, session, dsaPracticeTab, subject]);
+
+  useEffect(() => {
+    setUxScreen(uxScreenKey);
+  }, [uxScreenKey]);
+
   const authOverlay = (
     <AuthModal
       open={authModalOpen}
@@ -3788,9 +3807,15 @@ function AppInner() {
           </div>
         </header>
 
-        {/* Center + Right Studio Rail Layout (Real App Proportions) */}
+        {/* Center + Right Studio Rail Layout (Wide canvas when Admin Console is open) */}
         <div className="mx-auto max-w-[1360px] px-3.5 sm:px-4 lg:px-8 py-4 sm:py-6 flex gap-8 items-start">
-          <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 max-w-[820px] outline-none">
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className={`flex-1 min-w-0 outline-none ${
+              tab === "admin" && isAdminUser ? "max-w-[1200px]" : "max-w-[820px]"
+            }`}
+          >
               {/* ── TAB 1: LEARN ── */}
               {tab === "learn" && (
                 <motion.div
@@ -4432,8 +4457,9 @@ function AppInner() {
             )}
           </main>
 
-          {/* ── DESKTOP RIGHT STUDIO INSPECTOR RAIL (320px — Calm single focus by default) ── */}
-          <aside aria-label="Study progress" className="hidden xl:flex w-80 shrink-0 flex-col gap-3 sticky top-20">
+          {/* ── DESKTOP RIGHT STUDIO INSPECTOR RAIL (320px — Hidden in Admin Console for wide heatmaps) ── */}
+          {!(tab === "admin" && isAdminUser) && (
+            <aside aria-label="Study progress" className="hidden xl:flex w-80 shrink-0 flex-col gap-3 sticky top-20">
             <div data-rail-card="dailyGoal" data-mentor-target="daily-goal" className="studio-card p-5">
               {railCardMeta.dailyGoal}
             </div>
@@ -4474,7 +4500,8 @@ function AppInner() {
                 </motion.div>
               )}
             </AnimatePresence>
-          </aside>
+            </aside>
+          )}
         </div>
       </div>
 
