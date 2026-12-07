@@ -344,17 +344,17 @@ export function AdvLinkedListViz({ initialMode = "floyd" }) {
           </svg>
         </div>
       ) : (
-        <div className="overflow-x-auto py-5 flex items-center justify-center gap-1.5">
+        <div className="overflow-x-auto py-5 px-2 flex items-center justify-start xl:justify-center gap-1">
           {mode === "reverse" && (
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1 shrink-0">
               <div className="flex flex-col items-center gap-1">
                 <div className="h-4" />
-                <div className="px-2.5 py-2 rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[11px] font-mono font-bold text-[var(--text-muted)]">
+                <div className="px-2 py-1.5 rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[11px] font-mono font-bold text-[var(--text-muted)]">
                   null
                 </div>
               </div>
               {f.nullLink && (
-                <span className="font-mono text-base font-extrabold text-[var(--sem-positive)] mt-4">←</span>
+                <span className="font-mono text-sm font-extrabold text-[var(--sem-positive)] mt-4">←</span>
               )}
             </div>
           )}
@@ -365,7 +365,7 @@ export function AdvLinkedListViz({ initialMode = "floyd" }) {
             const bothSF = mode === "fastslow" && f.slow === idx && f.fast === idx;
             const linkKind = mode === "reverse" && f.links ? f.links[idx] : "fwd";
             return (
-              <div key={idx} className="flex items-center gap-1.5 shrink-0">
+              <div key={idx} className="flex items-center gap-1 shrink-0">
                 <div className="flex flex-col items-center gap-1">
                   <div className="h-4 text-[10px] font-mono font-extrabold whitespace-nowrap">
                     {bothSF ? (
@@ -379,7 +379,7 @@ export function AdvLinkedListViz({ initialMode = "floyd" }) {
                     )}
                   </div>
                   <div
-                    className={`px-3.5 py-2 rounded-xl border-2 font-mono text-sm font-extrabold ${
+                    className={`px-2.5 py-1.5 rounded-xl border-2 font-mono text-sm font-extrabold ${
                       f.doneIdx?.includes(idx) || f.done
                         ? "bg-[var(--sem-positive)] text-white border-[var(--sem-positive)]"
                         : isCurr
@@ -392,7 +392,7 @@ export function AdvLinkedListViz({ initialMode = "floyd" }) {
                 </div>
                 {idx < (f.vals || []).length - 1 && (
                   <span
-                    className={`font-mono text-base font-extrabold mt-4 ${
+                    className={`font-mono text-sm font-extrabold mt-4 ${
                       linkKind === "rev"
                         ? "text-[var(--sem-positive)]"
                         : linkKind === "broken"
@@ -407,15 +407,15 @@ export function AdvLinkedListViz({ initialMode = "floyd" }) {
             );
           })}
           {(mode === "fastslow" || (mode === "reverse" && !f.done && f.flipped !== f.vals.length - 1 && (f.prev ?? -1) < f.vals.length - 1)) && (
-            <div className="flex items-center gap-1.5 shrink-0">
-              <span className="font-mono text-base font-extrabold text-[var(--text-muted)] mt-4">→</span>
+            <div className="flex items-center gap-1 shrink-0">
+              <span className="font-mono text-sm font-extrabold text-[var(--text-muted)] mt-4">→</span>
               <div className="flex flex-col items-center gap-1">
                 <div className="h-4 text-[10px] font-mono font-extrabold whitespace-nowrap">
                   {mode === "fastslow" && f.fast >= (f.vals || []).length && (
                     <span className="text-[var(--sem-info)]">fast</span>
                   )}
                 </div>
-                <div className="px-2.5 py-2 rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[11px] font-mono font-bold text-[var(--text-muted)]">
+                <div className="px-2 py-1.5 rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[11px] font-mono font-bold text-[var(--text-muted)]">
                   null
                 </div>
               </div>
