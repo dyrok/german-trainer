@@ -299,6 +299,6 @@
 
 ## Phase 47 — Verification, Security Audit, UI QA & Live Coolify Deploy
 - [x] Pass `cargo test` in `server/cpp-lab-rs` and `bun run build` in `/Users/ns/code/german-trainer`
-- [ ] Commit & push `dyrok/german-trainer` `main` (leaving `src/data/lruCurriculum.js` untouched) and deploy via Coolify (`algolingo`)
-- [ ] Run live `https://learn.neels.live` security tests (blocking direct/Base64/delimiter injections & fake tools while answering legitimate prompt-injection questions cleanly) + tool-call smoke test
-- [ ] Run Playwright UI QA on Desktop (Light/Dark) and Mobile (`390px`) inspecting rendered Mentor Avatar & Cue Card screenshots and close all Phase 43–47 checklist items
+- [x] Commit & push `dyrok/german-trainer` `main` (leaving `src/data/lruCurriculum.js` untouched) and deploy via Coolify (`algolingo`)
+- [x] Run live `https://learn.neels.live` security tests (blocking direct/Base64/delimiter injections & fake tools while answering legitimate prompt-injection questions cleanly) + tool-call smoke test
+- [x] Run Playwright UI QA on Desktop (Light/Dark) and Mobile (`390px`) inspecting rendered Mentor Avatar & Cue Card screenshots and close all Phase 43–47 checklist items
