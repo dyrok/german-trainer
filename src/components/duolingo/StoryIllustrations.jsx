@@ -7,6 +7,7 @@ import {
   STORY_EASE,
   STORY_TRANS,
   AnimVisibilityContext,
+  StoryPlaybackProvider,
   useStoryPhase,
   AnimStage,
 } from "./storyAnimBase.jsx";
@@ -1029,29 +1030,36 @@ export const StoryIllustration = React.memo(function StoryIllustration({
 
   return (
     <AnimVisibilityContext.Provider value={isVisible}>
-      <div
-        ref={containerRef}
-        className={`rounded-xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] overflow-hidden story-stage-contain ${
-          compact ? "p-3" : "p-4 space-y-2"
-        }`}
+      <StoryPlaybackProvider
+        key={`${lessonId || ""}:${vizId || ""}`}
+        isVisible={isVisible}
+        priority={compact ? 10 : 18}
       >
-        {ppKey ? (
-          <Suspense fallback={<div className="h-[196px] rounded-lg bg-[var(--bg-surface)]/50" />}>
-            <LazyPlacePredictScene sceneKey={ppKey} />
-          </Suspense>
-        ) : lruKey ? (
-          <Suspense fallback={<div className="h-[196px] rounded-lg bg-[var(--bg-surface)]/50" />}>
-            <LazyLruScene sceneKey={lruKey} />
-          </Suspense>
-        ) : (
-          <Scene />
-        )}
-        {!compact && caption && (
-          <div className="text-center text-xs text-[var(--text-secondary)] leading-snug border-t border-[var(--border-soft)] pt-2">
-            {caption}
-          </div>
-        )}
-      </div>
+        <div
+          ref={containerRef}
+          data-mentor-target="story-anim"
+          className={`rounded-xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] overflow-hidden story-stage-contain ${
+            compact ? "p-3" : "p-4 space-y-2"
+          }`}
+        >
+          {ppKey ? (
+            <Suspense fallback={<div className="h-[196px] rounded-lg bg-[var(--bg-surface)]/50" />}>
+              <LazyPlacePredictScene sceneKey={ppKey} />
+            </Suspense>
+          ) : lruKey ? (
+            <Suspense fallback={<div className="h-[196px] rounded-lg bg-[var(--bg-surface)]/50" />}>
+              <LazyLruScene sceneKey={lruKey} />
+            </Suspense>
+          ) : (
+            <Scene />
+          )}
+          {!compact && caption && (
+            <div className="text-center text-xs text-[var(--text-secondary)] leading-snug border-t border-[var(--border-soft)] pt-2">
+              {caption}
+            </div>
+          )}
+        </div>
+      </StoryPlaybackProvider>
     </AnimVisibilityContext.Provider>
   );
 });

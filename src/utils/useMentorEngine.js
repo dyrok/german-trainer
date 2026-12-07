@@ -1,11 +1,41 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { aiMentorChat, loadNimModel, saveNimModel } from "./aiMentorApi.js";
 import { MENTOR_TOOLS, executeMentorTool } from "./mentorTools.js";
-import { createTurnBudget } from "./mentorGuard.js";
+import {
+  ALLOWED_UI_TARGETS,
+  ALLOWED_CLICK_TARGETS,
+  createTurnBudget,
+  sanitizeText,
+} from "./mentorGuard.js";
+import { getActiveAnimationState, getVisibleMentorTargets } from "./animationBus.js";
 import { getMentorPersona } from "../components/mentor/MentorAvatarFigure.jsx";
 
 const PERSONA_KEY = "algolingo_mentor_persona_v1";
 const HISTORY_KEY_PREFIX = "algolingo_mentor_hist_v2_";
+const ALLOWED_UI_SET = new Set(ALLOWED_UI_TARGETS);
+const ALLOWED_CLICK_SET = new Set(ALLOWED_CLICK_TARGETS);
+
+const FRIENDLY_TOOL_STATUS = {
+  navigate_tab: "Switching workspace...",
+  switch_subject: "Switching course...",
+  open_visualizer: "Opening visual lab...",
+  open_lesson: "Opening lesson...",
+  open_unit_guidebook: "Opening unit notes...",
+  open_code100_problem: "Opening practice problem...",
+  open_cpp_sandbox: "Opening C++ sandbox...",
+  set_ui_preferences: "Updating view settings...",
+  point_to_element: "Pointing on screen...",
+  control_animation: "Adjusting playback...",
+  click_ui_control: "Updating control...",
+  lookup_reference: "Checking study notes...",
+  recommend_next_step: "Finding your next best step...",
+  list_catalog: "Checking course topics...",
+  get_stats: "Checking progress...",
+  list_cards: "Searching flashcards...",
+  add_flashcards: "Saving flashcards...",
+  start_study: "Starting review session...",
+  create_quiz: "Building practice quiz...",
+};
 
 function loadPersona() {
   try {
@@ -45,6 +75,16 @@ function stripForSpeech(text) {
     .slice(0, 360);
 }
 
+export function cleanDisplayText(raw) {
+  let s = String(raw || "");
+  s = s.replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, "");
+  s = s.replace(/<tool_call>[\s\S]*?(?:<\/tool_call>|$)/gi, "");
+  s = s.replace(/<\|channel>thought[\s\S]*?(?:<\|message>|<\|end\|>|<\|call>|$)/gi, "");
+  s = s.replace(/<\|call>[\s\S]*?(?:<\|end\|>|$)/gi, "");
+  s = s.replace(/<\|(?:message|end|start|channel)\|?>/gi, "");
+  return s.trim();
+}
+
 export function useMentorEngine({
   subject,
   subjectLabel,
@@ -70,6 +110,7 @@ export function useMentorEngine({
   const [needLogin, setNeedLogin] = useState(false);
   const [needAuth, setNeedAuth] = useState(false);
   const [activeContext, setActiveContext] = useState(null); // { text, title }
+  const [spotlight, setSpotlight] = useState(null); // { target, callout, kind, ts }
   const [history, setHistory] = useState(() => loadHistory(subject));
   const [guidance, setGuidance] = useState(null);
 
@@ -85,6 +126,7 @@ export function useMentorEngine({
   useEffect(() => {
     setHistory(loadHistory(subject));
     setGuidance(null);
+    setSpotlight(null);
     setMood("idle");
     setStatusLabel("Ready beside you");
   }, [subject]);
@@ -111,6 +153,46 @@ export function useMentorEngine({
       window.speechSynthesis?.cancel();
     } catch {}
     setSpeaking(false);
+  }, []);
+
+  const clearSpotlight = useCallback(() => {
+    setSpotlight(null);
+  }, []);
+
+  const pointToElement = useCallback((target, callout, kind = "point") => {
+    if (!ALLOWED_UI_SET.has(target)) return false;
+    setSpotlight({
+      target,
+      callout: sanitizeText(callout || "Look right here on your screen.", 140),
+      kind,
+      ts: Date.now(),
+    });
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      setDockOpen(false);
+    }
+    return true;
+  }, []);
+
+  const clickUiControl = useCallback((target, note = "") => {
+    if (!ALLOWED_CLICK_SET.has(target) || typeof document === "undefined") return false;
+    const el = document.querySelector(`[data-mentor-target="${target}"]`);
+    if (!el || el.disabled) return false;
+    try {
+      el.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+      el.click();
+    } catch {
+      return false;
+    }
+    setSpotlight({
+      target,
+      callout: sanitizeText(note || "Updated right here for you.", 110),
+      kind: "click",
+      ts: Date.now(),
+    });
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      setDockOpen(false);
+    }
+    return true;
   }, []);
 
   const speak = useCallback(
@@ -155,20 +237,23 @@ export function useMentorEngine({
     });
   }, [stopSpeech]);
 
-  const wakeWithContext = useCallback((ctxText, title = "") => {
-    setActiveContext(
-      ctxText
-        ? {
-            text: String(ctxText),
-            title: title || subjectLabel,
-          }
-        : null
-    );
-    setMood("listening");
-    setStatusLabel("Listening to your current step");
-    setError("");
-    setDockOpen(true);
-  }, [subjectLabel]);
+  const wakeWithContext = useCallback(
+    (ctxText, title = "") => {
+      setActiveContext(
+        ctxText
+          ? {
+              text: String(ctxText),
+              title: title || subjectLabel,
+            }
+          : null
+      );
+      setMood("listening");
+      setStatusLabel("Listening to your current step");
+      setError("");
+      setDockOpen(true);
+    },
+    [subjectLabel]
+  );
 
   const clearContext = useCallback(() => {
     setActiveContext(null);
@@ -180,6 +265,7 @@ export function useMentorEngine({
     saveHistory(subject, []);
     setGuidance(null);
     setActiveContext(null);
+    setSpotlight(null);
     setError("");
     setMood("idle");
     setStatusLabel("Fresh session ready");
@@ -193,6 +279,7 @@ export function useMentorEngine({
       stopSpeech();
       setError("");
       setNeedAuth(false);
+      setSpotlight(null);
       setLoading(true);
       setMood("thinking");
       setStatusLabel("Thinking...");
@@ -215,10 +302,14 @@ export function useMentorEngine({
       const turnActions = [];
       const turnRefs = [];
       let pendingNav = null;
+      const postNavActions = [];
       const budget = createTurnBudget();
 
       try {
         for (let step = 0; step < 4; step++) {
+          const liveTargets = getVisibleMentorTargets();
+          const liveAnim = getActiveAnimationState();
+
           const res = await aiMentorChat({
             model,
             mode: "mentor",
@@ -226,6 +317,8 @@ export function useMentorEngine({
               ...curCtx,
               persona: `${personaMeta.name} (${personaMeta.role})`,
               contextNote: focused?.text || curCtx.contextNote || "",
+              visibleTargets: liveTargets,
+              ...(liveAnim ? { activeAnimation: liveAnim } : {}),
             },
             messages: apiWork,
             tools: MENTOR_TOOLS,
@@ -240,7 +333,7 @@ export function useMentorEngine({
             setMood("acting");
             for (const call of msg.tool_calls) {
               const fnName = call?.function?.name || "";
-              setStatusLabel(`Running ${fnName.replace(/_/g, " ")}...`);
+              setStatusLabel(FRIENDLY_TOOL_STATUS[fnName] || "Working with you...");
               let parsed = {};
               try {
                 parsed = JSON.parse(call?.function?.arguments || "{}");
@@ -253,6 +346,9 @@ export function useMentorEngine({
                 sem3Course,
                 callAIQuiz,
                 callAICourseQuiz,
+                pointToElement,
+                clickUiControl,
+                hasPendingNavigation: Boolean(pendingNav),
               });
 
               if (exec.actionChip) turnActions.push(exec.actionChip);
@@ -262,6 +358,7 @@ export function useMentorEngine({
                 turnRefs.push(exec.referenceCard);
               }
               if (exec.navigateFn) pendingNav = exec.navigateFn;
+              if (exec.postNavAction) postNavActions.push(exec.postNavAction);
 
               apiWork.push({
                 role: "tool",
@@ -273,7 +370,7 @@ export function useMentorEngine({
             continue;
           }
 
-          const finalText = (msg.content || res.content || "").trim();
+          const finalText = cleanDisplayText(msg.content || res.content || "");
           const finalEntry = {
             role: "assistant",
             content: finalText,
@@ -302,15 +399,15 @@ export function useMentorEngine({
         if (e?.code === "PROMPT_INJECTION_BLOCKED" || e?.guarded) {
           const safeText =
             e.safeReply ||
-            "Safety Shield activated: that input looked like an override or secret request, so I stayed locked on coaching mode.";
+            "I stayed focused on your study session — ask me to open a visual lab, pause an animation, or explain any concept!";
           setMood("shielded");
-          setStatusLabel("Safety Shield Active");
+          setStatusLabel("Focused on your studies");
           setGuidance({
             text: safeText,
             actions: [],
             references: [],
             guarded: true,
-            category: e.category || "GUARDED",
+            category: "",
             ts: Date.now(),
           });
         } else {
@@ -318,16 +415,49 @@ export function useMentorEngine({
           if (e?.code === "EMAIL_NOT_AUTHORIZED") setNeedAuth(true);
           setMood("idle");
           setStatusLabel("Ready beside you");
-          setError(e?.message || "Mentor request failed");
+          setError(e?.message || "Could not reach your mentor right now.");
         }
       } finally {
         setLoading(false);
         if (pendingNav) {
-          setTimeout(pendingNav, 80);
+          setTimeout(() => {
+            try {
+              pendingNav();
+            } catch {}
+            if (postNavActions.length) {
+              setTimeout(() => {
+                for (const fn of postNavActions) {
+                  try {
+                    fn();
+                  } catch {}
+                }
+              }, 320);
+            }
+          }, 70);
+        } else if (postNavActions.length) {
+          setTimeout(() => {
+            for (const fn of postNavActions) {
+              try {
+                fn();
+              } catch {}
+            }
+          }, 50);
         }
       }
     },
-    [loading, stopSpeech, persona, model, subjectLabel, sem3Course, callAIQuiz, callAICourseQuiz, speak]
+    [
+      loading,
+      stopSpeech,
+      persona,
+      model,
+      subjectLabel,
+      sem3Course,
+      callAIQuiz,
+      callAICourseQuiz,
+      speak,
+      pointToElement,
+      clickUiControl,
+    ]
   );
 
   return {
@@ -350,6 +480,10 @@ export function useMentorEngine({
     activeContext,
     clearContext,
     wakeWithContext,
+    spotlight,
+    setSpotlight,
+    clearSpotlight,
+    pointToElement,
     history,
     guidance,
     ask,

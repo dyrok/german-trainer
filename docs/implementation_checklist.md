@@ -302,3 +302,34 @@
 - [x] Commit & push `dyrok/german-trainer` `main` (leaving `src/data/lruCurriculum.js` untouched) and deploy via Coolify (`algolingo`)
 - [x] Run live `https://learn.neels.live` security tests (blocking direct/Base64/delimiter injections & fake tools while answering legitimate prompt-injection questions cleanly) + tool-call smoke test
 - [x] Run Playwright UI QA on Desktop (Light/Dark) and Mobile (`390px`) inspecting rendered Mentor Avatar & Cue Card screenshots and close all Phase 43–47 checklist items
+
+
+---
+
+## Phase 48 — v8.1.0 5-Agent Design, UX, Strategy & Architecture Documentation
+- [ ] Append `v8.1.0` specifications to `docs/design.md`, `docs/ux_and_personas.md`, `docs/founders_debate_and_strategy.md`, `docs/tech_architecture.md`, and `docs/prd_and_roadmap.md`
+- [ ] Add granular Phase 48–52 items in `docs/implementation_checklist.md`
+
+## Phase 49 — Rust Firewall Upgrade: 19-Tool Allowlist & Zero Technical Spillover
+- [ ] Add `point_to_element`, `control_animation`, and `click_ui_control` to `ALLOWED_MENTOR_TOOLS` (`19` total) and set `MAX_TOOL_CALLS_PER_TURN = 4` in `server/cpp-lab-rs/src/prompt_guard.rs`
+- [ ] Strengthen `MENTOR_SECURITY_PREAMBLE` (forbid raw reasoning, tool names, JSON schemas, and internal model/firewall jargon) and safely forward sanitized `visibleTargets` + `activeAnimation` in `build_safe_context_block`
+- [ ] Strengthen `strip_reasoning_tokens` in `prompt_guard.rs` to scrub `<think>`, `<|channel>thought`, `<tool_call>`, `<|call>`, and control tokens cleanly
+- [ ] Add Rust unit tests for new tools, safe UI context forwarding, and expanded reasoning/tool-tag stripping, and pass `cargo test`
+
+## Phase 50 — Unified Animation Bus, Story Play/Pause Controls & Safe UI Targets
+- [ ] Create `src/utils/animationBus.js` priority controller registry (`controlAnimation`, `getActiveAnimationState`, `getVisibleMentorTargets`)
+- [ ] Upgrade `src/components/duolingo/storyAnimBase.jsx` & `StoryIllustrations.jsx` with `StoryPlaybackProvider` and compact Play/Pause + Prev/Next + clickable step dots in `AnimStage` (backward-compatible with all `useStoryPhase` scenes)
+- [ ] Upgrade `src/components/visualizers/VizShell.jsx` with `play()`/`pause()`, `animationBus` registration, safe `data-mentor-target` hooks, and an inline Byte Mentor coaching bar
+- [ ] Wire `CppSimulationPlayer.jsx`, `CppLabWorkbench.jsx`, `LearningPath.jsx`, and `App.jsx` with `animationBus` + allowlisted `data-mentor-target` attributes (ensuring `DuoBtn` forwards `data-*` attrs)
+
+## Phase 51 — Live Gliding Pointer Overlay, 19 Tools & Deep Clean UI Integration
+- [ ] Update `src/utils/mentorGuard.js` (`ALLOWED_UI_TARGETS`, `ALLOWED_CLICK_TARGETS`, `19` tools, `maxToolCalls: 4`) and implement `point_to_element`, `control_animation`, `click_ui_control` in `src/utils/mentorTools.js`
+- [ ] Create `src/components/mentor/MentorPointerOverlay.jsx` (viewport-clamped spotlight ring + Byte callout card with smooth scroll & `ResizeObserver` tracking)
+- [ ] Upgrade `src/utils/useMentorEngine.js` with `spotlight` state, deferred `postNavActions`, natural coaching status text, live screen context injection, and `cleanDisplayText` scrubbing
+- [ ] Integrate `MentorPointerOverlay` + `algolingo:ask-mentor` in `src/App.jsx` and remove technical jargon (`NVIDIA NIM`, `Firewall · 16 safe website tools`, raw tool names) across `App.jsx`, `MentorCompanion.jsx`, and `MentorStudio.jsx`
+
+## Phase 52 — Build Verification, GitHub Auto-Deploy & Live Production QA
+- [ ] Pass `cargo test` in `server/cpp-lab-rs` and `bun run build` in `/Users/ns/code/german-trainer`
+- [ ] Stage only v8.1.0 files (leaving `src/data/lruCurriculum.js` untouched), commit, push `main`, and verify Coolify GitHub webhook auto-deploy finishes healthy
+- [ ] Verify live `https://learn.neels.live` API: zero `<|channel>thought` / tool-name leakage, `400 PROMPT_INJECTION_BLOCKED` on attacks, `200` on educational AI safety questions, and `point_to_element`/`control_animation`/`click_ui_control` execution
+- [ ] Run Playwright UI QA (Desktop 1440px Light/Dark + Mobile 390px): verify Story Play/Pause, VizShell Play/Pause & inline Mentor strip, `MentorPointerOverlay` spotlight alignment, zero technical jargon strings, inspect screenshots via `read_file`, and close Phase 48–52 checklist items

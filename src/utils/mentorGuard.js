@@ -1,6 +1,6 @@
 /**
  * Client-side Mentor Firewall & Parameter Guard.
- * Mirrors the server's 16-tool allowlist, blocks admin/destructive escalation,
+ * Mirrors the server's 19-tool allowlist, blocks admin/destructive escalation,
  * bounds budgets per turn, and sanitizes untrusted study data returned to the LLM.
  */
 
@@ -21,6 +21,9 @@ export const ALLOWED_MENTOR_TOOLS = new Set([
   "add_flashcards",
   "start_study",
   "create_quiz",
+  "point_to_element",
+  "control_animation",
+  "click_ui_control",
 ]);
 
 export const ALLOWED_TABS = ["learn", "practice", "review", "tutor", "profile", "manage"];
@@ -36,6 +39,48 @@ export const ALLOWED_SUBJECTS = [
   "react",
   "aptitude",
 ];
+
+export const ALLOWED_UI_TARGETS = [
+  "viz-stage",
+  "viz-play-pause",
+  "viz-step-next",
+  "viz-step-prev",
+  "viz-reset",
+  "viz-code-panel",
+  "viz-toggle-code",
+  "viz-narration",
+  "story-anim",
+  "story-play-pause",
+  "story-step-next",
+  "story-step-prev",
+  "cpp-editor",
+  "cpp-run-btn",
+  "cpp-sim-player",
+  "next-lesson-card",
+  "start-next-lesson",
+  "pattern-compass",
+  "open-pattern-compass",
+  "practice-tabs",
+  "course-switcher",
+  "daily-goal",
+];
+
+export const ALLOWED_CLICK_TARGETS = [
+  "viz-play-pause",
+  "viz-step-next",
+  "viz-step-prev",
+  "viz-reset",
+  "viz-toggle-code",
+  "story-play-pause",
+  "story-step-next",
+  "story-step-prev",
+  "cpp-run-btn",
+  "start-next-lesson",
+  "open-pattern-compass",
+];
+
+const ALLOWED_UI_TARGET_SET = new Set(ALLOWED_UI_TARGETS);
+const ALLOWED_CLICK_TARGET_SET = new Set(ALLOWED_CLICK_TARGETS);
 
 const NAVIGATION_TOOLS = new Set([
   "navigate_tab",
@@ -88,22 +133,22 @@ export function sanitizeToolOutput(value, depth = 0) {
 }
 
 export function createTurnBudget() {
-  return { toolCalls: 0, navigations: 0, maxToolCalls: 3, maxNavigations: 1 };
+  return { toolCalls: 0, navigations: 0, maxToolCalls: 4, maxNavigations: 1 };
 }
 
 export function validateToolCall(name, rawArgs, budget) {
   if (!ALLOWED_MENTOR_TOOLS.has(name)) {
-    return { ok: false, error: `Tool "${sanitizeText(name, 40)}" is not permitted.` };
+    return { ok: false, error: `Action "${sanitizeText(name, 40)}" is not available.` };
   }
   if (!rawArgs || typeof rawArgs !== "object" || Array.isArray(rawArgs)) {
-    return { ok: false, error: "Tool arguments must be an object." };
+    return { ok: false, error: "Action parameters must be an object." };
   }
   if (budget) {
     if (budget.toolCalls >= budget.maxToolCalls) {
-      return { ok: false, error: "Per-turn tool limit reached (max 3 actions)." };
+      return { ok: false, error: "Turn action limit reached." };
     }
     if (NAVIGATION_TOOLS.has(name) && budget.navigations >= budget.maxNavigations) {
-      return { ok: false, error: "Navigation limit reached for this turn (max 1 page open)." };
+      return { ok: false, error: "One screen transition allowed per turn." };
     }
   }
 
@@ -111,7 +156,7 @@ export function validateToolCall(name, rawArgs, budget) {
     case "navigate_tab": {
       const tab = String(rawArgs.tab || "").trim().toLowerCase();
       if (tab === "admin") {
-        return { ok: false, error: "Mentor cannot access the Admin tab." };
+        return { ok: false, error: "Admin settings are restricted to signed-in admins." };
       }
       if (!ALLOWED_TABS.includes(tab)) {
         return { ok: false, error: `Tab must be one of: ${ALLOWED_TABS.join(", ")}.` };
@@ -122,7 +167,7 @@ export function validateToolCall(name, rawArgs, budget) {
       if (practiceTab && !ALLOWED_PRACTICE_TABS.includes(practiceTab)) {
         return {
           ok: false,
-          error: `practiceTab must be one of: ${ALLOWED_PRACTICE_TABS.join(", ")}.`,
+          error: `Practice section must be one of: ${ALLOWED_PRACTICE_TABS.join(", ")}.`,
         };
       }
       return { ok: true, args: { tab, practiceTab } };
@@ -138,25 +183,25 @@ export function validateToolCall(name, rawArgs, budget) {
 
     case "open_visualizer": {
       const query = sanitizeText(rawArgs.visualizerId || rawArgs.query || "", 80);
-      if (!query) return { ok: false, error: "Provide visualizerId or topic query." };
+      if (!query) return { ok: false, error: "Provide a visual lab ID or topic." };
       return { ok: true, args: { query } };
     }
 
     case "open_lesson": {
       const query = sanitizeText(rawArgs.lessonId || rawArgs.query || "", 100);
-      if (!query) return { ok: false, error: "Provide lessonId or topic query." };
+      if (!query) return { ok: false, error: "Provide a lesson ID or topic." };
       return { ok: true, args: { query } };
     }
 
     case "open_unit_guidebook": {
       const query = sanitizeText(rawArgs.unitId || rawArgs.query || "", 80);
-      if (!query) return { ok: false, error: "Provide unitId or unit title." };
+      if (!query) return { ok: false, error: "Provide a unit ID or unit title." };
       return { ok: true, args: { query } };
     }
 
     case "open_code100_problem": {
       const query = sanitizeText(rawArgs.problemId || rawArgs.query || "", 100);
-      if (!query) return { ok: false, error: "Provide problemId or problem title/pattern." };
+      if (!query) return { ok: false, error: "Provide a problem ID or topic." };
       return { ok: true, args: { query } };
     }
 
@@ -242,8 +287,48 @@ export function validateToolCall(name, rawArgs, budget) {
       return { ok: true, args: { count, perChapter, topic, chapters, allChapters, save, name } };
     }
 
+    case "point_to_element": {
+      const target = String(rawArgs.target || "").trim();
+      if (!ALLOWED_UI_TARGET_SET.has(target)) {
+        return {
+          ok: false,
+          error: `Target must be one of the safe screen anchors: ${ALLOWED_UI_TARGETS.join(", ")}.`,
+        };
+      }
+      const callout =
+        sanitizeText(rawArgs.callout || "", 140) || "Look right here on your screen.";
+      return { ok: true, args: { target, callout } };
+    }
+
+    case "control_animation": {
+      const action = String(rawArgs.action || "").trim().toLowerCase();
+      const allowedActions = ["play", "pause", "toggle", "step_next", "step_prev", "reset", "seek"];
+      if (!allowedActions.includes(action)) {
+        return { ok: false, error: `Action must be one of: ${allowedActions.join(", ")}.` };
+      }
+      const step =
+        rawArgs.step !== undefined && Number.isFinite(Number(rawArgs.step))
+          ? Math.max(0, Math.min(60, Math.floor(Number(rawArgs.step))))
+          : undefined;
+      const speed = [0.5, 1, 2].includes(Number(rawArgs.speed)) ? Number(rawArgs.speed) : undefined;
+      const kind = ["auto", "viz", "story", "cpp"].includes(rawArgs.kind) ? rawArgs.kind : "auto";
+      return { ok: true, args: { action, step, speed, kind } };
+    }
+
+    case "click_ui_control": {
+      const target = String(rawArgs.target || "").trim();
+      if (!ALLOWED_CLICK_TARGET_SET.has(target)) {
+        return {
+          ok: false,
+          error: `Only safe study controls may be clicked: ${ALLOWED_CLICK_TARGETS.join(", ")}.`,
+        };
+      }
+      const note = sanitizeText(rawArgs.note || "", 100);
+      return { ok: true, args: { target, note } };
+    }
+
     default:
-      return { ok: false, error: "Unsupported tool." };
+      return { ok: false, error: "Unsupported action." };
   }
 }
 

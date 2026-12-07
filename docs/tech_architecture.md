@@ -255,3 +255,22 @@ Rather than brittle imperative `setTimeout` cascades that cannot rewind, every v
   - **Authoritative Server Preamble & Context Isolation**: Drops any client-forged `role: "system"` turns, builds `MENTOR_SECURITY_PREAMBLE` + sanitized whitelisted `appContext`, wraps `role: "user"` / `role: "tool"` payloads in XML isolation tags (`<student_message>`, `<tool_data untrusted="true">`) with nested breakout tags neutralized, and enforces caps (`<= 40` msgs, `<= 8000` chars/msg, `<= 32000` chars total).
   - **Strict Tool & Output Guard**: `filter_allowed_tools` intersects submitted `tools` against `ALLOWED_MENTOR_TOOLS`; `sanitize_assistant_message` redacts secret patterns (`NVIDIA_NIM_API_KEY`, `ADMIN_PASSCODE`, `nvapi-*`, server paths), caps `tool_calls <= 3` per turn, and validates JSON object arguments.
 - **Client Validator (`mentorGuard.js`)**: Enforces strict enum/length bounds, per-turn budgets (`maxToolCalls: 3`, `maxNavigations: 1`), and sanitizes card/tool strings returned to the model against indirect injection.
+
+
+---
+
+## v8.1.0 Addendum — 19-Tool Interactive UI Control, Animation Bus & Zero-Leak Output Pipeline (`tech_lead_agent`)
+
+- **Rust Output & Context Hardening (`server/cpp-lab-rs/src/prompt_guard.rs`)**:
+  - Expands `ALLOWED_MENTOR_TOOLS` from `16 -> 19` with `point_to_element`, `control_animation`, and `click_ui_control` (`MAX_TOOL_CALLS_PER_TURN = 4`).
+  - Strengthens `MENTOR_SECURITY_PREAMBLE` with **Natural Mentor Voice** invariants forbidding raw reasoning tags, internal tool/parameter names, JSON fragments, and backend/firewall terminology.
+  - Extends `build_safe_context_block` to whitelist sanitized `visibleTargets` (max 20 target IDs currently visible in viewport) and `activeAnimation` (`kind`, `playing`, `step`, `total`) so the mentor acts accurately on what is rendered right now.
+  - Extends `strip_reasoning_tokens` to strip `<think>...</think>`, `<|channel>thought...`, `<tool_call>...</tool_call>`, `<|call>...<|end|>`, and stray control tags (`<|message>`, `<|end|>`, `<|start|>`, `<|channel>`).
+- **Unified Animation Registry (`src/utils/animationBus.js`)**:
+  - Priority-based controller registry (`viz: 30 > cpp: 25 > story: 10`) that resolves visible active animations across `VizShell` (`useFramePlayer`), `CppSimulationPlayer`, and `StoryPlaybackProvider` (`storyAnimBase.jsx`) cleanly without prop-drilling 26 visualizers.
+  - Provides `controlAnimation({ action, step, speed, kind })`, `getActiveAnimationState()`, and `getVisibleMentorTargets()`.
+- **Story Animation Play/Pause Context (`storyAnimBase.jsx` + `StoryIllustrations.jsx`)**:
+  - Adds backward-compatible `StoryPlaybackProvider` around `StoryIllustration` so all `47+` `useStoryPhase(...)` animations gain Play/Pause + Prev/Next + clickable dot scrubbing and respond to `animationBus` while automatically pausing off-screen via `IntersectionObserver`.
+- **Safe `data-mentor-target` Anchors & Deferred Post-Nav Execution**:
+  - `mentorGuard.js` defines `ALLOWED_UI_TARGETS` (`19` safe DOM targets) and `ALLOWED_CLICK_TARGETS` (`11` strictly non-destructive study buttons).
+  - `useMentorEngine.js` defers `postNavActions` (spotlight/animation/click) by `300ms` when a view navigation occurs in the same turn so newly mounted panels register in `animationBus` and appear in the DOM before `MentorPointerOverlay.jsx` locks coordinates via `ResizeObserver` + viewport clamping.

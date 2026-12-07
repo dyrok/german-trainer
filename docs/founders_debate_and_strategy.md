@@ -153,3 +153,16 @@
   - **P0**: 16 website-control & reference tools, embodied floating Avatar + Mentor Studio Stage-First UI, Rust `prompt_guard.rs` firewall + client `mentorGuard.js` validator, live E2E & UI QA.
   - **P1**: Optional browser speech readout (off by default) & persona switcher (`Byte`/`Nova`/`Rex`).
   - **P2**: Future server-side tool execution telemetry & adaptive weekly study plans.
+
+
+---
+
+## v8.1.0 Addendum — From "Sidecar Chatbot" to Native Interactive Co-Pilot (`founders_agent`)
+
+- **Commercial Product Strategist ("Stop Looking Like a Widget, Act Like a Tutor Next to You")**:
+  - Even with custom navigation tools, surfacing tool names (`Running open_visualizer...`), model jargon (`NVIDIA NIM`), or internal reasoning traces immediately breaks immersion and makes the product feel like an unfinished developer demo.
+  - Letting the user—and the mentor—pause/step *every* story animation and literally point at buttons/diagrams transforms AlgoLingo into a co-piloted visual classroom that no static chatbot wrapper can match.
+- **Systems & Security Hacker ("Allowlist Data Targets, Never Arbitrary DOM Selectors")**:
+  - Giving an AI model `clickSelector("#foo")` or raw CSS querying would invite UI tampering and brittle breakage. Locking `point_to_element` and `click_ui_control` to **explicit Rust + JS enums (`ALLOWED_UI_TARGETS` / `ALLOWED_CLICK_TARGETS`)** anchored via safe `data-mentor-target="..."` attributes gives pixel-accurate guidance with zero clickjacking or privilege blast radius.
+- **Locked P0 Mandate (`v8.1.0`)**:
+  - Eliminate reasoning/tool/infra jargon leakage across Rust sanitizer + React UI; ship Play/Pause/Step transport on all Story Animations + unified `animationBus.js`; ship `point_to_element`, `control_animation`, `click_ui_control` + `MentorPointerOverlay.jsx` + inline `VizShell` mentor controls.

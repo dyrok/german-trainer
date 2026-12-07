@@ -162,3 +162,15 @@ Evolve the multi-subject spaced-repetition app into **AlgoLingo** — an animati
   - **Phase 45**: Client-side `mentorGuard.js`, 16-tool `mentorTools.js` website controller & reference engine, `aiMentorApi.js` `mode`/`appContext` support, and `CppLabWorkbench.jsx` deep-link preset selection.
   - **Phase 46**: Custom SVG `MentorAvatarFigure.jsx` (7 moods, 3 personas), persistent Stage-First `MentorCompanion.jsx` floating dock, full-page `MentorStudio.jsx`, shared `useMentorEngine.js`, and complete `App.jsx` wiring (preserving undo navigation history & clean removal of legacy `ChatPopup`).
   - **Phase 47**: `cargo test`, `bun run build`, live security/anti-injection audit + Playwright UI QA, git push to `main`, Coolify production deploy to `https://learn.neels.live`, and `[x]` checklist closure.
+
+
+---
+
+## v8.1.0 Addendum — Interactive Pointer, Story Animation Transport & Zero-Spillover Mentor (Phases 48–52)
+
+- **Milestone Target (`v8.1.0`)**: Eliminate all technical/reasoning/infrastructure leakage from Mentor replies and UI chrome, add tactile Play/Pause + Step transport to Story Animations, and let the Mentor Avatar point on screen, control animations, and safely trigger study UI controls natively:
+  - **Phase 48**: 5-Agent v8.1.0 specifications (`docs/*.md` + checklist Phases 48–52).
+  - **Phase 49**: Rust `prompt_guard.rs` 19-tool allowlist (`point_to_element`, `control_animation`, `click_ui_control`), natural mentor voice rules, live `visibleTargets`/`activeAnimation` safe context forwarding, stronger output scrubber (`strip_reasoning_tokens`), and updated unit tests.
+  - **Phase 50**: `src/utils/animationBus.js` registry, Story Animation Play/Pause + Prev/Next controls in `storyAnimBase.jsx` & `StoryIllustrations.jsx`, `VizShell.jsx` transport wiring + inline Byte Mentor Bar, `CppSimulationPlayer.jsx` / `CppLabWorkbench.jsx` / `LearningPath.jsx` / `App.jsx` safe `data-mentor-target` anchors.
+  - **Phase 51**: Client `mentorGuard.js` (`ALLOWED_UI_TARGETS`, `ALLOWED_CLICK_TARGETS`), 19 tools in `mentorTools.js`, gliding `MentorPointerOverlay.jsx`, post-navigation action execution + friendly status copy in `useMentorEngine.js`, and learner-clean copy across `MentorCompanion.jsx`, `MentorStudio.jsx`, and `App.jsx`.
+  - **Phase 52**: `cargo test`, `bun run build`, GitHub auto-deploy to `https://learn.neels.live`, live security + zero-spillover + tool verification + Playwright Desktop/Mobile UI QA, and `[x]` checklist closure.

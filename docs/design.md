@@ -235,3 +235,17 @@ A clean, geometric SVG companion owl-bot with code-bracket wing motifs and 5 dis
 - **Stage-First Cue Card Layout (`MentorCompanion.jsx` & `MentorStudio.jsx`)**:
   - **Not a Messaging App**: Rejects scrolling left/right SMS bubbles in favor of an **Avatar Stage Header + Active Guidance Cue Card + Interactive Reference Cards + Executed Website-Action Pills + Collapsible Session Notes**.
   - **Floating Companion Dock**: Compact studio avatar badge fixed bottom-right (`bottom-20 right-4 lg:bottom-6 lg:right-6`) clearing the mobile navigation dock safely on `375px` viewports and opening smoothly without hijacking underlying visualizers, lessons, or C++ sandboxes.
+
+
+---
+
+## v8.1.0 Addendum — Embodied Spotlight Pointer, Play/Pause Story Transport & Zero-Jargon Studio Chrome (`ui_agent`)
+
+- **Gliding Spotlight Pointer (`MentorPointerOverlay.jsx`)**:
+  - Instead of trapping help inside a corner popup, Byte steps onto the canvas itself: an animated Signal Vermilion spotlight border (`border-2 border-[var(--accent-primary)]`, soft warm halo `var(--accent-primary-soft)`, zero SaaS purple glow) locks onto any pointed `data-mentor-target` control or stage.
+  - A crisp Chalk/Graphite floating callout card rides alongside the target (clamped inside viewport margins `12px` on `390px` mobile and desktop) featuring Byte's mini keycap avatar, directional pointer cue, one-sentence plain-English guidance, and a 1-tap `Got it` dismiss keycap.
+  - Respects `prefers-reduced-motion` while preserving crisp immediate focus highlights.
+- **Tactile Story Animation Transport (`storyAnimBase.jsx`)**:
+  - Every story illustration footer now renders a compact Braun-inspired transport bar (`Play / Pause`, `Prev Step`, `Next Step`, and clickable beat dots) aligned with existing studio keycap spacing (`h-7`, `1px` border) so learners or Byte can freeze any metaphor mid-beat and inspect it.
+- **Inline Studio Integration & Learner-Clean Copy**:
+  - `VizShell.jsx` embeds a sleek **1-line Byte Mentor Bar** directly under the playback controls (`Ask Byte about Step X/Y`), eliminating generic developer jargon (`NVIDIA NIM`, `Prompt Injection Firewall · 16 safe website tools`, raw tool slugs) from learner-facing chrome.

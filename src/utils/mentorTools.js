@@ -1,5 +1,5 @@
 /**
- * 16 Website-Control, Reference Lookup & Study Automation Tools for AlgoLingo's Mentor Avatar.
+ * 19 Website-Control, Live Animation/Pointer, Reference Lookup & Study Tools for AlgoLingo's Mentor Avatar.
  * All names match server/cpp-lab-rs/src/prompt_guard.rs ALLOWED_MENTOR_TOOLS verbatim.
  */
 
@@ -11,10 +11,13 @@ import {
   ALLOWED_TABS,
   ALLOWED_PRACTICE_TABS,
   ALLOWED_SUBJECTS,
+  ALLOWED_UI_TARGETS,
+  ALLOWED_CLICK_TARGETS,
   validateToolCall,
   consumeBudget,
   sanitizeToolOutput,
 } from "./mentorGuard.js";
+import { controlAnimation, getVisibleMentorTargets } from "./animationBus.js";
 
 const SANDBOX_CATALOG = [
   { id: "sim-two-pointers", title: "Two Pointers Target Sum", category: "Module I" },
@@ -33,12 +36,51 @@ const SANDBOX_CATALOG = [
   { id: "sim-blank", title: "Blank C++17 Sandbox", category: "Free Play" },
 ];
 
+const CLICK_LABELS = {
+  "viz-play-pause": "Toggled Play / Pause",
+  "viz-step-next": "Stepped forward",
+  "viz-step-prev": "Stepped back",
+  "viz-reset": "Reset animation",
+  "viz-toggle-code": "Toggled C++ trace panel",
+  "story-play-pause": "Toggled story playback",
+  "story-step-next": "Stepped story forward",
+  "story-step-prev": "Stepped story back",
+  "cpp-run-btn": "Running C++ simulation",
+  "start-next-lesson": "Starting next lesson",
+  "open-pattern-compass": "Toggled Roadmap & Patterns",
+};
+
+const TARGET_LABELS = {
+  "viz-stage": "Visual stage",
+  "viz-play-pause": "Play / Pause control",
+  "viz-step-next": "Next step button",
+  "viz-step-prev": "Previous step button",
+  "viz-reset": "Reset button",
+  "viz-code-panel": "C++ trace panel",
+  "viz-toggle-code": "Show / Hide code toggle",
+  "viz-narration": "Step narration",
+  "story-anim": "Story animation",
+  "story-play-pause": "Story Play / Pause",
+  "story-step-next": "Story Next step",
+  "story-step-prev": "Story Previous step",
+  "cpp-editor": "C++ code editor",
+  "cpp-run-btn": "Compile & Simulate button",
+  "cpp-sim-player": "C++ trace player",
+  "next-lesson-card": "Next guided lesson card",
+  "start-next-lesson": "Continue lesson button",
+  "pattern-compass": "Pattern Compass",
+  "open-pattern-compass": "How Everything Connects button",
+  "practice-tabs": "Practice section tabs",
+  "course-switcher": "Course switcher",
+  "daily-goal": "Daily goal progress",
+};
+
 export const MENTOR_TOOLS = [
   {
     type: "function",
     function: {
       name: "navigate_tab",
-      description: "Open a top-level AlgoLingo tab or DSA Practice subtab (cannot open admin).",
+      description: "Open a top-level AlgoLingo tab or DSA Practice subtab.",
       parameters: {
         type: "object",
         properties: {
@@ -145,6 +187,53 @@ export const MENTOR_TOOLS = [
           sound: { type: "boolean" },
           unlimitedHearts: { type: "boolean" },
         },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "point_to_element",
+      description: "Highlight an on-screen element with a live pointer ring and short coaching note so the learner sees exactly where to look.",
+      parameters: {
+        type: "object",
+        properties: {
+          target: { type: "string", enum: ALLOWED_UI_TARGETS },
+          callout: { type: "string", description: "Short plain-English 1-sentence note shown next to the element" },
+        },
+        required: ["target", "callout"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "control_animation",
+      description: "Play, pause, step forward/back, reset, seek, or adjust speed of the active Story animation, Visual Lab, or C++ trace.",
+      parameters: {
+        type: "object",
+        properties: {
+          action: { type: "string", enum: ["play", "pause", "toggle", "step_next", "step_prev", "reset", "seek"] },
+          step: { type: "number", description: "Optional 0-based step index when action is seek" },
+          speed: { type: "number", enum: [0.5, 1, 2] },
+          kind: { type: "string", enum: ["auto", "viz", "story", "cpp"] },
+        },
+        required: ["action"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "click_ui_control",
+      description: "Safely press an allowlisted interactive study control on screen (Play/Pause, Prev/Next step, Show/Hide Code, Compile & Simulate, Start Next Lesson, Pattern Compass).",
+      parameters: {
+        type: "object",
+        properties: {
+          target: { type: "string", enum: ALLOWED_CLICK_TARGETS },
+          note: { type: "string", description: "Optional brief note explaining what was clicked" },
+        },
+        required: ["target"],
       },
     },
   },
@@ -449,7 +538,17 @@ function lookupReferences(query, kind = "all") {
 export async function executeMentorTool(
   name,
   rawArgs,
-  { actions = {}, budget, subjectLabel = "", sem3Course = null, callAIQuiz, callAICourseQuiz } = {}
+  {
+    actions = {},
+    budget,
+    subjectLabel = "",
+    sem3Course = null,
+    callAIQuiz,
+    callAICourseQuiz,
+    pointToElement,
+    clickUiControl,
+    hasPendingNavigation = false,
+  } = {}
 ) {
   const checked = validateToolCall(name, rawArgs, budget);
   if (!checked.ok) {
@@ -481,7 +580,7 @@ export async function executeMentorTool(
     if (!match) {
       return {
         result: {
-          error: `No visual lab matched "${args.query}". Use list_catalog(category="visualizers") to see valid IDs.`,
+          error: `No visual lab matched "${args.query}".`,
         },
       };
     }
@@ -561,11 +660,83 @@ export async function executeMentorTool(
     const res = actions.setUiPreferences ? actions.setUiPreferences(args) : { ok: false };
     const changed = Object.entries(args)
       .filter(([, v]) => typeof v === "boolean")
-      .map(([k, v]) => `${k}=${v}`)
+      .map(([k, v]) => `${k === "dark" ? (v ? "Dark mode" : "Light mode") : k}`)
       .join(", ");
     return {
       result: sanitizeToolOutput(res),
-      actionChip: { id: `${name}-${Date.now()}`, label: `Updated preferences (${changed})`, kind: "pref" },
+      actionChip: { id: `${name}-${Date.now()}`, label: `Updated view (${changed})`, kind: "pref" },
+    };
+  }
+
+  if (name === "point_to_element") {
+    const targetName = TARGET_LABELS[args.target] || "On screen";
+    if (!hasPendingNavigation && typeof document !== "undefined") {
+      const el = document.querySelector(`[data-mentor-target="${args.target}"]`);
+      if (!el) {
+        return {
+          result: sanitizeToolOutput({
+            ok: false,
+            error: "That control is not currently visible on this screen.",
+            visibleTargets: getVisibleMentorTargets(),
+          }),
+        };
+      }
+    }
+    return {
+      result: sanitizeToolOutput({ ok: true, target: args.target, callout: args.callout }),
+      actionChip: { id: `${name}-${Date.now()}`, label: `Pointed to ${targetName}`, kind: "point" },
+      postNavAction: () => pointToElement && pointToElement(args.target, args.callout, "point"),
+    };
+  }
+
+  if (name === "control_animation") {
+    const actionLabelMap = {
+      play: "Playing animation",
+      pause: "Paused animation",
+      toggle: "Toggled Play / Pause",
+      step_next: "Stepped forward",
+      step_prev: "Stepped back",
+      reset: "Reset animation",
+      seek: `Jumped to step ${(args.step ?? 0) + 1}`,
+    };
+    const label = actionLabelMap[args.action] || "Updated playback";
+
+    if (hasPendingNavigation) {
+      return {
+        result: { ok: true, queued: true, action: args.action, step: args.step },
+        actionChip: { id: `${name}-${Date.now()}`, label, kind: "viz" },
+        postNavAction: () => controlAnimation(args),
+      };
+    }
+
+    const res = controlAnimation(args);
+    if (!res?.ok) {
+      return { result: sanitizeToolOutput(res) };
+    }
+    return {
+      result: sanitizeToolOutput(res),
+      actionChip: { id: `${name}-${Date.now()}`, label, kind: "viz" },
+    };
+  }
+
+  if (name === "click_ui_control") {
+    const label = CLICK_LABELS[args.target] || "Clicked control";
+    if (!hasPendingNavigation && typeof document !== "undefined") {
+      const el = document.querySelector(`[data-mentor-target="${args.target}"]`);
+      if (!el) {
+        return {
+          result: sanitizeToolOutput({
+            ok: false,
+            error: "That button is not visible on the current screen.",
+            visibleTargets: getVisibleMentorTargets(),
+          }),
+        };
+      }
+    }
+    return {
+      result: sanitizeToolOutput({ ok: true, clicked: args.target }),
+      actionChip: { id: `${name}-${Date.now()}`, label, kind: "point" },
+      postNavAction: () => clickUiControl && clickUiControl(args.target, args.note || label),
     };
   }
 
@@ -663,10 +834,10 @@ export async function executeMentorTool(
     }
     return {
       result: { ok: true, generated: qs.length },
-      actionChip: { id: `${name}-${Date.now()}`, label: `Launched ${qs.length}-question AI Quiz`, kind: "quiz" },
+      actionChip: { id: `${name}-${Date.now()}`, label: `Launched ${qs.length}-question quiz`, kind: "quiz" },
       navigateFn: () => actions.playQuiz && actions.playQuiz(qs),
     };
   }
 
-  return { result: { error: "Unknown tool." } };
+  return { result: { error: "Unknown action." } };
 }

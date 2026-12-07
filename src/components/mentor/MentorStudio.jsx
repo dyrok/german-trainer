@@ -102,12 +102,12 @@ export const MentorStudio = React.memo(function MentorStudio({
                 <span>{engine.statusLabel}</span>
               </div>
               <div className="inline-flex items-center gap-1.5 rounded-full border border-[var(--sem-positive-border)] bg-[var(--sem-positive-soft)] px-2.5 py-0.5 text-[11px] font-mono text-[var(--sem-positive)] mt-1">
-                <ShieldCheck size={12} /> Prompt Injection Firewall · 16 safe website tools
+                <Sparkles size={12} /> Points on screen · Plays visuals · Guides C++
               </div>
             </div>
           </div>
 
-          {/* Controls: Persona pills, NIM model, Voice toggle, Reset */}
+          {/* Controls: Persona pills, Admin model picker, Voice toggle, Reset */}
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] p-0.5">
               {MENTOR_PERSONAS.map((p) => (
@@ -126,18 +126,20 @@ export const MentorStudio = React.memo(function MentorStudio({
               ))}
             </div>
 
-            <select
-              aria-label="NVIDIA NIM model"
-              value={engine.model}
-              onChange={(e) => engine.setModel(e.target.value)}
-              className="h-8 max-w-[180px] rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] text-[var(--text-main)] px-2.5 text-xs font-medium truncate"
-            >
-              {NIM_MODELS.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
+            {isAdmin && (
+              <select
+                aria-label="Mentor model"
+                value={engine.model}
+                onChange={(e) => engine.setModel(e.target.value)}
+                className="h-8 max-w-[180px] rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] text-[var(--text-main)] px-2.5 text-xs font-medium truncate"
+              >
+                {NIM_MODELS.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            )}
 
             <button
               type="button"
@@ -166,7 +168,7 @@ export const MentorStudio = React.memo(function MentorStudio({
         {/* Website-Control Command Palette */}
         <div className="border-t border-[var(--border-soft)] pt-3 space-y-2">
           <div className="text-[11px] font-mono text-[var(--text-muted)]">
-            Ask {persona.name} to drive AlgoLingo or pull references
+            Ask {persona.name} to open a lab, point on screen, or pull up notes
           </div>
           <div className="flex flex-wrap gap-2">
             {controlChips.map(({ icon: Icon, label, prompt }) => (
@@ -189,12 +191,12 @@ export const MentorStudio = React.memo(function MentorStudio({
         <div className="rounded-xl border border-[var(--sem-warn-border)] bg-[var(--sem-warn-soft)] px-4 py-3 text-xs space-y-2">
           <div className="font-medium text-[var(--text-main)] flex items-center gap-1.5">
             <Lock size={14} className="text-[var(--sem-warn)]" />
-            {isUnauthenticated ? "Sign in required for AI Mentor" : "AI Mentor Access Pending"}
+            {isUnauthenticated ? "Sign in to wake your mentor" : "Mentor access pending"}
           </div>
           <p className="text-[var(--text-secondary)] leading-relaxed">
             {isUnauthenticated
-              ? "Sign in or create an account so the server can run guided coaching and website tools."
-              : `Signed in as "${cleanEmail}", waiting for Admin allowlist approval in the Admin Dashboard.`}
+              ? "Sign in or create an account to let your interactive mentor open labs, point on screen, and walk you through steps."
+              : `Signed in as "${cleanEmail}", waiting for admin approval.`}
           </p>
           <div className="flex flex-wrap gap-2">
             {isUnauthenticated && onOpenAuth && (
@@ -228,7 +230,7 @@ export const MentorStudio = React.memo(function MentorStudio({
         >
           {engine.guidance.guarded && (
             <div className="flex items-center gap-1.5 text-xs font-mono text-[var(--sem-warn)]">
-              <ShieldCheck size={15} /> Safety Shield Activated ({engine.guidance.category || "GUARDED"})
+              <ShieldCheck size={15} /> Staying focused on your study session
             </div>
           )}
 

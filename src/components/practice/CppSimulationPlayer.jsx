@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef, useId } from "react";
 import { Play, Pause, SkipBack, SkipForward, RotateCcw, Sparkles } from "lucide-react";
+import { registerAnimationController } from "../../utils/animationBus.js";
 
 const SPEED_MS = { 0.5: 1200, 1: 650, 2: 320 };
 
@@ -364,9 +365,93 @@ export const CppSimulationPlayer = React.memo(function CppSimulationPlayer({
   onActiveLineChange,
   emptyHint = "Run your C++ code or insert TRACE(x) / SIM_ARRAY(...) probes to step through live execution.",
 }) {
+  const busId = useId();
   const [stepIdx, setStepIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
+
+  const safeIdx = Math.min(stepIdx, Math.max(0, events.length - 1));
+  const cur = events[safeIdx] || null;
+
+  const stateRef = useRef({ playing, stepIdx: safeIdx, total: events.length, speed });
+  stateRef.current = { playing, stepIdx: safeIdx, total: events.length, speed };
+
+  useEffect(() => {
+    return registerAnimationController(`cpp:${busId}`, {
+      kind: "cpp",
+      priority: 25,
+      isVisible: () => stateRef.current.total > 0,
+      getState: () => {
+        const s = stateRef.current;
+        if (!s.total) return null;
+        return { kind: "cpp", playing: s.playing, step: s.stepIdx, total: s.total, speed: s.speed };
+      },
+      control: ({ action, step, speed: nextSpeed } = {}) => {
+        const s = stateRef.current;
+        if (!s.total) return { ok: false, error: "Run a C++ simulation first to animate steps." };
+        let nextPlaying = s.playing;
+        let nextStep = s.stepIdx;
+        let outSpeed = s.speed;
+
+        if (nextSpeed === 0.5 || nextSpeed === 1 || nextSpeed === 2) {
+          outSpeed = nextSpeed;
+          setSpeed(nextSpeed);
+        }
+        switch (action) {
+          case "play":
+            if (s.stepIdx >= s.total - 1) {
+              nextStep = 0;
+              setStepIdx(0);
+            }
+            nextPlaying = true;
+            setPlaying(true);
+            break;
+          case "pause":
+            nextPlaying = false;
+            setPlaying(false);
+            break;
+          case "toggle":
+            if (s.stepIdx >= s.total - 1) {
+              nextStep = 0;
+              setStepIdx(0);
+              nextPlaying = true;
+              setPlaying(true);
+            } else {
+              nextPlaying = !s.playing;
+              setPlaying(nextPlaying);
+            }
+            break;
+          case "step_next":
+            nextPlaying = false;
+            nextStep = Math.min(s.total - 1, s.stepIdx + 1);
+            setPlaying(false);
+            setStepIdx(nextStep);
+            break;
+          case "step_prev":
+            nextPlaying = false;
+            nextStep = Math.max(0, s.stepIdx - 1);
+            setPlaying(false);
+            setStepIdx(nextStep);
+            break;
+          case "reset":
+            nextPlaying = false;
+            nextStep = 0;
+            setPlaying(false);
+            setStepIdx(0);
+            break;
+          case "seek":
+            nextPlaying = false;
+            nextStep = Math.max(0, Math.min(s.total - 1, Number(step) || 0));
+            setPlaying(false);
+            setStepIdx(nextStep);
+            break;
+          default:
+            return { ok: false, error: "Unsupported animation action." };
+        }
+        return { ok: true, kind: "cpp", playing: nextPlaying, step: nextStep, total: s.total, speed: outSpeed };
+      },
+    });
+  }, [busId]);
 
   useEffect(() => {
     setStepIdx(0);
@@ -384,9 +469,6 @@ export const CppSimulationPlayer = React.memo(function CppSimulationPlayer({
     }, SPEED_MS[speed] || 650);
     return () => clearTimeout(timer);
   }, [playing, stepIdx, events.length, speed]);
-
-  const safeIdx = Math.min(stepIdx, Math.max(0, events.length - 1));
-  const cur = events[safeIdx] || null;
 
   useEffect(() => {
     onActiveLineChange && onActiveLineChange(cur?.line || null);
@@ -419,12 +501,16 @@ export const CppSimulationPlayer = React.memo(function CppSimulationPlayer({
   }
 
   return (
-    <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] p-4 space-y-4">
+    <div
+      data-mentor-target="cpp-sim-player"
+      className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] p-4 space-y-4"
+    >
       {/* Transport Controls */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <button
             type="button"
+            data-mentor-target="viz-play-pause"
             onClick={() => {
               if (safeIdx >= events.length - 1) {
                 setStepIdx(0);
@@ -440,6 +526,7 @@ export const CppSimulationPlayer = React.memo(function CppSimulationPlayer({
           </button>
           <button
             type="button"
+            data-mentor-target="viz-step-prev"
             disabled={safeIdx <= 0}
             onClick={() => { setPlaying(false); setStepIdx((i) => Math.max(0, i - 1)); }}
             aria-label="Previous trace step"
@@ -449,6 +536,7 @@ export const CppSimulationPlayer = React.memo(function CppSimulationPlayer({
           </button>
           <button
             type="button"
+            data-mentor-target="viz-step-next"
             disabled={safeIdx >= events.length - 1}
             onClick={() => { setPlaying(false); setStepIdx((i) => Math.min(events.length - 1, i + 1)); }}
             aria-label="Next trace step"
@@ -458,6 +546,7 @@ export const CppSimulationPlayer = React.memo(function CppSimulationPlayer({
           </button>
           <button
             type="button"
+            data-mentor-target="viz-reset"
             onClick={() => { setPlaying(false); setStepIdx(0); }}
             aria-label="Reset trace"
             className="w-8 h-8 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] flex items-center justify-center text-[var(--text-secondary)]"

@@ -189,12 +189,12 @@ export function AuthModal({ open, initialMode = "login", onClose, onSuccess }) {
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <div className="text-[11px] font-mono text-[var(--accent-primary-ink)]">Argon2id · Verified Session</div>
+            <div className="text-[11px] font-mono text-[var(--accent-primary-ink)]">Verified Account</div>
             <h2 id="auth-modal-title" className="font-studio text-xl font-medium text-[var(--text-main)] mt-0.5">
               AlgoLingo Account
             </h2>
             <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-              Sync your XP, leaderboard rank, and authorized NVIDIA NIM AI Mentor access across devices.
+              Sync your XP, leaderboard rank, and interactive Mentor access across devices.
             </p>
           </div>
           <button

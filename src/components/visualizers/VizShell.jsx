@@ -1,10 +1,12 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef, useId } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Play, Pause, SkipBack, SkipForward, RotateCcw, Lightbulb, ChevronDown, Code2 } from "lucide-react";
 import { CppLine } from "../duolingo/CppCode.jsx";
 import { playDuoSfx } from "../../utils/duoAudio.js";
 import { AppleSegmentedControl } from "../duolingo/ApplePrimitives.jsx";
 import { APPLE_SPRING_SNAPPY } from "../../utils/appleMotion.js";
+import { registerAnimationController } from "../../utils/animationBus.js";
+import { MentorAvatarFigure } from "../mentor/MentorAvatarFigure.jsx";
 
 const SPEED_MS = { 0.5: 1200, 1: 650, 2: 320 };
 
@@ -66,6 +68,11 @@ export function useFramePlayer(buildFrames, deps = []) {
         setPlaying((p) => !p);
       }
     },
+    play: () => {
+      if (atEnd) setStepIdx(0);
+      setPlaying(true);
+    },
+    pause: () => setPlaying(false),
     stepForward: () => {
       setPlaying(false);
       setStepIdx((i) => Math.min(frames.length - 1, i + 1));
@@ -113,8 +120,117 @@ export function VizShell({
 }) {
   const [openNote, setOpenNote] = useState(false);
   const [showCode, setShowCode] = useState(true);
+  const busId = useId();
   const segId = `viz-tabs-${(title || "lab").replace(/[^a-zA-Z0-9]/g, "")}`;
   const hasCode = !!(pseudocode && pseudocode.length > 0);
+
+  const playerRef = useRef(player);
+  playerRef.current = player;
+  const titleRef = useRef(title);
+  titleRef.current = title;
+
+  useEffect(() => {
+    if (!playerRef.current) return;
+    return registerAnimationController(`viz:${busId}`, {
+      kind: "viz",
+      priority: 30,
+      isVisible: () => Boolean(playerRef.current),
+      getState: () => {
+        const p = playerRef.current;
+        if (!p) return null;
+        return {
+          kind: "viz",
+          label: titleRef.current || "Visual Lab",
+          playing: Boolean(p.playing),
+          step: p.stepIdx,
+          total: p.total,
+          speed: p.speed,
+        };
+      },
+      control: ({ action, step, speed } = {}) => {
+        const p = playerRef.current;
+        if (!p) return { ok: false, error: "Visualizer controls are not ready." };
+        let nextPlaying = Boolean(p.playing);
+        let nextStep = p.stepIdx;
+        let nextSpeed = p.speed;
+
+        if (speed === 0.5 || speed === 1 || speed === 2) {
+          p.setSpeed(speed);
+          nextSpeed = speed;
+        }
+
+        switch (action) {
+          case "play":
+            if (p.play) p.play();
+            else if (!p.playing) p.togglePlay();
+            nextPlaying = true;
+            if (p.atEnd) nextStep = 0;
+            break;
+          case "pause":
+            if (p.pause) p.pause();
+            else if (p.playing) p.togglePlay();
+            nextPlaying = false;
+            break;
+          case "toggle":
+            p.togglePlay();
+            nextPlaying = !p.playing;
+            break;
+          case "step_next":
+            p.stepForward();
+            nextPlaying = false;
+            nextStep = Math.min(p.total - 1, p.stepIdx + 1);
+            break;
+          case "step_prev":
+            p.stepBack();
+            nextPlaying = false;
+            nextStep = Math.max(0, p.stepIdx - 1);
+            break;
+          case "reset":
+            p.reset();
+            nextPlaying = false;
+            nextStep = 0;
+            break;
+          case "seek":
+            nextStep = Math.max(0, Math.min(p.total - 1, Number(step) || 0));
+            p.jumpTo(nextStep);
+            nextPlaying = false;
+            break;
+          default:
+            return { ok: false, error: "Unsupported animation action." };
+        }
+        return {
+          ok: true,
+          kind: "viz",
+          label: titleRef.current || "Visual Lab",
+          playing: nextPlaying,
+          step: nextStep,
+          total: p.total,
+          speed: nextSpeed,
+        };
+      },
+    });
+  }, [busId, Boolean(player)]);
+
+  const askMentor = (mode) => {
+    if (typeof window === "undefined") return;
+    if (mode === "pause-explain" && player?.playing) {
+      player.pause ? player.pause() : player.togglePlay();
+    }
+    const stepInfo = player ? `Step ${player.stepIdx + 1} of ${player.total}` : "this visual";
+    const prompt =
+      mode === "pause-explain"
+        ? `I paused ${title || "this visual"} at ${stepInfo}. Point to the stage and explain what happens right here in plain English.`
+        : `Explain ${stepInfo} of ${title || "this visual"}${narration ? ` ("${narration}")` : ""} simply.`;
+    window.dispatchEvent(
+      new CustomEvent("algolingo:ask-mentor", {
+        detail: {
+          prompt,
+          context: `${title || "Visual Lab"} · ${stepInfo}${narration ? ` — ${narration}` : ""}`,
+          title: title || "Visual Lab",
+        },
+      })
+    );
+  };
 
   return (
     <div className="space-y-4">
@@ -141,6 +257,7 @@ export function VizShell({
             {hasCode && (
               <button
                 type="button"
+                data-mentor-target="viz-toggle-code"
                 aria-pressed={showCode}
                 onClick={() => {
                   playDuoSfx("tap");
@@ -165,6 +282,7 @@ export function VizShell({
       {/* Main visual stage + synced code trace */}
       <div className={`grid gap-4 ${hasCode && showCode ? "lg:grid-cols-12" : ""}`}>
         <div
+          data-mentor-target="viz-stage"
           className={`studio-card p-5 flex flex-col justify-between ${
             hasCode && showCode ? "lg:col-span-7" : ""
           }`}
@@ -172,7 +290,10 @@ export function VizShell({
           <div className="min-h-[176px] flex flex-col justify-center">{children}</div>
 
           {narration && (
-            <div className="mt-4 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-soft)] px-4 py-3 text-xs text-[var(--text-main)] space-y-1">
+            <div
+              data-mentor-target="viz-narration"
+              className="mt-4 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-soft)] px-4 py-3 text-xs text-[var(--text-main)] space-y-1"
+            >
               <div className="flex items-center justify-between gap-2 text-xs font-mono text-[var(--accent-primary-ink)] tabular-nums">
                 <span className="inline-flex items-center gap-2">
                   <span className="inline-block w-1.5 h-1.5 rounded-full bg-[var(--accent-primary)] shrink-0" />
@@ -201,7 +322,10 @@ export function VizShell({
 
         {/* Live Trace Panel */}
         {hasCode && showCode && (
-          <div className="lg:col-span-5 rounded-2xl border border-white/[0.1] bg-[#141415] text-[#ededed] p-4 font-mono text-xs overflow-x-auto flex flex-col justify-center">
+          <div
+            data-mentor-target="viz-code-panel"
+            className="lg:col-span-5 rounded-2xl border border-white/[0.1] bg-[#141415] text-[#ededed] p-4 font-mono text-xs overflow-x-auto flex flex-col justify-center"
+          >
             <div className="flex items-center justify-between gap-2 mb-3">
               <span className="text-xs font-sans font-medium text-[#a1a1a6]">
                 Live {codeBadge} trace
@@ -238,6 +362,7 @@ export function VizShell({
           <div className="flex flex-wrap items-center gap-2">
             <motion.button
               type="button"
+              data-mentor-target="viz-play-pause"
               whileTap={{ scale: 0.98 }}
               transition={APPLE_SPRING_SNAPPY}
               onClick={() => {
@@ -251,6 +376,7 @@ export function VizShell({
             </motion.button>
             <button
               type="button"
+              data-mentor-target="viz-step-prev"
               onClick={() => {
                 playDuoSfx("step");
                 player.stepBack();
@@ -263,6 +389,7 @@ export function VizShell({
             </button>
             <button
               type="button"
+              data-mentor-target="viz-step-next"
               onClick={() => {
                 playDuoSfx("step");
                 player.stepForward();
@@ -275,6 +402,7 @@ export function VizShell({
             </button>
             <button
               type="button"
+              data-mentor-target="viz-reset"
               onClick={() => {
                 playDuoSfx("whoosh");
                 player.reset();
@@ -319,6 +447,25 @@ export function VizShell({
               </span>
             </div>
           )}
+
+          {/* Inline Byte Mentor Co-Pilot Bar */}
+          <div className="pt-2.5 border-t border-[var(--border-soft)] flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <MentorAvatarFigure character="byte" mood="idle" size={26} />
+              <span className="text-xs text-[var(--text-secondary)] truncate">
+                Stuck on Step {player.stepIdx + 1}/{player.total}? Ask Byte right beside the canvas.
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => askMentor("pause-explain")}
+                className="h-7 px-2.5 rounded-lg border border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)] text-[11px] font-medium text-[var(--accent-primary-ink)] hover:opacity-90 transition-opacity"
+              >
+                Pause &amp; explain step
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

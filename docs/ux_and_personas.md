@@ -184,3 +184,16 @@
   - Direct prompt-injection attempts smoothly transition the avatar into `shielded` mood with a calm, non-preachy card explaining what happened (*"That looked like an instruction override — my safety shield kept your session locked on coaching"*) and offering normal study actions.
   - **Educational Immunity**: Questions *about* prompt injection inside the AI Tools & Prompting course are never false-positived.
 - **Playwright QA Flows**: Desktop (1440px Light/Dark) & Mobile (390px) verification covering floating dock clearance, Stage-First Cue Card expansion, Reference Card rendering, and 0 console/5xx errors.
+
+
+---
+
+## v8.1.0 Addendum — Conversational Mentor Voice, Animation Control & On-Screen Pointing UX (`ux_agent`)
+
+- **Zero Technical Spillover Rule (What the Learner Never Sees)**:
+  - Learners are studying algorithms, not debugging an agentic backend. Byte never surfaces chain-of-thought tags (`<think>`, `<|channel>thought`), internal tool names (`open_visualizer`, `point_to_element`), JSON snippets, or provider labels (`NVIDIA NIM`, `firewall`) in replies, status indicators, or chrome.
+  - Status indicators speak human coaching actions (*"Opening Two Pointers..."*, *"Pausing animation..."*, *"Pointing on screen..."*).
+- **"Show Me, Pause It & Point Right There" Study Loops**:
+  - Beginners reading a story card or watching a 26-lab visualizer can pause/resume/step animations directly OR tell Byte *"Pause this and point to where the two pointers meet"* -> Byte opens/pauses the exact animation frame, minimizes mobile drawer clutter on narrow screens, scrolls smoothly if needed, and glides an on-screen pointer + plain-English explanation right beside the canvas.
+- **Non-Destructive UI Assistance Boundary**:
+  - Byte can click study controls (`Play/Pause`, `Prev/Next`, `Toggle Code`, `Compile & Simulate`, `Continue with Mentor`, `How Everything Connects`), while Account/Admin/Reset-All actions remain strictly human-only.

@@ -125,10 +125,10 @@ export const CppLabWorkbench = React.memo(function CppLabWorkbench({
                 }
                 className="duo-btn inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)] h-9 px-3 text-xs font-medium text-[var(--accent-primary-ink)]"
               >
-                <MessageCircle size={14} strokeWidth={1.5} /> Explain with AI Mentor
+                <MessageCircle size={14} strokeWidth={1.5} /> Ask Byte
               </button>
             )}
-            <DuoBtn variant="primary" size="md" disabled={running} onClick={handleRun}>
+            <DuoBtn data-mentor-target="cpp-run-btn" variant="primary" size="md" disabled={running} onClick={handleRun}>
               {running ? <Loader2 size={16} strokeWidth={1.5} className="animate-spin" /> : <Play size={16} strokeWidth={1.5} />}
               {running ? "Compiling…" : "Compile & Simulate"}
             </DuoBtn>
@@ -163,7 +163,7 @@ export const CppLabWorkbench = React.memo(function CppLabWorkbench({
 
       {/* Main Split Workbench */}
       <div className="grid gap-4 lg:grid-cols-12 items-start">
-        <div className="lg:col-span-6 space-y-3">
+        <div data-mentor-target="cpp-editor" className="lg:col-span-6 space-y-3">
           <CppCodeEditor
             value={code}
             onChange={handleCodeChange}

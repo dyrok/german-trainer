@@ -19,6 +19,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { MentorAvatarFigure, MENTOR_PERSONAS, getMentorPersona } from "./MentorAvatarFigure.jsx";
+import { getActiveAnimationState } from "../../utils/animationBus.js";
 
 function ContextChipIcon({ kind }) {
   if (kind === "viz" || kind === "lesson") return <Layers size={12} strokeWidth={1.7} />;
@@ -122,26 +123,34 @@ export const MentorCompanion = React.memo(function MentorCompanion({
 
   if (hidden || tab === "tutor") return null;
 
-  const quickIntents =
-    subject === "dsa"
-      ? [
-          "Recommend my next step",
-          "Open Two Pointers visual lab",
-          "Pull up the Hash Map Pattern clue",
-          "Open C++ Sandbox trace",
-        ]
-      : subject === "ai"
-      ? [
-          "What should I study next?",
-          "Open the Prompt Safety Gate lab",
-          "Explain prompt injection simply",
-          "Give me a 5-question AI quiz",
-        ]
-      : [
-          `What should I practice next in ${subjectLabel}?`,
-          "Open my course visual lab",
-          "Give me a quick 5-question quiz",
-        ];
+  const hasLiveAnim = engine.dockOpen ? Boolean(getActiveAnimationState()) : false;
+
+  const quickIntents = hasLiveAnim
+    ? [
+        "Pause the animation and point out what is happening",
+        "Step forward once and explain the next move",
+        "Point to where I should look first",
+        "Switch between showing and hiding code",
+      ]
+    : subject === "dsa"
+    ? [
+        "Point me to my next best step",
+        "Open Two Pointers & walk me through",
+        "Pull up the Hash Map Pattern clue",
+        "Open C++ Sandbox trace",
+      ]
+    : subject === "ai"
+    ? [
+        "What should I study next?",
+        "Open the Prompt Safety visual lab",
+        "Explain prompt injection simply",
+        "Give me a 5-question quiz",
+      ]
+    : [
+        `What should I practice next in ${subjectLabel}?`,
+        "Open my course visual lab",
+        "Give me a quick 5-question quiz",
+      ];
 
   function submit(txt) {
     const q = (txt ?? input).trim();
@@ -287,12 +296,12 @@ export const MentorCompanion = React.memo(function MentorCompanion({
           <div className="rounded-xl border border-[var(--sem-warn-border)] bg-[var(--sem-warn-soft)] p-3 text-xs space-y-2">
             <div className="font-medium text-[var(--text-main)] flex items-center gap-1.5">
               <Lock size={13} className="text-[var(--sem-warn)]" />
-              {isUnauthenticated ? "Sign in to wake AI Mentor" : "AI Mentor access pending"}
+              {isUnauthenticated ? "Sign in to chat with Byte" : "Mentor access pending"}
             </div>
             <p className="text-[var(--text-secondary)] leading-relaxed">
               {isUnauthenticated
-                ? "Browse as guest anytime, or sign in so the server can run guided coaching and website tools."
-                : `Signed in as "${cleanEmail}" — ask an admin to authorize this account in Admin Dashboard.`}
+                ? "Browse freely anytime, or sign in to let your interactive mentor point on screen, pause visuals, and guide your practice."
+                : `Signed in as "${cleanEmail}" — ask an admin to enable mentor access for your account.`}
             </p>
             <div className="flex flex-wrap gap-2">
               {isUnauthenticated && onOpenAuth && (
@@ -329,7 +338,7 @@ export const MentorCompanion = React.memo(function MentorCompanion({
           >
             {engine.guidance.guarded && (
               <div className="flex items-center gap-1.5 text-[11px] font-mono text-[var(--sem-warn)]">
-                <ShieldCheck size={14} /> Safety Shield · {engine.guidance.category || "GUARDED"}
+                <ShieldCheck size={14} /> Staying focused on your study session
               </div>
             )}
 
@@ -446,7 +455,7 @@ export const MentorCompanion = React.memo(function MentorCompanion({
               submit();
             }
           }}
-          placeholder={`Ask ${persona.name} to open a lab or explain…`}
+          placeholder={`Ask ${persona.name} to pause, point, or explain…`}
           className="flex-1 h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] text-[var(--text-main)] px-3 text-sm sm:text-xs focus:outline-none focus:border-[var(--accent-primary)]"
         />
         <button

@@ -473,6 +473,7 @@ export const LearningPath = React.memo(function LearningPath({
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
+                data-mentor-target="open-pattern-compass"
                 onClick={() => {
                   playSfx && playSfx("tap");
                   setShowSyllabusMap((v) => !v);
@@ -559,6 +560,7 @@ export const LearningPath = React.memo(function LearningPath({
             {!sem3Course && onOpenCppLab && (
               <button
                 type="button"
+                data-mentor-target="open-pattern-compass"
                 onClick={() => {
                   playSfx && playSfx("tap");
                   onOpenCppLab();
@@ -616,6 +618,7 @@ export const LearningPath = React.memo(function LearningPath({
       <AnimatePresence>
         {!sem3Course && showSyllabusMap && (
           <motion.section
+            data-mentor-target="pattern-compass"
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0, transition: { duration: 0.2, ease: STUDIO_EASE } }}
             exit={{ opacity: 0, y: -6, transition: { duration: 0.14 } }}
@@ -679,7 +682,7 @@ export const LearningPath = React.memo(function LearningPath({
       {firstNextLesson && firstNextUnit && (() => {
         const nextMentor = !sem3Course ? UNIT_MENTOR_META[firstNextUnit.id] : null;
         return (
-        <section aria-label="Up next lesson" className="studio-card p-4 sm:p-6">
+        <section aria-label="Up next lesson" data-mentor-target="next-lesson-card" className="studio-card p-4 sm:p-6">
           <div className="grid gap-4 sm:gap-6 md:grid-cols-12 items-center">
             <div className="md:col-span-6 space-y-3 sm:space-y-4">
               <div className="flex flex-wrap items-center gap-2">
@@ -708,6 +711,7 @@ export const LearningPath = React.memo(function LearningPath({
 
               <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
                 <DuoBtn
+                  data-mentor-target="start-next-lesson"
                   variant="primary"
                   size="md"
                   className="flex-1 sm:flex-initial"
