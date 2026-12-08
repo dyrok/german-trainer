@@ -3124,7 +3124,14 @@ function AppInner() {
   // ── Full-Focus Lesson Runner (or Hands-On Coding Boss / Capstone) ──
   if (lessonView) {
     const isCodingBossView = !!lessonView.lesson?.codingLabId;
-    const handleFinishLesson = (lesson, earnedXp, acc) => {
+    const allUnitsForNext = sem3Course
+      ? sem3Course.units || []
+      : [CPP_BASICS_SECTION, ...DSA_SECTIONS].flatMap((s) => s.units || []);
+    const flatLessons = allUnitsForNext.flatMap((u) => (u.lessons || []).map((l) => ({ lesson: l, unit: u })));
+    const curLessonIdx = flatLessons.findIndex((x) => x.lesson.id === lessonView.lesson?.id);
+    const nextEntry = curLessonIdx >= 0 && curLessonIdx + 1 < flatLessons.length ? flatLessons[curLessonIdx + 1] : null;
+
+    const handleRecordLessonComplete = (lesson, earnedXp, acc) => {
       commit((d) => ({
         ...d,
         streak: bumpStreak(d.streak),
@@ -3134,8 +3141,20 @@ function AppInner() {
         },
       }));
       gameEvent("lessonDone", { xp: earnedXp });
-      setLessonView(null);
       showFlash(`+${earnedXp} XP · ${lesson.title} complete`);
+    };
+
+    const handleFinishLesson = (lesson, earnedXp, acc) => {
+      handleRecordLessonComplete(lesson, earnedXp, acc);
+      setLessonView(null);
+    };
+
+    const handleGoNextLesson = () => {
+      if (nextEntry) {
+        setLessonView(nextEntry);
+      } else {
+        setLessonView(null);
+      }
     };
 
     return (
@@ -3170,6 +3189,9 @@ function AppInner() {
               playSfx={game.sound ? playSfx : null}
               onExit={() => setLessonView(null)}
               onComplete={handleFinishLesson}
+              onRecordComplete={handleRecordLessonComplete}
+              onNextLesson={nextEntry ? handleGoNextLesson : null}
+              nextLessonTitle={nextEntry?.lesson?.title || ""}
             />
           )}
         </Suspense>
@@ -3323,7 +3345,6 @@ function AppInner() {
     { id: "review", icon: Brain, label: "Quick Review", badge: dueTotal > 0 ? dueTotal : null },
     { id: "tutor", icon: Sparkles, label: "Mentor", badge: null },
     { id: "profile", icon: Trophy, label: "Progress", badge: null },
-    { id: "manage", icon: Settings, label: "Settings", badge: null },
     ...(isAdminUser ? [{ id: "admin", icon: ShieldCheck, label: "Admin", badge: null }] : []),
   ];
 
@@ -3691,29 +3712,19 @@ function AppInner() {
               <LogIn size={15} strokeWidth={1.6} /> Sign in / Create account
             </button>
           )}
-          {!isStandaloneMode() && (
+          <div className="flex items-center justify-between gap-2">
             <button
               type="button"
-              onClick={() => setInstallModalOpen(true)}
-              className="w-full h-9 inline-flex items-center justify-center gap-2 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)] px-3 text-xs font-medium text-[var(--text-main)] transition-colors"
+              onClick={() => { playSfx("tap"); setSubview(null); setSession(null); setTab("manage"); }}
+              className={`inline-flex items-center gap-2 h-9 px-2.5 rounded-lg text-xs font-medium transition-colors ${
+                tab === "manage"
+                  ? "bg-[var(--bg-surface)] border border-[var(--border-soft)] text-[var(--text-main)]"
+                  : "text-[var(--text-muted)] hover:text-[var(--text-main)]"
+              }`}
             >
-              <Download size={16} strokeWidth={1.5} className="text-[var(--text-muted)]" /> Install app
-            </button>
-          )}
-          <div className="flex items-center justify-between gap-2">
-            <button type="button" onClick={() => setSubview("help")} className="inline-flex items-center gap-2 h-9 px-2 rounded-lg text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors">
-              <HelpCircle size={16} strokeWidth={1.5} /> Help
+              <Settings size={15} strokeWidth={1.5} /> Settings
             </button>
             <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setReminderModalOpen(true)}
-                aria-label="Study reminders"
-                className="relative w-9 h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] flex items-center justify-center text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-main)] transition-colors"
-              >
-                <Bell size={16} strokeWidth={1.5} />
-                {reminders.enabled && <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[var(--accent-primary)]" />}
-              </button>
               <button
                 type="button"
                 onClick={() => commit((d) => ({ ...d, game: { ...(d.game || defaultGame()), sound: !(d.game?.sound ?? true) } }))}
@@ -3782,17 +3793,9 @@ function AppInner() {
             </div>
 
             {/* Right Metrics */}
-            <div data-testid="right-hud" className="flex items-center gap-1 sm:gap-2 relative shrink-0">
+            <div data-testid="right-hud" className="flex items-center gap-1.5 sm:gap-2 relative shrink-0">
               <StreakPill count={streakCount} activeToday={studiedToday} onClick={() => { playSfx("tap"); setTab("profile"); }} />
-              <span className="hidden sm:inline-flex">
-                <GemsPill coins={game.coins} onClick={() => { playSfx("tap"); setTab("profile"); }} />
-              </span>
-              <HeartsPill hearts={hearts} onClick={() => { playSfx("tap"); setHeartsMenuOpen((o) => !o); setCourseMenuOpen(false); }} />
 
-              <button type="button" onClick={() => { playSfx("tap"); setReminderModalOpen(true); }} aria-label="Study reminders" className="duo-btn relative lg:hidden w-8 h-8 sm:w-9 sm:h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] flex items-center justify-center shrink-0 text-[var(--text-muted)]">
-                <Bell size={16} strokeWidth={1.5} />
-                {reminders.enabled && <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[var(--accent-primary)]" />}
-              </button>
               <button type="button" onClick={() => { playSfx("tap"); toggleDark(); }} aria-label={dark ? "Light mode" : "Dark mode"} className="duo-btn lg:hidden w-8 h-8 sm:w-9 sm:h-9 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-canvas)] flex items-center justify-center shrink-0 text-[var(--text-muted)]">
                 {dark ? <Sun key="mob-sun" size={16} strokeWidth={1.5} className="animate-micro-icon-in" /> : <Moon key="mob-moon" size={16} strokeWidth={1.5} className="animate-micro-icon-in" />}
               </button>
@@ -3809,44 +3812,17 @@ function AppInner() {
                   <ShieldCheck size={16} strokeWidth={1.6} />
                 </button>
               )}
-
-              <AnimatePresence>
-                {heartsMenuOpen && (
-                  <motion.div
-                    initial={{ opacity: 0, y: -4, scale: 0.98 }}
-                    animate={{ opacity: 1, y: 0, scale: 1, transition: APPLE_SPRING_SNAPPY }}
-                    exit={{ opacity: 0, y: -4, scale: 0.98, transition: { duration: 0.12 } }}
-                    className="absolute right-0 top-12 w-72 max-w-[calc(100vw-1.5rem)] rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-[0_8px_24px_rgba(25,24,22,0.08)] dark:shadow-none p-4 z-50 space-y-3 origin-top-right"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-medium flex items-center gap-2"><Heart size={16} strokeWidth={1.5} className="text-[var(--sem-negative)]" /> Hearts</span>
-                      <span className="text-xs font-mono text-[var(--text-muted)] tabular-nums">{hearts.unlimited ? "Unlimited" : `${hearts.count}/5`}</span>
-                    </div>
-                    <button type="button" onClick={toggleUnlimitedHearts}
-                      className={`w-full h-10 rounded-lg border px-3 text-xs font-medium flex items-center justify-between transition-colors ${hearts.unlimited ? "border-[var(--sem-positive-border)] bg-[var(--sem-positive-soft)] text-[var(--sem-positive)]" : "border-[var(--border-soft)] text-[var(--text-main)]"}`}>
-                      <span className="inline-flex items-center gap-2"><InfinityIcon size={16} strokeWidth={1.5} /> Unlimited (Exam mode)</span>
-                      <span className="font-mono">{hearts.unlimited ? "On" : "Off"}</span>
-                    </button>
-                    {!hearts.unlimited && hearts.count < 5 && (
-                      <div className="grid grid-cols-2 gap-2">
-                        <DuoBtn variant="primary" size="sm" onClick={() => { refillHeartsFree(); setHeartsMenuOpen(false); }}>Free refill</DuoBtn>
-                        <DuoBtn variant="gold" size="sm" disabled={game.coins < 50} onClick={() => { refillHeartsCoins(); setHeartsMenuOpen(false); }}>50 gems</DuoBtn>
-                      </div>
-                    )}
-                  </motion.div>
-                )}
-              </AnimatePresence>
             </div>
           </div>
         </header>
 
-        {/* Center + Right Studio Rail Layout (Wide canvas when Admin Console is open) */}
-        <div className="mx-auto max-w-[1360px] px-3.5 sm:px-4 lg:px-8 py-4 sm:py-6 flex gap-8 items-start">
+        {/* Centered Calm Studio Canvas */}
+        <div className="mx-auto max-w-[1360px] px-3.5 sm:px-4 lg:px-8 py-4 sm:py-6">
           <main
             id="main-content"
             tabIndex={-1}
-            className={`flex-1 min-w-0 outline-none ${
-              tab === "admin" && isAdminUser ? "max-w-[1200px]" : "max-w-[820px]"
+            className={`w-full mx-auto outline-none ${
+              tab === "admin" && isAdminUser ? "max-w-[1200px]" : "max-w-[920px]"
             }`}
           >
               {/* ── TAB 1: LEARN ── */}
@@ -3901,19 +3877,6 @@ function AppInner() {
                   exit="exit"
                   className="space-y-5"
                 >
-                  <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="text-[var(--text-secondary)]">
-                      <span className="font-medium text-[var(--text-main)]">Guided practice ladder:</span> 1. See it in Visual Labs -&gt; 2. Poke it in C++ Sandbox -&gt; 3. Master patterns in Code 100
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleAskAI("I am in Practice & Labs for C++ DSA. Help me pick what to practice next based on where beginners usually start.")}
-                      className="inline-flex items-center gap-1.5 font-medium text-[var(--accent-primary-ink)] hover:underline shrink-0"
-                    >
-                      <MessageCircle size={13} /> Ask AI Mentor
-                    </button>
-                  </div>
-
                   <div data-mentor-target="practice-tabs">
                     <AppleSegmentedControl
                       layoutId="practice-subtabs-seg"
@@ -4489,52 +4452,6 @@ function AppInner() {
               </div>
             )}
           </main>
-
-          {/* ── DESKTOP RIGHT STUDIO INSPECTOR RAIL (320px — Hidden in Admin Console for wide heatmaps) ── */}
-          {!(tab === "admin" && isAdminUser) && (
-            <aside aria-label="Study progress" className="hidden xl:flex w-80 shrink-0 flex-col gap-3 sticky top-20">
-            <div data-rail-card="dailyGoal" data-mentor-target="daily-goal" className="studio-card p-5">
-              {railCardMeta.dailyGoal}
-            </div>
-
-            <button
-              type="button"
-              aria-expanded={showRailDetails}
-              onClick={() => { playSfx("tap"); setShowRailDetails((o) => !o); }}
-              className="w-full rounded-xl border border-[var(--border-soft)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)] px-4 py-3 flex items-center justify-between text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-main)] transition-colors"
-            >
-              <span className="inline-flex items-center gap-2">
-                <span>Progress &amp; daily checklist</span>
-                <span className="studio-keycap h-5 px-1.5 text-[10px] tabular-nums">
-                  {quests.filter((q) => q.cur >= q.target).length}/{quests.length}
-                </span>
-              </span>
-              <ChevronDown
-                size={15}
-                strokeWidth={1.5}
-                className={`text-[var(--text-muted)] transition-transform ${showRailDetails ? "rotate-180" : ""}`}
-              />
-            </button>
-
-            <AnimatePresence>
-              {showRailDetails && (
-                <motion.div
-                  initial={{ opacity: 0, y: -4 }}
-                  animate={{ opacity: 1, y: 0, transition: APPLE_SPRING_SNAPPY }}
-                  exit={{ opacity: 0, y: -4, transition: { duration: 0.12 } }}
-                  className="space-y-3"
-                >
-                  <div data-rail-card="quests" className="studio-card p-5">
-                    {railCardMeta.quests}
-                  </div>
-                  <div data-rail-card="mastery" className="studio-card p-5">
-                    {railCardMeta.mastery}
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-            </aside>
-          )}
         </div>
       </div>
 

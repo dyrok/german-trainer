@@ -31,7 +31,8 @@ export const MODULE_BOSS_LABS = {
         constraints: ["1 <= nums.size() <= 10^4", "-10^4 <= nums[i] <= 10^4"],
         starterCode: `vector<int> arrayStats(vector<int>& nums) {
     int mn = nums[0], mx = nums[0], sum = 0;
-    // Loop over nums, update mn, mx, and sum
+    // Step 1: Loop over each x in nums and update mn, mx, and sum
+    // Step 2: Return {mn, mx, sum}
     
     return {mn, mx, sum};
 }`,
@@ -73,7 +74,8 @@ export const MODULE_BOSS_LABS = {
         constraints: ["0 <= nums.size() <= 10^4", "O(1) extra space required"],
         starterCode: `void reverseInPlace(vector<int>& nums) {
     int l = 0, r = (int)nums.size() - 1;
-    // Walk l right and r left while swapping
+    // Step 1: While l < r, swap nums[l] and nums[r]
+    // Step 2: Move l forward (++l) and r backward (--r)
     
 }`,
         solutionCode: `void reverseInPlace(vector<int>& nums) {
@@ -106,58 +108,56 @@ export const MODULE_BOSS_LABS = {
     id: "u1-boss",
     unitId: "u1",
     unitLabel: "01 · Big-O & Complexity Thinking",
-    title: "Coding Boss: Beat O(n²) Pair Lookup",
-    subtitle: "Trade an O(n²) nested loop for an O(n) single pass with unordered_set",
+    title: "Coding Boss: Beat O(n²) Max Spread",
+    subtitle: "Trade an O(n²) nested pair loop for one O(n) single pass tracking min and max",
     xp: 50,
     vizId: "complexity",
     syntaxChecklist: [
-      { sym: "unordered_set<int> seen", role: "O(1) average insert & lookup membership bag" },
-      { sym: "if (seen.count(need))", role: "Check complement BEFORE inserting current value" },
-      { sym: "seen.insert(x)", role: "Record current value for future elements" },
+      { sym: "int mn = nums[0], mx = nums[0];", role: "Track running minimum and maximum in O(1) space" },
+      { sym: "for (int x : nums)", role: "Scan the array exactly once -> O(n) time" },
+      { sym: "return mx - mn;", role: "Largest difference in a single sweep (0 when all equal)" },
     ],
     tasks: [
       {
         taskId: "u1-t1",
-        title: "Target Pair Exists in O(n)",
+        title: "Largest Difference in O(n)",
         difficulty: "Easy",
         prompt:
-          "Given an integer array `nums` and `target`, return `true` if any two distinct indices `i != j` satisfy `nums[i] + nums[j] == target`, else `false`. Aim for O(n) time.",
+          "Given a non-empty `vector<int>& nums`, return the maximum difference `nums[i] - nums[j]` across any two indices in O(n) time (without nested O(n²) loops).",
         examples: [
-          { input: "nums = [2, 7, 11, 15], target = 9", output: "true" },
-          { input: "nums = [3, 1, 4], target = 6", output: "false" },
+          { input: "nums = [7, 2, 9, 4]", output: "7" },
+          { input: "nums = [-5, -1, -8]", output: "7" },
         ],
-        constraints: ["0 <= nums.size() <= 10^5", "Do not pair an element with itself"],
-        starterCode: `bool hasPairWithSum(vector<int>& nums, int target) {
-    unordered_set<int> seen;
-    // Single pass: check (target - x) before inserting x
+        constraints: ["1 <= nums.size() <= 10^5", "Use a single O(n) pass"],
+        starterCode: `int maxSpread(vector<int>& nums) {
+    int mn = nums[0], mx = nums[0];
+    // Step 1: Loop over each x in nums
+    // Step 2: Update mn = min(mn, x) and mx = max(mx, x)
     
-    return false;
+    return mx - mn;
 }`,
-        solutionCode: `bool hasPairWithSum(vector<int>& nums, int target) {
-    unordered_set<int> seen;
+        solutionCode: `int maxSpread(vector<int>& nums) {
+    int mn = nums[0], mx = nums[0];
     for (int x : nums) {
-        if (seen.count(target - x)) return true;
-        seen.insert(x);
+        mn = min(mn, x);
+        mx = max(mx, x);
     }
-    return false;
+    return mx - mn;
 }`,
-        hint1: "If `nums = [3]` and `target = 6`, inserting `3` before checking would falsely match itself!",
-        hint2: "Inside `for (int x : nums)`: check `if (seen.count(target - x)) return true;` then `seen.insert(x);`.",
+        hint1: "Comparing every pair `(i, j)` takes O(n²) steps. Tracking the smallest (`mn`) and largest (`mx`) value in one loop takes O(n) steps!",
+        hint2: "Inside `for (int x : nums)`, write `mn = min(mn, x); mx = max(mx, x);`, then return `mx - mn;`.",
         harness: {
           mode: "function",
-          fnName: "hasPairWithSum",
-          params: [
-            { name: "nums", type: "vec_int" },
-            { name: "target", type: "int" },
-          ],
-          returnType: "bool",
+          fnName: "maxSpread",
+          params: [{ name: "nums", type: "vec_int" }],
+          returnType: "int",
           compare: "exact",
         },
         tests: [
-          { id: "c1", label: "Found pair", args: [[2, 7, 11, 15], 9], expected: true, hidden: false },
-          { id: "c2", label: "No self-pair", args: [[3, 1, 4], 6], expected: false, hidden: false },
-          { id: "c3", label: "Duplicate pair", args: [[3, 3, 1], 6], expected: true, hidden: true },
-          { id: "c4", label: "Negatives", args: [[-4, 8, 12], 4], expected: true, hidden: true },
+          { id: "c1", label: "Mixed values", args: [[7, 2, 9, 4]], expected: 7, hidden: false },
+          { id: "c2", label: "All negative", args: [[-5, -1, -8]], expected: 7, hidden: false },
+          { id: "c3", label: "Single item", args: [[42]], expected: 0, hidden: true },
+          { id: "c4", label: "All equal", args: [[5, 5, 5]], expected: 0, hidden: true },
         ],
       },
     ],
@@ -193,7 +193,8 @@ export const MODULE_BOSS_LABS = {
     int lo = 0, hi = (int)nums.size() - 1;
     while (lo <= hi) {
         int mid = lo + (hi - lo) / 2;
-        // Compare nums[mid] with target and shrink [lo, hi]
+        // Step 1: If nums[mid] == target return mid
+        // Step 2: Else shift lo = mid + 1 or hi = mid - 1
         
     }
     return lo;
@@ -259,7 +260,8 @@ export const MODULE_BOSS_LABS = {
     vector<int> out;
     out.reserve(a.size() + b.size());
     size_t i = 0, j = 0;
-    // Zip smaller front element, then drain remaining elements
+    // Step 1: While both i < a.size() and j < b.size(), push smaller item
+    // Step 2: Drain remaining tail from a or b
     
     return out;
 }`,
@@ -326,7 +328,8 @@ export const MODULE_BOSS_LABS = {
         starterCode: `bool isValidBrackets(string s) {
     stack<char> st;
     for (char c : s) {
-        // Push expected closer on opener, or verify & pop on closer
+        // Step 1: If opener ('(', '{', '['), push matching closer
+        // Step 2: Otherwise check !st.empty() && st.top() == c, then pop
         
     }
     return st.empty();
@@ -390,7 +393,8 @@ export const MODULE_BOSS_LABS = {
         ],
         constraints: ["TreeNode has members: val, left, right"],
         starterCode: `int maxDepth(TreeNode* root) {
-    // Base case + recursive left/right depth
+    // Step 1: Base case — return 0 if root is nullptr
+    // Step 2: Return 1 + max(left depth, right depth)
     
 }`,
         solutionCode: `int maxDepth(TreeNode* root) {
@@ -427,7 +431,8 @@ export const MODULE_BOSS_LABS = {
         constraints: ["BST invariant: left < root->val < right"],
         starterCode: `bool bstContains(TreeNode* root, int target) {
     while (root) {
-        // Check root->val, step left or right
+        // Step 1: Return true if root->val == target
+        // Step 2: Step left if target < root->val, else right
         
     }
     return false;
@@ -466,19 +471,68 @@ export const MODULE_BOSS_LABS = {
     id: "u6-boss",
     unitId: "u6",
     unitLabel: "06 · Array Patterns",
-    title: "Coding Boss: Kadane & Sliding Window",
-    subtitle: "Write Kadane's DP reset and fixed O(1)-slide window in C++17",
+    title: "Coding Boss: Two Pointers, Window & Kadane",
+    subtitle: "Write Two-Pointer scanning, fixed O(1) Sliding Window, and Kadane's reset in C++17",
     xp: 55,
     vizId: "twopointer",
     syntaxChecklist: [
-      { sym: "cur = max(x, cur + x);", role: "Drop negative prefix streak automatically" },
+      { sym: "while (l < r)", role: "Two converging pointers moving inward in one pass" },
       { sym: "win += nums[i] - nums[i - k];", role: "Add newcomer on right, subtract leaver on left" },
-      { sym: "best = max(best, ...);", role: "Seed best from actual array values, not 0!" },
+      { sym: "cur = max(x, cur + x);", role: "Drop negative prefix streak automatically" },
     ],
     tasks: [
       {
+        taskId: "u6-t0",
+        title: "Task 1: Two-Pointer Sorted Pair Match",
+        difficulty: "Easy",
+        prompt:
+          "Given a sorted `vector<int>& nums` and `target`, use two pointers (`l = 0`, `r = n - 1`) walking inward to return `true` if any pair sums to `target`, else `false` in O(n) time and O(1) space.",
+        examples: [
+          { input: "nums = [2, 7, 11, 15], target = 9", output: "true" },
+          { input: "nums = [1, 4, 6, 10], target = 9", output: "false" },
+        ],
+        constraints: ["Sorted ascending input", "O(1) extra space"],
+        starterCode: `bool hasSortedPair(vector<int>& nums, int target) {
+    int l = 0, r = (int)nums.size() - 1;
+    while (l < r) {
+        // Step 1: Compute sum = nums[l] + nums[r]
+        // Step 2: Return true if == target, advance l if < target, else shrink r
+        
+    }
+    return false;
+}`,
+        solutionCode: `bool hasSortedPair(vector<int>& nums, int target) {
+    int l = 0, r = (int)nums.size() - 1;
+    while (l < r) {
+        int s = nums[l] + nums[r];
+        if (s == target) return true;
+        if (s < target) ++l;
+        else --r;
+    }
+    return false;
+}`,
+        hint1: "When `nums[l] + nums[r]` is too big, only moving `r--` can shrink the sum because the array is sorted.",
+        hint2: "Compare `s == target`, then `if (s < target) ++l; else --r;` inside `while (l < r)`.",
+        harness: {
+          mode: "function",
+          fnName: "hasSortedPair",
+          params: [
+            { name: "nums", type: "vec_int" },
+            { name: "target", type: "int" },
+          ],
+          returnType: "bool",
+          compare: "exact",
+        },
+        tests: [
+          { id: "c1", label: "Match $2 + $7", args: [[2, 7, 11, 15], 9], expected: true, hidden: false },
+          { id: "c2", label: "No match", args: [[1, 4, 6, 10], 9], expected: false, hidden: false },
+          { id: "c3", label: "Single item", args: [[5], 10], expected: false, hidden: true },
+          { id: "c4", label: "Negatives", args: [[-8, -3, 1, 5], -2], expected: true, hidden: true },
+        ],
+      },
+      {
         taskId: "u6-t1",
-        title: "Task 1: Kadane's Maximum Subarray",
+        title: "Task 2: Kadane's Maximum Subarray",
         difficulty: "Medium",
         prompt:
           "Given `vector<int>& nums` (length >= 1, may be all negative), find the contiguous non-empty subarray with the largest sum and return its sum in O(n).",
@@ -489,7 +543,8 @@ export const MODULE_BOSS_LABS = {
         constraints: ["1 <= nums.size() <= 10^5", "Handles all-negative arrays cleanly"],
         starterCode: `int maxSubArray(vector<int>& nums) {
     int cur = nums[0], best = nums[0];
-    // Extend cur vs restart at nums[i]
+    // Step 1: Loop from i = 1 to nums.size() - 1
+    // Step 2: Update cur = max(nums[i], cur + nums[i]) and best = max(best, cur)
     
     return best;
 }`,
@@ -519,7 +574,7 @@ export const MODULE_BOSS_LABS = {
       },
       {
         taskId: "u6-t2",
-        title: "Task 2: Maximum Fixed Window Sum (Size k)",
+        title: "Task 3: Maximum Fixed Window Sum (Size k)",
         difficulty: "Easy",
         prompt:
           "Given `vector<int>& nums` and window size `k` (`1 <= k <= nums.size()`), return the maximum sum of any contiguous subarray of exact length `k` in O(n).",
@@ -532,7 +587,8 @@ export const MODULE_BOSS_LABS = {
     int win = 0;
     for (int i = 0; i < k; ++i) win += nums[i];
     int best = win;
-    // Slide window from i = k to nums.size() - 1
+    // Step 1: Loop from i = k to nums.size() - 1
+    // Step 2: Slide win += nums[i] - nums[i - k] and update best
     
     return best;
 }`,
@@ -587,7 +643,7 @@ export const MODULE_BOSS_LABS = {
         title: "Reverse Linked List In-Place",
         difficulty: "Easy",
         prompt:
-          "Given the `head` of a singly linked list (`ListNode*`), reverse all `next` links in-place in O(n) time and O(1) space, and return the new head. Tip: try adding `SIM_LIST(\"step\", prev, 0, \"flipped\");` inside the loop to watch each link flip!",
+          "Given the `head` of a singly linked list (`ListNode*`), reverse all `next` links in-place in O(n) time and O(1) space, and return the new head.",
         examples: [
           { input: "head = [1, 2, 3, 4, 5]", output: "[5, 4, 3, 2, 1]" },
           { input: "head = []", output: "[]" },
@@ -597,7 +653,9 @@ export const MODULE_BOSS_LABS = {
     ListNode* prev = nullptr;
     ListNode* curr = head;
     while (curr) {
-        // 1. Save nxt  2. Flip curr->next  3. Advance prev & curr
+        // Step 1: Save ListNode* nxt = curr->next
+        // Step 2: Flip curr->next = prev
+        // Step 3: Advance prev = curr and curr = nxt
         
     }
     return prev;
@@ -661,7 +719,8 @@ export const MODULE_BOSS_LABS = {
         starterCode: `int kthLargest(vector<int>& nums, int k) {
     priority_queue<int, vector<int>, greater<int>> minPQ;
     for (int x : nums) {
-        // Push x and evict if size exceeds k
+        // Step 1: Push x into minPQ
+        // Step 2: If minPQ.size() > k, pop the smallest item
         
     }
     return minPQ.top();
@@ -724,7 +783,8 @@ export const MODULE_BOSS_LABS = {
         starterCode: `vector<int> twoSum(vector<int>& nums, int target) {
     unordered_map<int, int> seen;
     for (int i = 0; i < (int)nums.size(); ++i) {
-        // Compute need = target - nums[i], check seen, else store seen[nums[i]] = i
+        // Step 1: Compute need = target - nums[i]
+        // Step 2: If seen.count(need), return {seen[need], i}; else seen[nums[i]] = i
         
     }
     return {};
@@ -794,7 +854,8 @@ export const MODULE_BOSS_LABS = {
     }
     vector<int> dist(n, -1);
     queue<int> q;
-    // Seed src, BFS layer by layer until dst is reached
+    // Step 1: Set dist[src] = 0 and push src into queue q
+    // Step 2: Pop front node u, explore neighbors v, update dist[v] = dist[u] + 1
     
     return -1;
 }`,
@@ -903,12 +964,16 @@ export const MODULE_BOSS_LABS = {
     Node* root = new Node();
 public:
     void insert(string word) {
+        // Step 1: Walk char by char from root, allocating Node when missing
+        // Step 2: Mark cur->isEnd = true at the final character
         
     }
     bool search(string word) {
+        // Walk characters and return true only if node exists AND isEnd is true
         return false;
     }
     bool startsWith(string prefix) {
+        // Walk characters and return true if the full prefix path exists
         return false;
     }
 };`,
@@ -989,9 +1054,13 @@ public:
 public:
     LRUCache(int capacity) : cap(capacity) {}
     int get(int key) {
+        // Step 1: Look up key in mp; return -1 if missing
+        // Step 2: Move item to front of order via splice, then return value
         return -1;
     }
     void put(int key, int value) {
+        // Step 1: If key exists, update value and splice to front
+        // Step 2: Else evict order.back() if at capacity, then emplace_front
         
     }
 };`,

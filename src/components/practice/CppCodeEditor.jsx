@@ -122,7 +122,7 @@ export const CppCodeEditor = React.memo(function CppCodeEditor({
   diagnostics = [],
   height = "340px",
   readOnly = false,
-  showProbes = true,
+  showProbes = false,
   label = "solution.cpp",
   focusLine = null,
 }) {

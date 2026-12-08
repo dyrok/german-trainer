@@ -274,3 +274,17 @@ A clean, geometric SVG companion owl-bot with code-bracket wing motifs and 5 dis
 - **Unified Semantic Studio Tokens Across All 26 Labs & 47 Story Scenes**:
   - Eliminated harsh legacy neon/light-only colors (`#58CC02`, `#1CB0F6`, `#CE82FF`, `#FF4B4B`, `#FFC800`, `#fff`, `#1B2B33`) in favor of `var(--bg-surface)`, `var(--bg-subtle)`, `var(--border-strong)`, `var(--accent-primary)`, and semantic tokens (`--sem-positive`, `--sem-info`, `--sem-warn`, `--sem-negative`).
   - Added `var(--bg-surface)` rounded pill backdrops to graph edge weights and AVL Balance Factor (`BF`) tags so text never collides with lines, and locked `AnimTerminalRun` to dark graphite (`#141415`) so dark mode stays crisp.
+
+
+---
+
+## v9.0.0 Addendum — Codédex Split-Pane Learning & Radical UI Calm (`ui_agent`)
+
+- **Calm Workspace Chrome (`App.jsx` & `LearningPath.jsx`)**:
+  - Removed the right-hand learner Studio Inspector rail (`Daily Goal`, `Daily checklist`, `C++ mastery`) from learner screens so the workspace gives central reading and coding genuine horizontal room without dashboard noise.
+  - Replaced noisy top header gamification pills (`GemsPill`, `HeartsPill`), floating `Help` / `Install app` / `Reminder Bell` controls, and crowded path banners (`"How to Learn Without Feeling Overwhelmed"`, inline hero animations, `Unit Mentor Meta`, dashed milestone chests, and inline capstone boxes) with a clean single-focus course path where every lesson launches in **1 click**.
+- **Codédex-Style 5/7 Split-Pane Studio (`CodedexLessonView.jsx`)**:
+  - **Desktop (`lg+`)**: Locked side-by-side layout (`grid-cols-12` — **5 cols** scrollable Story + Concept + Micro-Snippet + `# Instructions` + Progressive Hints on the left; **7 cols** dark graphite `#141415` `main.cpp` editor + quiet `Run` & `Check Answer` actions + clean Terminal output on the right), plus a compact bottom action bar (`Reset` + `Next Exercise ->`).
+  - **Mobile (`< 1024px`)**: Clean `Learn | Code` segmented switcher at the top so narrow screens never squeeze code and prose side by side.
+- **Quiet Technical Scaffolding (`CppCodeEditor.jsx` & `JudgeServerBanner.jsx`)**:
+  - Hid `JudgeServerBanner` completely when the C++ runner is healthy (showing only a quiet single-line `Reconnecting to C++ runner...` notice if offline) and hid advanced `+TRACE`/`+SIM_*` probe buttons in regular lessons (`showProbes = false`), keeping them exclusively inside the dedicated C++ Lab workbench.

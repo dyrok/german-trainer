@@ -190,3 +190,16 @@
   - Enforce architectural hygiene across all 26 Visual Labs + 47 Story Scenes: zero Framer Motion SVG `Expected length, "undefined"` attribute writes, zero in-place render mutations on tree objects, zero React `key={idx}` list shifting bugs, and automated multi-viewport Playwright screenshot inspection before sign-off.
 - **Locked P0 Mandate (`v8.3.0`)**:
   - Container With Most Water SVG rewrite + Circular Kadane + Stack/Queue/Deque keys + AdvLinkedList + BST/AVL/Heap + Hashing/Graph/Bellman-Ford + Trie/UnionFind/Bloom + CppGlance/Sem3/PlacePredict/LRU/Math + all 47 Story Animations, verified live on `https://learn.neels.live`.
+
+
+---
+
+## v9.0.0 Addendum — Subtractive Product Clarity vs. EdTech Clutter (`founders_agent`)
+
+- **Commercial Product Strategist ("Codédex Wins Because Learners Finish Their First Run in 30 Seconds")**:
+  - Every extra rail widget, milestone chest, study banner, and multi-tab probe button steals attention from the only habit that creates retention: reading a clear story, editing a few lines of real C++, clicking **Run / Check Answer**, and smiling when it turns green.
+  - Aligning all **35 core lessons** with Codédex's gentle side-by-side pedagogy makes AlgoLingo effortless for complete beginners while reserving deep Boss Challenges and HR/LC interview drills for learners who want more.
+- **Systems & Quality Hacker ("Zero Backend Changes — Full Rust Judge Reuse Across All 35 Lessons")**:
+  - Reusing the existing sandboxed `POST /api/cpp/judge` engine (`function` + `stdin_stdout` + `class_ops` harnesses with strict CPU/memory/process limits) gives every beginner lesson real compiled g++ C++17 execution and exact test feedback with zero new runtime surface area.
+- **Locked P0 Mandate (`v9.0.0`)**:
+  - Declutter `App.jsx` / `LearningPath.jsx` / `JudgeServerBanner.jsx` / `CppCodeEditor.jsx`; ship all **35 unified exercises** (`src/data/codedexExercises.js`); smooth `cppBossLabs.js` + `StoryIllustrations.jsx`; ship `CodedexLessonView.jsx` + cleaner `LessonRunner`, `BossCodingLabRunner`, and `CodingPracticeArena`; pass **35/35 live judge checks** + multi-viewport Playwright UI QA.

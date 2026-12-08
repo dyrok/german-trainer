@@ -303,3 +303,18 @@ Rather than brittle imperative `setTimeout` cascades that cannot rewind, every v
   - `TreeTraversalBSTViz.deleteKey` computes the next BST root & deletion banner synchronously prior to `setRoot`, preserving Case-3 two-child narration across recursion.
   - `storyAnimBase.jsx` parses `reducedStep = 0` cleanly without `0 || fallback` coercion and initializes reduced-motion snapshots only on mount/metadata change; LRU multi-slot scenes (`AnimFridgeRoommates`, `AnimSofaTrace`, `AnimTrayRackWaiter`) diff against `prevStepRef` instead of `(step - 1 + N) % N`.
   - `VisualizerRegistry.jsx` keys `<Comp key={`${vizId}:${preset || ""}`} />` so preset jumps reset `initialMode` reliably.
+
+
+---
+
+## v9.0.0 Addendum — Unified Exercise Schema, Harness Execution & Split-Pane Architecture (`tech_lead_agent`)
+
+- **Single Exercise Registry (`src/data/codedexExercises.js`)**:
+  - Keyed directly by regular curriculum `lessonId` (`u0-l1` through `u11-l4`, **35 entries total**).
+  - Schema per exercise: `{ lessonId, title, badge, animKey, concept, exampleCode, exampleNote, instructions: string[], starterCode, solutionCode, hint1, hint2, filename, harness: { mode: "function" | "stdin_stdout", fnName?, params?, returnType?, compare? }, tests: [{ id, label, inputJson?, stdin?, expectedJson?, expectedStdout? }] }`.
+- **Rust C++ Judge Reuse & Rate-Limit Budget (`server/cpp-lab-rs/src/harness.rs`)**:
+  - Reuses `POST /api/cpp/judge` (`judgeCppProblem`) unchanged; every `CODEDEX_EXERCISES[id].solutionCode` is verified end-to-end against its `harness` + `tests` over HTTPS (`15` requests/minute rate-limit spacing or valid pacing during bulk automated QA).
+- **Split-Pane Workspace & Progression Wiring (`CodedexLessonView.jsx` -> `LessonRunner.jsx` -> `App.jsx`)**:
+  - `LessonRunner` inspects `CODEDEX_EXERCISES[lesson.id]` first: when present, renders `CodedexLessonView` (preserving existing `lesson-complete` progress, streak/XP accounting, and `onNextLesson` linear progression to the next unlocked unit/lesson).
+  - Non-DSA units without interactive code specs keep the clean card/quiz runner with mismatched `visual.caption` text hidden whenever a `StoryIllustration` is active.
+  - `CodingPracticeArena.jsx` strictly uses `judgeCppProblem(problem, code)` whenever `problem.harness` exists (removing silent solution fallbacks) and moves problem solving into the same 5/7 Codédex split pane.

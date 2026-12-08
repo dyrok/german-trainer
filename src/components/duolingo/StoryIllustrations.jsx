@@ -494,11 +494,11 @@ function AnimThriftRack() {
 // u6-l2: Orange 3-house cardboard frame physically slides right across 5 houses!
 function AnimHouseFrame() {
   const step = useStoryPhase(3, 1300, 1);
-  const vals = [-1, 5, 2, 8, 1];
-  const sums = [6, 15, 11];
+  const vals = [3, 5, 2, 8, 1];
+  const sums = [10, 15, 11];
   const frameX = [26, 104, 182][step];
   const outVal = step > 0 ? vals[step - 1] : 0;
-  const outLabel = outVal < 0 ? `+${-outVal} out` : `-${outVal} out`;
+  const outLabel = `-${outVal} out`;
   return (
     <AnimStage
       label="Looping sliding window animation moving a 3-house frame right across 5 houses"
@@ -958,17 +958,219 @@ function AnimMountainCabins() {
   );
 }
 
+// u2-l0: Dynamic vector doubles capacity 2 -> 4 when full
+function AnimVectorDouble() {
+  const step = useStoryPhase(3, 1300, 2);
+  const beats = [
+    "Vector [10, 20] fits cleanly in 2 contiguous lockers",
+    "push_back(30) arrives — 2 lockers are full!",
+    "Doubles capacity to 4 lockers -> v[2] = 30 jumps in O(1)",
+  ];
+  const slots = step < 2 ? ["10", "20"] : ["10", "20", "30", "free"];
+  return (
+    <AnimStage label="Vector capacity doubling from 2 slots to 4 contiguous slots" step={step} total={3} beatText={beats[step]}>
+      {slots.map((val, i) => {
+        const w = 68;
+        const startX = step < 2 ? 152 : 76;
+        const x = startX + i * 74;
+        const highlight = step === 2 && i === 2;
+        return (
+          <g key={`${slots.length}-${i}`}>
+            <rect x={x} y="56" width={w} height="66" rx="8" fill={highlight ? SC.accentSoft : val === "free" ? SC.fill : SC.paper} stroke={highlight ? SC.accent : SC.ink} strokeWidth={highlight ? 2.2 : 1.6} strokeDasharray={val === "free" ? "4 3" : undefined} />
+            <text x={x + w / 2} y="94" textAnchor="middle" fill={val === "free" ? SC.muted : SC.ink} fontSize="13" fontFamily={MONO} fontWeight="600">{val}</text>
+            <text x={x + w / 2} y="140" textAnchor="middle" fill={SC.muted} fontSize="10" fontFamily={MONO}>v[{i}]</text>
+          </g>
+        );
+      })}
+      <text x="220" y="34" textAnchor="middle" fill={step === 1 ? SC.accent : SC.muted} fontSize="11" fontFamily={MONO} fontWeight="600">
+        {step === 0 ? "size = 2, capacity = 2" : step === 1 ? "Full -> allocate 2x row (cap 4)" : "size = 3, capacity = 4"}
+      </text>
+    </AnimStage>
+  );
+}
+
+// u4-l3: Deque two-door subway car (front + back push/pop in O(1))
+function AnimTwoDoorSubway() {
+  const step = useStoryPhase(3, 1300, 1);
+  const cars = [
+    ["10", "20"],
+    ["5", "10", "20"],
+    ["5", "10", "20", "30"],
+  ][step];
+  const beats = [
+    "Subway car starts with [10, 20]",
+    "Front door opens: push_front(5) -> [5, 10, 20]",
+    "Back door opens: push_back(30) -> [5, 10, 20, 30]",
+  ];
+  return (
+    <AnimStage label="Double-ended deque adding items at both front and back doors" step={step} total={3} beatText={beats[step]}>
+      <rect x="64" y="54" width="312" height="74" rx="14" fill={SC.fill} stroke={SC.ink} strokeWidth="2" />
+      <text x="92" y="42" textAnchor="middle" fill={step === 1 ? SC.blue : SC.muted} fontSize="10" fontFamily={MONO} fontWeight="600">FRONT</text>
+      <text x="348" y="42" textAnchor="middle" fill={step === 2 ? SC.green : SC.muted} fontSize="10" fontFamily={MONO} fontWeight="600">BACK</text>
+      {cars.map((v, i) => {
+        const x = 92 + i * 68;
+        const isNew = (step === 1 && i === 0) || (step === 2 && i === cars.length - 1);
+        return (
+          <g key={`${i}-${v}`}>
+            <rect x={x} y="69" width="54" height="44" rx="8" fill={isNew ? SC.accentSoft : SC.paper} stroke={isNew ? SC.accent : SC.ink} strokeWidth={isNew ? 2 : 1.5} />
+            <text x={x + 27} y="96" textAnchor="middle" fill={SC.ink} fontSize="13" fontFamily={MONO} fontWeight="600">{v}</text>
+          </g>
+        );
+      })}
+      <text x="220" y="154" textAnchor="middle" fill={SC.muted} fontSize="10.5" fontFamily={FONT}>Both ends open in O(1)</text>
+    </AnimStage>
+  );
+}
+
+// u9-l1b: Hash Set VIP check-in scanner
+function AnimVipWristbands() {
+  const step = useStoryPhase(3, 1250, 2);
+  const beats = [
+    "Guest #42 arrives -> seen.count(42) is 0 (new!)",
+    "Stamp #42 into unordered_set seen -> {42}",
+    "Guest #42 returns -> seen.count(42) == 1 in O(1)!",
+  ];
+  return (
+    <AnimStage label="Hash set O(1) membership badge animation" step={step} total={3} beatText={beats[step]}>
+      <rect x="70" y="52" width="110" height="72" rx="12" fill={step === 2 ? SC.amberSoft : SC.paper} stroke={step === 2 ? SC.amber : SC.ink} strokeWidth="2" />
+      <text x="125" y="84" textAnchor="middle" fill={SC.ink} fontSize="11" fontFamily={FONT} fontWeight="600">Guest Ticket</text>
+      <text x="125" y="106" textAnchor="middle" fill={SC.accent} fontSize="15" fontFamily={MONO} fontWeight="600">#42</text>
+      <line x1="186" y1="88" x2="254" y2="88" stroke={SC.accent} strokeWidth="2.4" />
+      <rect x="260" y="44" width="122" height="88" rx="12" fill={step >= 1 ? SC.greenSoft : SC.fill} stroke={step >= 1 ? SC.green : SC.ink} strokeWidth="2" />
+      <text x="321" y="72" textAnchor="middle" fill={SC.ink} fontSize="10.5" fontFamily={MONO} fontWeight="600">seen set</text>
+      <text x="321" y="102" textAnchor="middle" fill={step >= 1 ? SC.green : SC.muted} fontSize="13" fontFamily={MONO} fontWeight="600">
+        {step === 0 ? "{ }" : "{ 42 }"}
+      </text>
+    </AnimStage>
+  );
+}
+
+// u11-l1: Shared-letter Trie spellbook ("cat" and "car")
+function AnimSpellbookTrie() {
+  const step = useStoryPhase(3, 1250, 2);
+  const beats = [
+    "Walk shared prefix: c -> a",
+    "Word 1 adds leaf 't' -> c-a-t",
+    "Word 2 reuses c->a and branches 'r' -> c-a-r",
+  ];
+  const nodes = [
+    { x: 110, y: 88, ch: "c", on: true },
+    { x: 210, y: 88, ch: "a", on: true },
+    { x: 320, y: 52, ch: "t", on: step >= 1 },
+    { x: 320, y: 126, ch: "r", on: step >= 2 },
+  ];
+  return (
+    <AnimStage label="Trie sharing letter paths c and a between cat and car" step={step} total={3} beatText={beats[step]}>
+      <line x1="110" y1="88" x2="210" y2="88" stroke={SC.accent} strokeWidth="2.5" />
+      <line x1="210" y1="88" x2="320" y2="52" stroke={step >= 1 ? SC.green : SC.line} strokeWidth="2.4" />
+      <line x1="210" y1="88" x2="320" y2="126" stroke={step >= 2 ? SC.blue : SC.line} strokeWidth="2.4" />
+      {nodes.map((n) => (
+        <g key={n.ch} opacity={n.on ? 1 : 0.25}>
+          <circle cx={n.x} cy={n.y} r="20" fill={SC.paper} stroke={SC.ink} strokeWidth="2" />
+          <text x={n.x} y={n.y + 5} textAnchor="middle" fill={SC.ink} fontSize="14" fontFamily={MONO} fontWeight="600">{n.ch}</text>
+        </g>
+      ))}
+    </AnimStage>
+  );
+}
+
+// u11-l2: Disjoint Set party cliques & path compression
+function AnimCliqueLeader() {
+  const step = useStoryPhase(3, 1300, 2);
+  const beats = [
+    "Team 1 (0, 1) and Team 2 (2, 3) start separate",
+    "Handshake unite(1, 2) merges all four nodes",
+    "find(3) compresses chain straight to leader 0",
+  ];
+  return (
+    <AnimStage label="Disjoint set union and path compression" step={step} total={3} beatText={beats[step]}>
+      {step >= 1 && <line x1="170" y1="88" x2="270" y2="88" stroke={SC.accent} strokeWidth="2.4" strokeDasharray="5 3" />}
+      {step === 2 && <path d="M 350 70 Q 220 18 90 70" fill="none" stroke={SC.green} strokeWidth="2.6" />}
+      {[
+        { x: 90, id: "0*", boss: true },
+        { x: 170, id: "1" },
+        { x: 270, id: "2" },
+        { x: 350, id: "3" },
+      ].map((n) => (
+        <g key={n.id}>
+          <circle cx={n.x} cy="92" r="21" fill={n.boss ? SC.greenSoft : SC.paper} stroke={n.boss ? SC.green : SC.ink} strokeWidth="2" />
+          <text x={n.x} y="97" textAnchor="middle" fill={SC.ink} fontSize="13" fontFamily={MONO} fontWeight="600">{n.id}</text>
+        </g>
+      ))}
+    </AnimStage>
+  );
+}
+
+// u11-l3: Bloom Filter bit-switch checklist
+function AnimBouncerBits() {
+  const step = useStoryPhase(3, 1300, 2);
+  const bits = step === 0 ? [0, 0, 0, 0, 0, 0] : [0, 1, 0, 0, 1, 0];
+  const beats = [
+    "6 bit switches start at 0",
+    "add('cat') flips slots 1 and 4 ON",
+    "Check 'dog' -> probes slot 2 (0) -> Definitely NOT seen!",
+  ];
+  return (
+    <AnimStage label="Bloom filter bit array showing instant negative lookup" step={step} total={3} beatText={beats[step]}>
+      {bits.map((b, i) => {
+        const x = 62 + i * 54;
+        const probeMiss = step === 2 && i === 2;
+        return (
+          <g key={i}>
+            <rect x={x} y="66" width="44" height="50" rx="8" fill={probeMiss ? SC.amberSoft : b ? SC.greenSoft : SC.paper} stroke={probeMiss ? SC.accent : b ? SC.green : SC.ink} strokeWidth="2" />
+            <text x={x + 22} y="97" textAnchor="middle" fill={SC.ink} fontSize="15" fontFamily={MONO} fontWeight="600">{b}</text>
+            <text x={x + 22} y="134" textAnchor="middle" fill={SC.muted} fontSize="10" fontFamily={MONO}>[{i}]</text>
+          </g>
+        );
+      })}
+      <text x="220" y="38" textAnchor="middle" fill={step === 2 ? SC.accent : SC.muted} fontSize="11" fontFamily={FONT} fontWeight="600">
+        {step === 2 ? "Slot [2] is 0 -> Safe skip (0% false negatives)" : "Compact bit checklist"}
+      </text>
+    </AnimStage>
+  );
+}
+
+// u11-l4: 2-slot LRU Workbench (move hit to front, evict oldest back)
+function AnimLruWorkbench() {
+  const step = useStoryPhase(3, 1300, 2);
+  const slots = [["A", "B"], ["B", "A"], ["C", "B"]][step];
+  const beats = [
+    "Full 2-slot desk: [A] freshest, [B] oldest",
+    "Touch B -> move B straight to front: [B, A]",
+    "New C arrives -> kick oldest [A] off back: [C, B]",
+  ];
+  return (
+    <AnimStage label="LRU cache reordering freshest item to front and evicting oldest back" step={step} total={3} beatText={beats[step]}>
+      <text x="160" y="46" textAnchor="middle" fill={SC.green} fontSize="10" fontFamily={MONO} fontWeight="600">FRESH FRONT</text>
+      <text x="280" y="46" textAnchor="middle" fill={SC.muted} fontSize="10" fontFamily={MONO} fontWeight="600">OLDEST BACK</text>
+      {slots.map((lbl, i) => {
+        const x = 118 + i * 120;
+        return (
+          <g key={`${step}-${i}`}>
+            <rect x={x} y="64" width="84" height="58" rx="10" fill={i === 0 ? SC.greenSoft : SC.paper} stroke={i === 0 ? SC.green : SC.ink} strokeWidth="2" />
+            <text x={x + 42} y="99" textAnchor="middle" fill={SC.ink} fontSize="16" fontFamily={MONO} fontWeight="600">{lbl}</text>
+          </g>
+        );
+      })}
+      <text x="220" y="152" textAnchor="middle" fill={SC.muted} fontSize="10.5" fontFamily={FONT}>HashMap O(1) lookup + Doubly List O(1) reorder</text>
+    </AnimStage>
+  );
+}
+
 const LESSON_SCENE_MAP = {
   "u0-l1": AnimGymLockers,
   "u0-l2": AnimGoogleDocVsCopier,
   "u0-l3": AnimPizzaMenu,
   "u1-l1": AnimWeddingHandshakes,
   "u1-l2": AnimStickyNotes,
+  "u2-l0": AnimVectorDouble,
   "u2-l1": AnimRipDictionary,
   "u3-l1": AnimPlayingCards,
   "u4-l1": AnimPlatesVsCoffee,
   "u4-l2": AnimScavengerHunt,
-  "u5-l1": AnimFamilyTree,
+  "u4-l3": AnimTwoDoorSubway,
+  "u5-l1": AnimTreehouseVillage,
+  "u5-l2": AnimFamilyTree,
   "u6-l1": AnimThriftRack,
   "u6-l2": AnimHouseFrame,
   "u6-l3": AnimCarOdometer,
@@ -982,15 +1184,21 @@ const LESSON_SCENE_MAP = {
   "u8-l3": AnimHangingMobile,
   "u8-l4": AnimErTriage,
   "u9-l1": AnimCoatCheck,
+  "u9-l1b": AnimVipWristbands,
   "u9-l2": AnimAirlineGridVsCard,
   "u10-l1": AnimCoffeeVsMaze,
   "u10-l2": AnimGpsTolls,
   "u10-l3": AnimMountainCabins,
+  "u11-l1": AnimSpellbookTrie,
+  "u11-l2": AnimCliqueLeader,
+  "u11-l3": AnimBouncerBits,
+  "u11-l4": AnimLruWorkbench,
 };
 
 const VIZ_SCENE_FALLBACK = {
   cppglance: AnimGymLockers,
   complexity: AnimWeddingHandshakes,
+  arrayinternals: AnimVectorDouble,
   search: AnimRipDictionary,
   sorting: AnimPlayingCards,
   stackqueue: AnimPlatesVsCoffee,
@@ -1006,6 +1214,9 @@ const VIZ_SCENE_FALLBACK = {
   hashing: AnimCoatCheck,
   graphrep: AnimAirlineGridVsCard,
   graphalgo: AnimCoffeeVsMaze,
+  trie: AnimSpellbookTrie,
+  unionfind: AnimCliqueLeader,
+  bloomfilter: AnimBouncerBits,
 };
 
 /**

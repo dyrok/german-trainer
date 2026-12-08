@@ -173,6 +173,7 @@ export const CppLabWorkbench = React.memo(function CppLabWorkbench({
             diagnostics={diags}
             focusLine={focusLine}
             height="380px"
+            showProbes={true}
             label="main.cpp"
           />
 

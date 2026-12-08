@@ -35,7 +35,8 @@ export const BossCodingLabRunner = React.memo(function BossCodingLabRunner({
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState(null);
   const [hintTier, setHintTier] = useState(0);
-  const [showSyntax, setShowSyntax] = useState(true);
+  const [hintsOpen, setHintsOpen] = useState(false);
+  const [showSyntax, setShowSyntax] = useState(false);
   const [completedAll, setCompletedAll] = useState(false);
 
   useEffect(() => {
@@ -43,6 +44,7 @@ export const BossCodingLabRunner = React.memo(function BossCodingLabRunner({
     setCode(loadCodeDraft(`boss_${lab.id}_${task.taskId}`, task.starterCode));
     setResult(null);
     setHintTier(0);
+    setHintsOpen(false);
   }, [lab?.id, task?.taskId, task]);
 
   useEffect(() => {
@@ -320,105 +322,89 @@ export const BossCodingLabRunner = React.memo(function BossCodingLabRunner({
               </div>
             )}
 
-            {/* Guided Game Plan & Hints */}
-            <div className="studio-card p-4 space-y-3 border-[var(--accent-primary-border)]">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-mono text-[var(--accent-primary-ink)]">
-                  <Lightbulb size={14} strokeWidth={1.5} /> Mentor Game Plan (No Blank-Page Stress)
+            {/* Collapsible Guided Hints & Step Plan */}
+            <div className="studio-card p-4 space-y-3">
+              <button
+                type="button"
+                aria-expanded={hintsOpen}
+                onClick={() => {
+                  setHintsOpen((o) => !o);
+                  if (!hintsOpen && hintTier === 0) setHintTier(1);
+                }}
+                className="w-full flex items-center justify-between text-xs font-medium text-[var(--text-main)]"
+              >
+                <span className="inline-flex items-center gap-1.5 font-mono text-[var(--sem-warn)]">
+                  <Lightbulb size={14} strokeWidth={1.5} /> Need a hint?
                 </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const cleanHint1 = String(task.hint1 || "").replace(/`/g, "");
-                    const cleanHint2 = String(task.hint2 || "").replace(/`/g, "");
-                    const scaffoldComment = `// Mentor Plan:\n// 1. ${cleanHint1}\n${cleanHint2 ? `// 2. ${cleanHint2}\n` : ""}`;
-                    if (!code.includes("// Mentor Plan:")) {
-                      handleChangeCode(scaffoldComment + code);
-                    }
-                    setHintTier((h) => Math.max(h, 1));
-                  }}
-                  className="rounded-lg border border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)] px-2.5 py-1 text-xs font-medium text-[var(--accent-primary-ink)] hover:opacity-90"
-                >
-                  + Insert step-by-step comments
-                </button>
-              </div>
-              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                Start small: click <strong className="text-[var(--text-main)]">Hint 1</strong> for the everyday idea, write a draft, and run tests as often as you want. Use <strong className="text-[var(--text-main)]">Ask AI Mentor</strong> if your C++ code fails a test.
-              </p>
+                <ChevronDown
+                  size={15}
+                  strokeWidth={1.5}
+                  className={`text-[var(--text-muted)] transition-transform ${hintsOpen ? "rotate-180" : ""}`}
+                />
+              </button>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--border-soft)]">
-                <span className="inline-flex items-center gap-1.5 text-xs font-mono text-[var(--sem-warn)]">
-                  Guided Hints
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {hintTier < 1 && (
-                    <button
-                      type="button"
-                      onClick={() => setHintTier(1)}
-                      className="rounded-lg border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-medium"
-                    >
-                      Hint 1 (Idea)
-                    </button>
+              {hintsOpen && (
+                <div className="space-y-2.5 pt-2 border-t border-[var(--border-soft)]">
+                  {hintTier >= 1 && (
+                    <div className="rounded-lg bg-[var(--bg-subtle)] p-3 text-xs text-[var(--text-secondary)] leading-relaxed">
+                      <strong className="text-[var(--text-main)]">Hint 1:</strong> <InlineCodeText text={task.hint1} />
+                    </div>
                   )}
-                  {hintTier < 2 && (
-                    <button
-                      type="button"
-                      onClick={() => setHintTier(2)}
-                      className="rounded-lg border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-medium"
-                    >
-                      Hint 2 (Steps)
-                    </button>
+                  {hintTier >= 2 && (
+                    <div className="rounded-lg bg-[var(--bg-subtle)] p-3 text-xs text-[var(--text-secondary)] leading-relaxed">
+                      <strong className="text-[var(--text-main)]">Hint 2:</strong> <InlineCodeText text={task.hint2} />
+                    </div>
                   )}
-                  {hintTier < 3 && (
-                    <button
-                      type="button"
-                      onClick={() => setHintTier(3)}
-                      className="rounded-lg border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--sem-positive)]"
-                    >
-                      Full Solution
-                    </button>
+                  {hintTier >= 3 && (
+                    <div className="space-y-2">
+                      <CppBlock code={task.solutionCode} />
+                      <button
+                        type="button"
+                        onClick={() => handleChangeCode(task.solutionCode)}
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-primary-ink)] hover:underline"
+                      >
+                        <Code2 size={14} strokeWidth={1.5} /> Load solution into editor
+                      </button>
+                    </div>
                   )}
-                </div>
-              </div>
 
-              {hintTier >= 1 && (
-                <div className="rounded-lg bg-[var(--bg-subtle)] p-3 text-xs text-[var(--text-secondary)] leading-relaxed">
-                  <strong className="text-[var(--text-main)]">Hint 1:</strong> <InlineCodeText text={task.hint1} />
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                    {hintTier < 2 && (
+                      <button
+                        type="button"
+                        onClick={() => setHintTier(2)}
+                        className="rounded-lg border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-medium"
+                      >
+                        Hint 2 (Steps)
+                      </button>
+                    )}
+                    {hintTier < 3 && (
+                      <button
+                        type="button"
+                        onClick={() => setHintTier(3)}
+                        className="rounded-lg border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)]"
+                      >
+                        Reveal solution
+                      </button>
+                    )}
+                    {onAskAI && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const lastErr = result && !result.ok
+                            ? `\nLatest verdict: ${result.verdict}${result.diagnostics?.[0]?.message ? ` (${result.diagnostics[0].message})` : result.rawError ? ` (${result.rawError.slice(0, 220)})` : ""}`
+                            : "";
+                          onAskAI(
+                            `C++ Coding Boss (${lab.title} - ${task.title}): ${task.prompt}${lastErr}\nMy current C++ code:\n\`\`\`cpp\n${code}\n\`\`\`\nPlease guide me one gentle step at a time without dumping the whole solution unless I ask.`
+                          );
+                        }}
+                        className="ml-auto inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-primary-ink)] hover:underline"
+                      >
+                        <MessageCircle size={13} strokeWidth={1.5} /> Ask Mentor
+                      </button>
+                    )}
+                  </div>
                 </div>
-              )}
-              {hintTier >= 2 && (
-                <div className="rounded-lg bg-[var(--bg-subtle)] p-3 text-xs text-[var(--text-secondary)] leading-relaxed">
-                  <strong className="text-[var(--text-main)]">Hint 2:</strong> <InlineCodeText text={task.hint2} />
-                </div>
-              )}
-              {hintTier >= 3 && (
-                <div className="space-y-2">
-                  <CppBlock code={task.solutionCode} />
-                  <button
-                    type="button"
-                    onClick={() => handleChangeCode(task.solutionCode)}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-primary-ink)] hover:underline"
-                  >
-                    <Code2 size={14} strokeWidth={1.5} /> Load reference into editor
-                  </button>
-                </div>
-              )}
-
-              {onAskAI && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const lastErr = result && !result.ok
-                      ? `\nLatest verdict: ${result.verdict}${result.diagnostics?.[0]?.message ? ` (${result.diagnostics[0].message})` : result.rawError ? ` (${result.rawError.slice(0, 220)})` : ""}`
-                      : "";
-                    onAskAI(
-                      `C++ Coding Boss (${lab.title} - ${task.title}): ${task.prompt}${lastErr}\nMy current C++ code:\n\`\`\`cpp\n${code}\n\`\`\`\nPlease guide me one gentle step at a time without dumping the whole solution unless I ask.`
-                    );
-                  }}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-primary-ink)] hover:underline"
-                >
-                  <MessageCircle size={14} strokeWidth={1.5} /> Ask AI Mentor to debug or hint my code
-                </button>
               )}
             </div>
           </div>

@@ -224,3 +224,15 @@
   - **Union-Find, Trie & BST**: Aligned `find(5)` Path Compression copy with a curved bypass arc clear of Node 4, revealed Trie insertions node-by-node instead of pre-drawing finished words, and fixed BST deletion status banners so deleting leaves/roots reports the real action.
   - **SEPM & ML Visuals**: Forward Pass shows `ES..EF` without spoiling Backward Pass slacks, Equivalence Boundary testing highlights both `60` and `61`, 6-Part Prompts include `Examples`, and XOR MLP boundaries validly enclose diagonally opposing classes.
   - **Story Playback & 390px Mobile Clarity**: Separated `prefers-reduced-motion` initialization from manual stepping, tracked actual previous steps for non-linear dot/Prev jumps, and fixed narrow mobile grid wrapping across Pie/Ratio/PlacePredict/UnionFind/Hashing views.
+
+
+---
+
+## v9.0.0 Addendum — Story-to-Code Continuity & Beginner Flow (`ux_agent`)
+
+- **Unified Story -> Concept -> Example -> `# Instructions` -> 2–6 Line Exercise Loop**:
+  - Previously, learners saw playful metaphors (tapes, trains, lockers, stacks of plates) in `StoryIllustrations.jsx` followed by textbook slides or intimidating multi-screen boss algorithms that felt disconnected.
+  - Every one of the **35 regular DSA lessons (`u0-l1`..`u11-l4`)** now speaks in one warm, conversational second-person voice directly tying the visual metaphor to a small, achievable **2–6 line C++ coding step** with pre-scaffolded starter code (`// Step 1:`, `// Step 2:`) and an `I/O` story that makes sense on frame 0.
+- **Zero-Spoiler Progressive Help & Frictionless Transitions**:
+  - Hints in `CodedexLessonView.jsx`, `BossCodingLabRunner.jsx`, and `CodingPracticeArena.jsx` stay collapsed behind an explicit `Need a hint?` / `Reveal Hint 1` accordion, never spoiling the full code before a learner tries.
+  - Removed the `CodingPracticeArena` missing-harness solution spoiler fallback and `Hint 1` code spoiler, added crisp sample test cases (`Example 1`, `Example 2`) visible before submitting, and wired direct **`Next Exercise ->`** progression between lessons so finishing a lesson drops learners right into the next step of the story.

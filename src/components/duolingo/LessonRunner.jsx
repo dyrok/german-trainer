@@ -9,6 +9,8 @@ import { AlgoMascot, CHARACTERS, DuoBtn, DuoProgressBar, HeartsPill } from "./Ma
 import { CppBlock, CppLine } from "./CppCode.jsx";
 import { RenderVisualizer } from "../visualizers/VisualizerRegistry.jsx";
 import { getFromScratchLesson } from "../../data/fromScratchLessons.js";
+import { CODEDEX_EXERCISES } from "../../data/codedexExercises.js";
+import { CodedexLessonView } from "./CodedexLessonView.jsx";
 import { StoryIllustration, hasStoryIllustration } from "./StoryIllustrations.jsx";
 import { AppleDraggableCard, AppleSheetModal } from "./ApplePrimitives.jsx";
 import { APPLE_DRAG_SPRING, APPLE_SPRING_SNAPPY, VIEW_VARIANTS } from "../../utils/appleMotion.js";
@@ -306,11 +308,31 @@ export function LessonRunner({
   onRefillCoins,
   onEnableUnlimited,
   onComplete,
+  onRecordComplete,
+  onNextLesson,
+  nextLessonTitle = "",
   onExit,
   onAskAI,
   playSfx,
 }) {
   const isBoss = lesson.kind === "boss";
+  const codedexExercise = !isBoss && lesson?.id ? CODEDEX_EXERCISES[lesson.id] : null;
+  if (codedexExercise) {
+    return (
+      <CodedexLessonView
+        lesson={lesson}
+        unit={unit}
+        exercise={codedexExercise}
+        onComplete={onComplete}
+        onRecordComplete={onRecordComplete}
+        onNextLesson={onNextLesson}
+        nextLessonTitle={nextLessonTitle}
+        onExit={onExit}
+        onAskAI={onAskAI}
+        playSfx={playSfx}
+      />
+    );
+  }
   const scratch = useMemo(() => (isBoss ? null : lesson.fromScratch || getFromScratchLesson(lesson.id)), [lesson, isBoss]);
   const scratchCards = scratch?.cards || [];
 
@@ -731,8 +753,6 @@ export function LessonRunner({
               ? "Visual lab"
               : `Check ${Math.min(doneCount + 1, totalNeeded)}/${totalNeeded}`}
           </span>
-
-          <HeartsPill hearts={hearts} onClick={() => onEnableUnlimited && onEnableUnlimited()} />
         </div>
       </header>
 
@@ -792,7 +812,6 @@ export function LessonRunner({
                     <StoryIllustration
                       lessonId={lesson.id}
                       vizId={lesson.vizId}
-                      caption={currentCard.visual?.caption || currentCard.takeaway}
                     />
                   ) : (
                     <ScratchVisual visual={currentCard.visual} />

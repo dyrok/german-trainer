@@ -198,3 +198,16 @@ Evolve the multi-subject spaced-repetition app into **AlgoLingo** — an animati
   - **Phase 60**: Fix `TreeHeapVisualizers` (synchronous BST delete, AVL `BF` pill placement, pure tree layout, Heap `locked` highlights), `HashGraphVisualizers` (negative key modulo, GraphRep/GraphAlgo arrowheads & weight backdrops, Bellman-Ford Pass 4 & `cycleEdges`), and `SystemsDsVisualizers` (progressive Trie insert, Union-Find `find(5)` curved arc, Bloom Filter verified Absent vs False Alarm words).
   - **Phase 61**: Fix `VisualizerRegistry` preset key reset, `CppGlanceVisualizer`, `Sem3Visualizers` (6-part prompt + `Examples`, CPM ES/EF, Scrum slice bounds, SDLC height, UML `Delivered`, ML KMeans/Perceptron XOR), `PlacePredictVisualizer`, `LRUCacheVisualizer`, Math visualizers in `App.jsx`, and ALL 47 Story Animations (`storyAnimBase.jsx`, `StoryIllustrations.jsx`, `StoryAnimPlacePredict.jsx`, `StoryAnimLRU.jsx`).
   - **Phase 62**: `bun run build`, GitHub webhook deploy to `https://learn.neels.live`, multi-viewport Playwright live verification + `read_file` visual inspection of every key fix, and `[x]` checklist closure.
+
+
+---
+
+## v9.0.0 Addendum — Codédex-Style Split-Pane Learning, Unified 35 Exercises & UI Declutter (Phases 63–68)
+
+- **Milestone Target (`v9.0.0`)**: Unify every story animation, prose explanation, and hands-on coding exercise across all 35 regular DSA lessons in a calm Codédex-style split-pane workspace while ruthlessly decluttering the UI:
+  - **Phase 63**: 5-Agent `v9.0.0` specifications across all `docs/*.md` + checklist Phases 63–68.
+  - **Phase 64**: UI Declutter — hide learner Studio Inspector right rail, `Gems`/`Hearts` header pills, footer chrome clutter (`App.jsx`), hide noisy `LearningPath.jsx` banners/chests/capstones with 1-click lesson launch, silence online `JudgeServerBanner.jsx`, and default `showProbes = false` on `CppCodeEditor.jsx`.
+  - **Phase 65**: Author `src/data/codedexExercises.js` (**35/35** unified regular lessons `u0-l1`..`u11-l4`), smooth `src/data/cppBossLabs.js` (`u1-boss` `maxSpread`, `u6-boss` Two-Pointer, `u7-boss` clean instructions, inline `// Step 1:` comments), and fix `StoryIllustrations.jsx` (`AnimHouseFrame` positive values + `u5-l1` vs `u5-l2` scene distinction).
+  - **Phase 66**: Build `src/components/duolingo/CodedexLessonView.jsx`, wire `CODEDEX_EXERCISES` + direct `onNextLesson` into `LessonRunner.jsx`, gate progressive hints (`showSyntax = false`) in `BossCodingLabRunner.jsx`, and upgrade `CodingPracticeArena.jsx` to 5/7 split-pane with spoiler-free hints, visible examples, and clean list header.
+  - **Phase 67**: `bun run build`, commit & push `main` (preserving `src/data/lruCurriculum.js`), verify Coolify deploy on `https://learn.neels.live`, and pass **35/35** live `/api/cpp/judge` tests on all `CODEDEX_EXERCISES` + updated `MODULE_BOSS_LABS`.
+  - **Phase 68**: Live Playwright visual QA on Desktop Light/Dark (`1440px`) + Mobile (`390px`), inspect screenshots via `read_file`, and close Phases 63–68 `[x]`.

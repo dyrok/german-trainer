@@ -22,8 +22,8 @@ const PROBLEM_STL_TAGS = new Map(
 
 const SWIPE_TRIGGER_PX = 72;
 const platformName = (p) => (p.platform === "hackerrank" ? "HackerRank" : "LeetCode");
-const askAIPrompt = (p) =>
-  `Coding Problem (${p.platform} #${p.num}): "${p.title}" (${p.topic}). Pattern: ${p.pattern}. Explanation: ${p.hint3.explanation}`;
+const makeNeutralStub = (prob) =>
+  `// ${prob?.title || "C++17 Solution"}\n// Step 1: Review the problem summary & sample examples\n// Step 2: Reveal Hint 1 if you need a directional nudge\n`;
 
 /**
  * One Code 100 row. Swipe right past 72px toggles solved, swipe left toggles the bookmark
@@ -145,6 +145,9 @@ export const CodingPracticeArena = React.memo(function CodingPracticeArena({
   onToggleBookmark,
   onAskAI,
 }) {
+const askAIPrompt = (p) =>
+  `Coding Problem (${p.platform} #${p.num}): "${p.title}" (${p.topic}). Pattern: ${p.pattern}. Explanation: ${p.hint3.explanation}`;
+
   const [platform, setPlatform] = useState("all");
   const [category, setCategory] = useState("All");
   const [difficulty, setDifficulty] = useState("All");
@@ -161,20 +164,15 @@ export const CodingPracticeArena = React.memo(function CodingPracticeArena({
   const [editorCode, setEditorCode] = useState("");
   const [judgeRes, setJudgeRes] = useState(null);
   const [judging, setJudging] = useState(false);
+  const [solverPane, setSolverPane] = useState("problem");
   const { bindMenu, menuNode } = useLongPressMenu();
 
-  const { solvedCount, hrSolved, lcSolved } = useMemo(() => {
+  const { solvedCount } = useMemo(() => {
     let total = 0;
-    let hr = 0;
-    let lc = 0;
     for (const p of CODING_PROBLEMS) {
-      if (codingSolved[p.id]) {
-        total++;
-        if (p.platform === "hackerrank") hr++;
-        else if (p.platform === "leetcode") lc++;
-      }
+      if (codingSolved[p.id]) total++;
     }
-    return { solvedCount: total, hrSolved: hr, lcSolved: lc };
+    return { solvedCount: total };
   }, [codingSolved]);
 
   const filtered = useMemo(() => {
@@ -203,11 +201,12 @@ export const CodingPracticeArena = React.memo(function CodingPracticeArena({
     const prob = CODING_PROBLEMS.find((x) => x.id === initialProblemId);
     if (prob) {
       const hSpec = getCode100Harness(prob.id);
-      const fallback = hSpec?.starterCode || prob?.hint3?.cpp || "";
+      const fallback = hSpec?.starterCode || makeNeutralStub(prob);
       setActiveId(prob.id);
       setHintLevel(0);
       setCopied(false);
       setJudgeRes(null);
+      setSolverPane("problem");
       setEditorCode(loadCodeDraft(`c100_${prob.id}`, fallback));
       onClearInitial && onClearInitial();
     }
@@ -228,11 +227,12 @@ export const CodingPracticeArena = React.memo(function CodingPracticeArena({
   const openProblem = (id) => {
     const prob = CODING_PROBLEMS.find((x) => x.id === id);
     const hSpec = getCode100Harness(id);
-    const fallback = hSpec?.starterCode || prob?.hint3?.cpp || "";
+    const fallback = hSpec?.starterCode || makeNeutralStub(prob);
     setActiveId(id);
     setHintLevel(0);
     setCopied(false);
     setJudgeRes(null);
+    setSolverPane("problem");
     setEditorCode(loadCodeDraft(`c100_${id}`, fallback));
   };
 
@@ -248,7 +248,7 @@ export const CodingPracticeArena = React.memo(function CodingPracticeArena({
     if (!activeId) return;
     const hSpec = getCode100Harness(activeId);
     const prob = CODING_PROBLEMS.find((x) => x.id === activeId);
-    const fallback = hSpec?.starterCode || prob?.hint3?.cpp || "";
+    const fallback = hSpec?.starterCode || makeNeutralStub(prob);
     clearCodeDraft(`c100_${activeId}`);
     setEditorCode(fallback);
     setJudgeRes(null);
@@ -302,6 +302,8 @@ export const CodingPracticeArena = React.memo(function CodingPracticeArena({
       } catch {}
     };
 
+    const sampleCases = (hSpec?.tests || []).filter((t) => !t.hidden).slice(0, 3);
+
     return (
       <motion.div
         key={activeId}
@@ -340,277 +342,304 @@ export const CodingPracticeArena = React.memo(function CodingPracticeArena({
 
         <JudgeServerBanner />
 
-        {/* Problem Header Card */}
-        <div className="studio-card p-5 sm:p-6 space-y-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="studio-keycap studio-keycap-accent h-6 px-2 text-[11px] font-medium">
-              {p.platform === "hackerrank" ? `HackerRank #${p.num}` : `LeetCode #${p.num}`}
-            </span>
-            <span
-              className={`rounded-md px-2 py-0.5 text-xs font-mono ${
-                p.difficulty === "Medium"
-                  ? "bg-[var(--sem-warn-soft)] text-[var(--sem-warn)]"
-                  : "bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
-              }`}
-            >
-              {p.difficulty}
-            </span>
-            <span className="text-xs text-[var(--text-muted)]">{p.topic}</span>
-            {(PROBLEM_STL_TAGS.get(p.id) || []).map((tag) => (
-              <span
-                key={tag}
-                className="rounded-md border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]"
-              >
-                {tag}
-              </span>
-            ))}
-            <button
-              type="button"
-              onClick={() => onToggleBookmark(p.id)}
-              aria-label={isStar ? "Remove bookmark" : "Bookmark problem"}
-              className="ml-auto w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--sem-warn)] hover:bg-[var(--bg-subtle)] transition-colors"
-            >
-              <Star size={16} strokeWidth={1.5} className={isStar ? "fill-[var(--sem-warn)] text-[var(--sem-warn)]" : ""} />
-            </button>
-          </div>
-
-          <div className="space-y-2">
-            <h2 className="font-studio text-2xl font-medium text-[var(--text-main)] leading-snug">{p.title}</h2>
-            <p className="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
-              <InlineCodeText text={p.summary} />
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-[var(--accent-primary-border)] bg-[var(--accent-primary-soft)]/50 px-4 py-3 text-xs space-y-1">
-            <div className="font-mono text-[var(--accent-primary-ink)] font-medium">
-              Pattern signal: {p.pattern}
-            </div>
-            <div className="text-[var(--text-secondary)]">
-              <strong className="text-[var(--text-main)]">How to spot &amp; start:</strong> {p.hint1}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3 pt-1">
-            <DuoBtn
-              variant={isSolved ? "ghost" : "primary"}
-              size="sm"
-              onClick={() => onToggleSolved(p.id)}
-            >
-              <Check size={16} strokeWidth={1.5} className={isSolved ? "text-[var(--sem-positive)]" : ""} />
-              {isSolved ? "Solved · toggle" : "Mark solved · +30 XP"}
-            </DuoBtn>
-            {onAskAI && (
-              <button
-                type="button"
-                onClick={() => {
-                  const lastErr = judgeRes && !judgeRes.ok
-                    ? `\nMy latest judge verdict: ${judgeRes.verdict}${judgeRes.diagnostics?.[0]?.message ? ` (${judgeRes.diagnostics[0].message})` : ""}`
-                    : "";
-                  onAskAI(
-                    `${askAIPrompt(p)}${lastErr}\nMy current C++ attempt:\n\`\`\`cpp\n${editorCode}\n\`\`\`\nCoach me step-by-step without spoiling the whole answer upfront.`
-                  );
-                }}
-                className="inline-flex items-center gap-2 rounded-lg border border-[var(--accent-primary-border)] bg-[var(--bg-surface)] h-9 px-3 text-xs font-medium text-[var(--accent-primary-ink)] hover:border-[var(--accent-primary)] transition-colors"
-              >
-                <MessageCircle size={15} strokeWidth={1.5} /> Ask AI Mentor
-              </button>
-            )}
-            <a
-              href={p.url}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] h-9 px-3 text-xs font-medium text-[var(--text-main)] hover:border-[var(--border-strong)] transition-colors"
-            >
-              Open on {p.platform === "hackerrank" ? "HackerRank" : "LeetCode"} <ExternalLink size={14} strokeWidth={1.5} />
-            </a>
-          </div>
-        </div>
-
-        {/* Hands-On C++17 Coding IDE & Live Judge */}
         {hSpec && (
-          <div className="space-y-2">
-            <div className="flex items-center justify-between px-1">
-              <span className="inline-flex items-center gap-1.5 text-xs font-mono text-[var(--accent-primary-ink)]">
-                <Code2 size={14} strokeWidth={1.5} /> Hands-On C++17 Practice IDE
-              </span>
-              <span className="text-[11px] font-mono text-[var(--text-muted)]">
-                Submit Accepted auto-marks solved (+30 XP)
-              </span>
-            </div>
-            <CppJudgePanel
-              code={editorCode}
-              onChangeCode={handleEditorChange}
-              onResetCode={handleResetStarter}
-              harness={hSpec.harness}
-              tests={hSpec.tests}
-              result={judgeRes}
-              running={judging}
-              onRun={() => runCode100Judge("run")}
-              onSubmit={() => runCode100Judge("submit")}
-              editorLabel={`${p.id}.cpp`}
-              editorHeight="300px"
-              submitLabel="Submit Solution"
+          <div className="lg:hidden">
+            <AppleSegmentedControl
+              layoutId="code100-solver-pane"
+              fullWidthMobile
+              value={solverPane}
+              onChange={setSolverPane}
+              items={[
+                { id: "problem", label: "Problem & Hints" },
+                { id: "code", label: "Code IDE" },
+              ]}
             />
           </div>
         )}
 
-        {/* Progressive 3-Tier Hint Ladder */}
-        <div className="space-y-3">
-          {/* Tier 1 */}
-          <div className="studio-card p-5 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="inline-flex items-center gap-2 text-xs font-mono text-[var(--sem-warn)]">
-                <Lightbulb size={16} strokeWidth={1.5} /> Hint 1 · Intuition nudge
-              </div>
-              {hintLevel < 1 && (
-                <DuoBtn variant="ghost" size="sm" onClick={() => setHintLevel(1)}>
-                  Reveal hint 1
-                </DuoBtn>
-              )}
-            </div>
-            <AnimatePresence>
-              {hintLevel >= 1 ? (
-                <motion.p
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0, transition: APPLE_SPRING_SNAPPY }}
-                  className="text-sm text-[var(--text-main)] leading-relaxed max-w-[65ch]"
+        <div className={hSpec ? "grid grid-cols-1 lg:grid-cols-12 gap-4 items-start" : "space-y-4"}>
+          {/* Left Pane: Problem Description, Sample Examples & Progressive Hints */}
+          <div className={`${hSpec ? "lg:col-span-5" : ""} space-y-4 ${hSpec && solverPane === "code" ? "hidden lg:block" : ""}`}>
+            <div className="studio-card p-5 space-y-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="studio-keycap studio-keycap-accent h-6 px-2 text-[11px] font-medium">
+                  {p.platform === "hackerrank" ? `HackerRank #${p.num}` : `LeetCode #${p.num}`}
+                </span>
+                <span
+                  className={`rounded-md px-2 py-0.5 text-xs font-mono ${
+                    p.difficulty === "Medium"
+                      ? "bg-[var(--sem-warn-soft)] text-[var(--sem-warn)]"
+                      : "bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
+                  }`}
                 >
-                  {p.hint1}
-                </motion.p>
-              ) : (
-                <p className="text-xs text-[var(--text-muted)]">
-                  Get a directional nudge without spoiling the full data structure
-                </p>
-              )}
-            </AnimatePresence>
-          </div>
-
-          {/* Tier 2 */}
-          <div className="studio-card p-5 space-y-3">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div className="inline-flex items-center gap-2 text-xs font-mono text-[var(--accent-primary-ink)]">
-                <Layers size={16} strokeWidth={1.5} /> Hint 2 · Strategy and dry-run
+                  {p.difficulty}
+                </span>
+                <span className="text-xs text-[var(--text-muted)]">{p.topic}</span>
+                <button
+                  type="button"
+                  onClick={() => onToggleBookmark(p.id)}
+                  aria-label={isStar ? "Remove bookmark" : "Bookmark problem"}
+                  className="ml-auto w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--sem-warn)] hover:bg-[var(--bg-subtle)] transition-colors"
+                >
+                  <Star size={16} strokeWidth={1.5} className={isStar ? "fill-[var(--sem-warn)] text-[var(--sem-warn)]" : ""} />
+                </button>
               </div>
-              {hintLevel < 2 && (
-                <DuoBtn variant="ghost" size="sm" onClick={() => setHintLevel(2)}>
-                  Reveal strategy and trace
-                </DuoBtn>
-              )}
-            </div>
-            {hintLevel >= 2 ? (
-              <motion.div
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0, transition: APPLE_SPRING_SNAPPY }}
-                className="space-y-3"
-              >
-                <div className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-soft)] px-4 py-3 text-sm text-[var(--text-main)]">
-                  <span className="font-mono text-xs block text-[var(--text-muted)] mb-1">Pattern: {p.pattern}</span>
-                  {p.hint2.strategy}
-                </div>
-                <AnimatedPseudocode pseudo={p.hint2.pseudo} trace={p.hint2.trace} />
-              </motion.div>
-            ) : (
-              <p className="text-xs text-[var(--text-muted)]">
-                Inspect the optimal strategy and step through the pseudocode dry-run
-              </p>
-            )}
-          </div>
 
-          {/* Tier 3 */}
-          <div className="studio-card p-5 space-y-4">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div className="inline-flex items-center gap-2 text-xs font-mono text-[var(--sem-positive)]">
-                <Code2 size={16} strokeWidth={1.5} /> Hint 3 · Complete solution
-              </div>
-              {hintLevel < 3 && (
-                <DuoBtn variant="primary" size="sm" onClick={() => setHintLevel(3)}>
-                  Show full solution
-                </DuoBtn>
-              )}
-            </div>
-            {hintLevel >= 3 ? (
-              <motion.div
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0, transition: APPLE_SPRING_SNAPPY }}
-                className="space-y-4"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex gap-2">
-                    <span className="rounded-md bg-[var(--accent-primary-soft)] border border-[var(--accent-primary-border)] px-3 py-1 text-xs font-mono text-[var(--accent-primary-ink)]">
-                      Time: {p.hint3.time}
-                    </span>
-                    <span className="rounded-md bg-[var(--bg-subtle)] border border-[var(--border-soft)] px-3 py-1 text-xs font-mono text-[var(--text-main)]">
-                      Space: {p.hint3.space}
-                    </span>
-                  </div>
-                  <AppleSegmentedControl
-                    layoutId="code100-lang-seg"
-                    value={lang}
-                    onChange={setLang}
-                    items={[
-                      { id: "cpp", label: "C++17" },
-                      { id: "python", label: "Python 3" },
-                    ]}
-                  />
-                </div>
-
-                <div className="relative">
-                  <div className="absolute right-3 top-3 z-10 flex items-center gap-1.5">
-                    {lang === "cpp" && hSpec && (
-                      <button
-                        type="button"
-                        onClick={() => handleEditorChange(codeText)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[#f06438]/20 hover:bg-[#f06438]/35 text-[#f47c54] h-7 px-2.5 text-xs font-medium transition-colors"
-                      >
-                        <Code2 size={13} strokeWidth={1.5} /> Load in IDE
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={copyCode}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[#ededed] h-7 px-2.5 text-xs font-medium transition-colors"
+              {(PROBLEM_STL_TAGS.get(p.id) || []).length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {(PROBLEM_STL_TAGS.get(p.id) || []).map((tag) => (
+                    <span
+                      key={tag}
+                      className="rounded-md border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]"
                     >
-                      {copied ? <Check size={14} strokeWidth={1.5} /> : <Copy size={14} strokeWidth={1.5} />} {copied ? "Copied" : "Copy"}
-                    </button>
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <h2 className="font-studio text-xl sm:text-2xl font-medium text-[var(--text-main)] leading-snug">{p.title}</h2>
+                <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                  <InlineCodeText text={p.summary} />
+                </p>
+              </div>
+
+              {sampleCases.length > 0 && (
+                <div className="space-y-2">
+                  <div className="text-[11px] font-mono text-[var(--text-muted)] uppercase tracking-wide">
+                    Sample Examples
                   </div>
-                  {lang === "cpp" ? (
-                    <CppBlock code={codeText} className="pr-24" />
-                  ) : (
-                    <pre className="rounded-xl bg-[#141415] border border-white/[0.1] text-[#ededed] p-4 pr-24 text-xs font-mono overflow-x-auto leading-relaxed">
-                      {codeText}
-                    </pre>
-                  )}
-                </div>
-
-                <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] p-4 space-y-2 text-xs">
-                  <div className="font-medium text-[var(--text-main)]">Why it works</div>
-                  <p className="text-[var(--text-secondary)] leading-relaxed">{p.hint3.explanation}</p>
-                  {p.hint3.edgeCases?.length > 0 && (
-                    <div className="pt-1">
-                      <span className="font-medium text-[var(--sem-warn)]">Edge cases: </span>
-                      <span className="text-[var(--text-secondary)]">{p.hint3.edgeCases.join(" · ")}</span>
+                  {sampleCases.map((tc, i) => (
+                    <div
+                      key={tc.id || i}
+                      className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] p-3 font-mono text-xs space-y-1 break-all"
+                    >
+                      <div className="text-[var(--text-secondary)]">
+                        <span className="text-[var(--text-muted)]">Input: </span>
+                        {tc.stdin
+                          ? tc.stdin.trim().replace(/\n/g, " | ")
+                          : tc.ops
+                          ? JSON.stringify(tc.ops)
+                          : JSON.stringify(tc.args)}
+                      </div>
+                      <div>
+                        <span className="text-[var(--text-muted)]">Expected: </span>
+                        <span className="text-[var(--sem-positive)] font-medium">{JSON.stringify(tc.expected)}</span>
+                      </div>
                     </div>
-                  )}
+                  ))}
                 </div>
+              )}
 
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <DuoBtn
+                  variant={isSolved ? "ghost" : "primary"}
+                  size="sm"
+                  onClick={() => onToggleSolved(p.id)}
+                >
+                  <Check size={15} strokeWidth={1.5} className={isSolved ? "text-[var(--sem-positive)]" : ""} />
+                  {isSolved ? "Solved · toggle" : "Mark solved · +30 XP"}
+                </DuoBtn>
                 {onAskAI && (
                   <button
                     type="button"
-                    onClick={() =>
-                      onAskAI(askAIPrompt(p))
-                    }
-                    className="inline-flex items-center gap-2 text-xs font-medium text-[var(--accent-primary-ink)] hover:underline"
+                    onClick={() => {
+                      const lastErr = judgeRes && !judgeRes.ok
+                        ? `\nMy latest judge verdict: ${judgeRes.verdict}${judgeRes.diagnostics?.[0]?.message ? ` (${judgeRes.diagnostics[0].message})` : ""}`
+                        : "";
+                      onAskAI(
+                        `${askAIPrompt(p)}${lastErr}\nMy current C++ attempt:\n\`\`\`cpp\n${editorCode}\n\`\`\`\nCoach me step-by-step without spoiling the whole answer upfront.`
+                      );
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent-primary-border)] bg-[var(--bg-surface)] h-9 px-3 text-xs font-medium text-[var(--accent-primary-ink)] hover:border-[var(--accent-primary)] transition-colors"
                   >
-                    <MessageCircle size={16} strokeWidth={1.5} /> Ask AI tutor about this solution
+                    <MessageCircle size={14} strokeWidth={1.5} /> Ask Mentor
                   </button>
                 )}
-              </motion.div>
-            ) : (
-              <p className="text-xs text-[var(--text-muted)]">
-                Unlock C++17 and Python 3 solutions, complexity analysis, and edge cases
-              </p>
-            )}
+                <a
+                  href={p.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] h-9 px-3 text-xs font-medium text-[var(--text-main)] hover:border-[var(--border-strong)] transition-colors"
+                >
+                  {p.platform === "hackerrank" ? "HackerRank" : "LeetCode"} <ExternalLink size={13} strokeWidth={1.5} />
+                </a>
+              </div>
+            </div>
+
+            {/* Progressive 3-Tier Hint Ladder (Zero Spoiler Before Clicking) */}
+            <div className="space-y-3">
+              {/* Tier 1 */}
+              <div className="studio-card p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="inline-flex items-center gap-2 text-xs font-mono text-[var(--sem-warn)]">
+                    <Lightbulb size={15} strokeWidth={1.5} /> Hint 1 · Intuition nudge
+                  </div>
+                  {hintLevel < 1 && (
+                    <DuoBtn variant="ghost" size="sm" onClick={() => setHintLevel(1)}>
+                      Reveal hint 1
+                    </DuoBtn>
+                  )}
+                </div>
+                <AnimatePresence>
+                  {hintLevel >= 1 ? (
+                    <motion.div
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0, transition: APPLE_SPRING_SNAPPY }}
+                      className="space-y-1.5 text-xs sm:text-sm text-[var(--text-main)] leading-relaxed"
+                    >
+                      <div className="text-xs font-mono text-[var(--accent-primary-ink)]">Pattern: {p.pattern}</div>
+                      <p>{p.hint1}</p>
+                    </motion.div>
+                  ) : (
+                    <p className="text-xs text-[var(--text-muted)]">
+                      Tap for the pattern clue without spoiling the code
+                    </p>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              {/* Tier 2 */}
+              <div className="studio-card p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="inline-flex items-center gap-2 text-xs font-mono text-[var(--accent-primary-ink)]">
+                    <Layers size={15} strokeWidth={1.5} /> Hint 2 · Strategy &amp; dry-run
+                  </div>
+                  {hintLevel < 2 && (
+                    <DuoBtn variant="ghost" size="sm" onClick={() => setHintLevel(2)}>
+                      Reveal strategy
+                    </DuoBtn>
+                  )}
+                </div>
+                {hintLevel >= 2 ? (
+                  <motion.div
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0, transition: APPLE_SPRING_SNAPPY }}
+                    className="space-y-3"
+                  >
+                    <div className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-soft)] px-3.5 py-2.5 text-xs sm:text-sm text-[var(--text-main)]">
+                      {p.hint2.strategy}
+                    </div>
+                    <AnimatedPseudocode pseudo={p.hint2.pseudo} trace={p.hint2.trace} />
+                  </motion.div>
+                ) : (
+                  <p className="text-xs text-[var(--text-muted)]">
+                    Inspect step-by-step pseudocode &amp; dry-run
+                  </p>
+                )}
+              </div>
+
+              {/* Tier 3 */}
+              <div className="studio-card p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="inline-flex items-center gap-2 text-xs font-mono text-[var(--sem-positive)]">
+                    <Code2 size={15} strokeWidth={1.5} /> Hint 3 · Complete solution
+                  </div>
+                  {hintLevel < 3 && (
+                    <DuoBtn variant="primary" size="sm" onClick={() => setHintLevel(3)}>
+                      Show full solution
+                    </DuoBtn>
+                  )}
+                </div>
+                {hintLevel >= 3 ? (
+                  <motion.div
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0, transition: APPLE_SPRING_SNAPPY }}
+                    className="space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex gap-2">
+                        <span className="rounded-md bg-[var(--accent-primary-soft)] border border-[var(--accent-primary-border)] px-2.5 py-1 text-xs font-mono text-[var(--accent-primary-ink)]">
+                          Time: {p.hint3.time}
+                        </span>
+                        <span className="rounded-md bg-[var(--bg-subtle)] border border-[var(--border-soft)] px-2.5 py-1 text-xs font-mono text-[var(--text-main)]">
+                          Space: {p.hint3.space}
+                        </span>
+                      </div>
+                      <AppleSegmentedControl
+                        layoutId="code100-lang-seg"
+                        value={lang}
+                        onChange={setLang}
+                        items={[
+                          { id: "cpp", label: "C++17" },
+                          { id: "python", label: "Python 3" },
+                        ]}
+                      />
+                    </div>
+
+                    <div className="relative">
+                      <div className="absolute right-3 top-3 z-10 flex items-center gap-1.5">
+                        {lang === "cpp" && hSpec && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              handleEditorChange(codeText);
+                              setSolverPane("code");
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#f06438]/20 hover:bg-[#f06438]/35 text-[#f47c54] h-7 px-2.5 text-xs font-medium transition-colors"
+                          >
+                            <Code2 size={13} strokeWidth={1.5} /> Load
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={copyCode}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[#ededed] h-7 px-2.5 text-xs font-medium transition-colors"
+                        >
+                          {copied ? <Check size={14} strokeWidth={1.5} /> : <Copy size={14} strokeWidth={1.5} />} {copied ? "Copied" : "Copy"}
+                        </button>
+                      </div>
+                      {lang === "cpp" ? (
+                        <CppBlock code={codeText} className="pr-24" />
+                      ) : (
+                        <pre className="rounded-xl bg-[#141415] border border-white/[0.1] text-[#ededed] p-4 pr-24 text-xs font-mono overflow-x-auto leading-relaxed">
+                          {codeText}
+                        </pre>
+                      )}
+                    </div>
+
+                    <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] p-3.5 space-y-2 text-xs">
+                      <div className="font-medium text-[var(--text-main)]">Why it works</div>
+                      <p className="text-[var(--text-secondary)] leading-relaxed">{p.hint3.explanation}</p>
+                    </div>
+                  </motion.div>
+                ) : (
+                  <p className="text-xs text-[var(--text-muted)]">
+                    Unlock full C++17 &amp; Python 3 solutions after trying on your own
+                  </p>
+                )}
+              </div>
+            </div>
           </div>
+
+          {/* Right Pane: Hands-On C++17 IDE & Live Judge */}
+          {hSpec && (
+            <div className={`lg:col-span-7 space-y-2 ${solverPane === "problem" ? "hidden lg:block" : ""}`}>
+              <div className="flex items-center justify-between px-1">
+                <span className="inline-flex items-center gap-1.5 text-xs font-mono text-[var(--accent-primary-ink)]">
+                  <Code2 size={14} strokeWidth={1.5} /> C++17 Practice Editor
+                </span>
+                <span className="text-[11px] font-mono text-[var(--text-muted)]">
+                  Submit Accepted auto-marks solved (+30 XP)
+                </span>
+              </div>
+              <CppJudgePanel
+                code={editorCode}
+                onChangeCode={handleEditorChange}
+                onResetCode={handleResetStarter}
+                harness={hSpec.harness}
+                tests={hSpec.tests}
+                result={judgeRes}
+                running={judging}
+                onRun={() => runCode100Judge("run")}
+                onSubmit={() => runCode100Judge("submit")}
+                editorLabel={`${p.id}.cpp`}
+                editorHeight="360px"
+                submitLabel="Submit Solution"
+              />
+            </div>
+          )}
         </div>
       </motion.div>
     );
@@ -648,17 +677,6 @@ export const CodingPracticeArena = React.memo(function CodingPracticeArena({
         </div>
 
         <DuoProgressBar value={solvedCount} max={100} color="green" height="h-2" />
-
-        <div className="grid grid-cols-2 gap-3 text-xs">
-          <div className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-soft)] px-4 py-2.5 flex justify-between items-center">
-            <span className="font-medium text-[var(--text-main)]">HackerRank</span>
-            <span className="font-mono text-[var(--text-secondary)] tabular-nums">{hrSolved}/50</span>
-          </div>
-          <div className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-soft)] px-4 py-2.5 flex justify-between items-center">
-            <span className="font-medium text-[var(--text-main)]">LeetCode</span>
-            <span className="font-mono text-[var(--text-secondary)] tabular-nums">{lcSolved}/50</span>
-          </div>
-        </div>
       </div>
 
       {/* Balanced 2-Row Filter & Search Toolbar (Zero orphaned dropdowns) */}
