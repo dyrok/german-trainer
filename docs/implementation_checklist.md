@@ -395,29 +395,29 @@
 ---
 
 ## Phase 63 — v9.0.0 5-Agent Codédex Pedagogy & UI Declutter Documentation
-- [ ] Append `v9.0.0` specifications to `docs/design.md`, `docs/ux_and_personas.md`, `docs/founders_debate_and_strategy.md`, `docs/tech_architecture.md`, and `docs/prd_and_roadmap.md`
-- [ ] Add granular Phase 63–68 items in `docs/implementation_checklist.md`
+- [x] Append `v9.0.0` specifications to `docs/design.md`, `docs/ux_and_personas.md`, `docs/founders_debate_and_strategy.md`, `docs/tech_architecture.md`, and `docs/prd_and_roadmap.md`
+- [x] Add granular Phase 63–68 items in `docs/implementation_checklist.md`
 
 ## Phase 64 — Ruthless UI Declutter Across Workspace & Learning Path
-- [ ] Simplify `src/App.jsx`: hide right Studio Inspector rail on learner views, hide `GemsPill`/`HeartsPill`, tuck `Settings` into compact sidebar footer, remove `Install app`/`Help`/`Reminder Bell`, simplify Practice tab header & wire `onNextLesson` into `LessonRunner`
-- [ ] Simplify `src/components/duolingo/LearningPath.jsx`: remove `"How to Learn Without Feeling Overwhelmed"` banner, extra header buttons, inline hero `StoryIllustration` & `Why now:` noise, `Unit Mentor Meta`, milestone chests, and inline Synthesis Capstones; make lesson rows 1-click launch
-- [ ] Silence `JudgeServerBanner.jsx` when connected and default `showProbes = false` in `CppCodeEditor.jsx` (keeping `showProbes={true}` only inside `CppLabWorkbench.jsx`)
+- [x] Simplify `src/App.jsx`: hide right Studio Inspector rail on learner views, hide `GemsPill`/`HeartsPill`, tuck `Settings` into compact sidebar footer, remove `Install app`/`Help`/`Reminder Bell`, simplify Practice tab header & wire `onNextLesson` into `LessonRunner`
+- [x] Simplify `src/components/duolingo/LearningPath.jsx`: remove `"How to Learn Without Feeling Overwhelmed"` banner, extra header buttons, inline hero `StoryIllustration` & `Why now:` noise, `Unit Mentor Meta`, milestone chests, and inline Synthesis Capstones; make lesson rows 1-click launch
+- [x] Silence `JudgeServerBanner.jsx` when connected and default `showProbes = false` in `CppCodeEditor.jsx` (keeping `showProbes={true}` only inside `CppLabWorkbench.jsx`)
 
 ## Phase 65 — All 35 Unified Story-to-Code Exercises & Boss/Animation Fixes
-- [ ] Create `src/data/codedexExercises.js` covering all **35 regular DSA lessons (`u0-l1`..`u11-l4`)** aligning Story Animation <-> Concept <-> Micro Snippet <-> `# Instructions` <-> 2–6 line starter <-> Progressive Hints <-> C++17 `harness` & `tests`
-- [ ] Smooth `src/data/cppBossLabs.js` (`u1-boss` `maxSpread`, `u6-boss` Two-Pointer task, `u7-boss` clean instructions, inline `// Step 1:`/`// Step 2:` starter guidance)
-- [ ] Fix `src/components/duolingo/StoryIllustrations.jsx` (`AnimHouseFrame` positive array `[3, 5, 2, 8, 1]` + distinct `u5-l1` vs `u5-l2` scenes)
+- [x] Create `src/data/codedexExercises.js` covering all **35 regular DSA lessons (`u0-l1`..`u11-l4`)** aligning Story Animation <-> Concept <-> Micro Snippet <-> `# Instructions` <-> 2–6 line starter <-> Progressive Hints <-> C++17 `harness` & `tests`
+- [x] Smooth `src/data/cppBossLabs.js` (`u1-boss` `maxSpread`, `u6-boss` Two-Pointer task, `u7-boss` clean instructions, inline `// Step 1:`/`// Step 2:` starter guidance)
+- [x] Fix `src/components/duolingo/StoryIllustrations.jsx` (`AnimHouseFrame` positive array `[3, 5, 2, 8, 1]` + distinct `u5-l1` vs `u5-l2` scenes)
 
 ## Phase 66 — Codédex Split-Pane Exercise Workspace & Runner Upgrades
-- [ ] Create `src/components/duolingo/CodedexLessonView.jsx` (Desktop 5/7 split-pane, Mobile `Learn | Code` toggle, progressive Hint accordion, clean `main.cpp` editor, `Run` + `Check Answer`, Terminal/Test output, `Reset` & `Next Exercise ->`)
-- [ ] Upgrade `src/components/duolingo/LessonRunner.jsx` (render `CodedexLessonView` for `CODEDEX_EXERCISES`, remove duplicate `visual.caption` on `StoryIllustration`, simplify header)
-- [ ] Upgrade `src/components/practice/BossCodingLabRunner.jsx` (`showSyntax = false` default, progressive gated hints) and `src/components/practice/CodingPracticeArena.jsx` (fix Hint 1 spoiler, upgrade Solver to 5/7 split-screen, visible sample examples, remove missing-harness solution bug, simplify list header)
+- [x] Create `src/components/duolingo/CodedexLessonView.jsx` (Desktop 5/7 split-pane, Mobile `Learn | Code` toggle, progressive Hint accordion, clean `main.cpp` editor, `Run` + `Check Answer`, Terminal/Test output, `Reset` & `Next Exercise ->`)
+- [x] Upgrade `src/components/duolingo/LessonRunner.jsx` (render `CodedexLessonView` for `CODEDEX_EXERCISES`, remove duplicate `visual.caption` on `StoryIllustration`, simplify header)
+- [x] Upgrade `src/components/practice/BossCodingLabRunner.jsx` (`showSyntax = false` default, progressive gated hints) and `src/components/practice/CodingPracticeArena.jsx` (fix Hint 1 spoiler, upgrade Solver to 5/7 split-screen, visible sample examples, remove missing-harness solution bug, simplify list header)
 
 ## Phase 67 — Build, GitHub Auto-Deploy & 35/35 Live C++ Judge Verification
-- [ ] Pass `bun run build` in `/Users/ns/code/german-trainer` with `0` errors
-- [ ] Stage only v9.0.0 files (leaving `src/data/lruCurriculum.js` untouched), commit, push `main`, and verify Coolify GitHub webhook auto-deploy reaches `finished`
-- [ ] Execute automated live `/api/cpp/judge` verification script against `https://learn.neels.live` proving **35/35** `CODEDEX_EXERCISES` solutions + updated `MODULE_BOSS_LABS` return `Accepted` (`passedCount === totalCount`)
+- [x] Pass `bun run build` in `/Users/ns/code/german-trainer` with `0` errors
+- [x] Stage only v9.0.0 files (leaving `src/data/lruCurriculum.js` untouched), commit, push `main`, and verify Coolify GitHub webhook auto-deploy reaches `finished`
+- [x] Execute automated live `/api/cpp/judge` verification script against `https://learn.neels.live` proving **35/35** `CODEDEX_EXERCISES` solutions + updated `MODULE_BOSS_LABS` return `Accepted` (`passedCount === totalCount`)
 
 ## Phase 68 — Live Playwright UI Verification & Final Sign-off
-- [ ] Run Playwright E2E visual check on `https://learn.neels.live` (Desktop Light/Dark `1440px` + Mobile `390px`) verifying decluttered Journey, 1-click launch into `u0-l1`, live `Check Answer` -> `Accepted` -> `Next Exercise ->` into `u0-l2`, Boss Coding Lab, and clean Coding Practice Arena (`0` console errors, `0` overflow)
-- [ ] Visually inspect Playwright screenshots via `read_file`, close Phases 63–68 `[x]` in `docs/implementation_checklist.md`, and push final docs commit
+- [x] Run Playwright E2E visual check on `https://learn.neels.live` (Desktop Light/Dark `1440px` + Mobile `390px`) verifying decluttered Journey, 1-click launch into `u0-l1`, live `Check Answer` -> `Accepted` -> `Next Exercise ->` into `u0-l2`, Boss Coding Lab, and clean Coding Practice Arena (`0` console errors, `0` overflow)
+- [x] Visually inspect Playwright screenshots via `read_file`, close Phases 63–68 `[x]` in `docs/implementation_checklist.md`, and push final docs commit
