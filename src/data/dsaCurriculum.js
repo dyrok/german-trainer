@@ -437,8 +437,8 @@ export const DSA_SECTIONS = [
           },
           {
             id: "u1-boss",
-            title: "Coding Boss: O(n) Pair Lookup",
-            subtitle: "Write an O(n) unordered_set single pass in C++17",
+            title: "Coding Boss: O(n) Max Spread",
+            subtitle: "Find max - min in one O(n) pass instead of nested O(n²) pairs",
             kind: "boss",
             codingLabId: "u1-boss",
             xp: 50,
@@ -1412,8 +1412,8 @@ export const DSA_SECTIONS = [
           },
           {
             id: "u6-boss",
-            title: "Coding Boss: Kadane & Window",
-            subtitle: "Write Kadane's DP & O(1) sliding window in C++17",
+            title: "Coding Boss: Pointers, Window & Kadane",
+            subtitle: "Write Two Pointers, Sliding Window & Kadane's reset in C++17",
             kind: "boss",
             codingLabId: "u6-boss",
             xp: 55,

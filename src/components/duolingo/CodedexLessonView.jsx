@@ -213,7 +213,7 @@ export const CodedexLessonView = React.memo(function CodedexLessonView({
             <JudgeServerBanner />
 
             {/* Story + Concept Card */}
-            <div className="studio-card p-5 space-y-4">
+            <div className="studio-card p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-mono text-[var(--accent-primary-ink)] font-medium">
                   {exercise.badge}
@@ -231,7 +231,7 @@ export const CodedexLessonView = React.memo(function CodedexLessonView({
                 compact
               />
 
-              <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+              <p className="text-[13.5px] text-[var(--text-secondary)] leading-relaxed">
                 <InlineCodeText text={exercise.concept} />
               </p>
 
@@ -248,7 +248,7 @@ export const CodedexLessonView = React.memo(function CodedexLessonView({
             </div>
 
             {/* # Instructions Card */}
-            <div className="studio-card p-5 space-y-3 border-[var(--border-strong)]">
+            <div className="studio-card p-4 space-y-2.5 border-[var(--border-strong)]">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-mono text-xs font-semibold uppercase tracking-wide text-[var(--text-main)]">
                   # Instructions
@@ -514,12 +514,12 @@ export const CodedexLessonView = React.memo(function CodedexLessonView({
         </div>
       </main>
 
-      {/* Calm Sticky Footer */}
+      {/* Calm Sticky Footer (padded right on desktop so Byte avatar dock never covers Next) */}
       <footer
         style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom, 0px))" }}
         className="fixed bottom-0 left-0 right-0 z-30 border-t border-[var(--border-soft)] bg-[var(--bg-surface)]"
       >
-        <div className="mx-auto max-w-[1440px] px-3.5 sm:px-6 h-14 flex items-center justify-between gap-3">
+        <div className="mx-auto max-w-[1440px] px-3.5 sm:px-6 lg:pr-48 h-14 flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={handleReset}
