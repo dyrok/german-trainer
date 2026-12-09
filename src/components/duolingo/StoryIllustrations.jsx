@@ -15,6 +15,27 @@ import {
 const LazyPlacePredictScene = lazy(() => import("./StoryAnimPlacePredict.jsx"));
 const LazyLruScene = lazy(() => import("./StoryAnimLRU.jsx"));
 
+/* Sem 3 Sprint 2 story scenes: one lazy chunk per subject, keyed by lesson id. */
+const S2_SCENE_GROUPS = [
+  {
+    Lazy: lazy(() => import("./StoryAnimS2Sepm.jsx")),
+    keys: new Set(["s2se-u1-l1", "s2se-u1-l2", "s2se-u1-l3", "s2se-u2-l1", "s2se-u2-l2", "s2se-u3-l1", "s2se-u3-l2", "s2se-u3-l3", "s2se-u4-l1"]),
+  },
+  {
+    Lazy: lazy(() => import("./StoryAnimS2Ml.jsx")),
+    keys: new Set(["s2ml-u1-l1", "s2ml-u1-l2", "s2ml-u1-l3", "s2ml-u2-l1", "s2ml-u2-l2", "s2ml-u3-l1", "s2ml-u3-l2", "s2ml-u3-l3", "s2ml-u4-l1"]),
+  },
+  {
+    Lazy: lazy(() => import("./StoryAnimS2Ai.jsx")),
+    keys: new Set(["s2ai-u1-l1", "s2ai-u1-l2", "s2ai-u1-l3", "s2ai-u2-l1", "s2ai-u2-l2", "s2ai-u3-l1", "s2ai-u3-l2", "s2ai-u3-l3", "s2ai-u4-l1"]),
+  },
+  {
+    Lazy: lazy(() => import("./StoryAnimS2Dsa2.jsx")),
+    keys: new Set(["s2dp-u1-l1", "s2dp-u1-l2", "s2dp-u2-l1", "s2dp-u2-l2", "s2dp-u3-l1", "s2dp-u3-l2", "s2dp-u4-l1"]),
+  },
+];
+const findS2SceneGroup = (lessonId) => S2_SCENE_GROUPS.find((g) => g.keys.has(lessonId)) || null;
+
 const LRU_SCENE_KEYS = new Set([
   "lru-u1-l1",
   "lru-u1-l2",
@@ -1400,7 +1421,7 @@ const VIZ_SCENE_FALLBACK = {
  * fallback animation when it doesn't have its own exact matched story scene.
  */
 export function hasStoryIllustration(lessonId, vizId, exactOnly = false) {
-  if (LESSON_SCENE_MAP[lessonId] || PLACEPREDICT_SCENE_KEYS.has(lessonId) || LRU_SCENE_KEYS.has(lessonId)) return true;
+  if (LESSON_SCENE_MAP[lessonId] || PLACEPREDICT_SCENE_KEYS.has(lessonId) || LRU_SCENE_KEYS.has(lessonId) || findS2SceneGroup(lessonId)) return true;
   if (exactOnly) return false;
   return Boolean(VIZ_SCENE_FALLBACK[vizId] || vizId === "placepredictlab" || vizId === "lrulab");
 }
@@ -1440,7 +1461,9 @@ export const StoryIllustration = React.memo(function StoryIllustration({
       ? "lru-u1-l1"
       : null
     : null;
-  const Scene = !ppKey && !lruKey ? LESSON_SCENE_MAP[lessonId] || VIZ_SCENE_FALLBACK[vizId] || AnimWeddingHandshakes : null;
+  const s2Group = !ppKey && !lruKey ? findS2SceneGroup(lessonId) : null;
+  const Scene = !ppKey && !lruKey && !s2Group ? LESSON_SCENE_MAP[lessonId] || VIZ_SCENE_FALLBACK[vizId] || AnimWeddingHandshakes : null;
+  const S2Lazy = s2Group?.Lazy;
 
   return (
     <AnimVisibilityContext.Provider value={isVisible}>
@@ -1463,6 +1486,10 @@ export const StoryIllustration = React.memo(function StoryIllustration({
           ) : lruKey ? (
             <Suspense fallback={<div className="h-[196px] rounded-lg bg-[var(--bg-surface)]/50" />}>
               <LazyLruScene sceneKey={lruKey} />
+            </Suspense>
+          ) : S2Lazy ? (
+            <Suspense fallback={<div className="h-[196px] rounded-lg bg-[var(--bg-surface)]/50" />}>
+              <S2Lazy sceneKey={lessonId} />
             </Suspense>
           ) : (
             <Scene />

@@ -73,10 +73,10 @@ const LESSON_STORY_HOOKS = {
   "lru-u4-l2": "LRU wins with regulars, ties with tourists, and nobody wins a loop bigger than the cache.",
   "lru-u5-l1": "Three commands turn the recipe into a program, print the trace, and write the results CSV.",
   "lru-u5-l2": "Seven crash tests, one invariant checker, and the viva answers that matter.",
-  "s2se-u1-l1": "Software is planned like a house: blueprints, budget and inspections first, or PetPal's vets end up with a clinic app nobody asked for.",
-  "s2ml-u1-l1": "Calling all 4,521 bank customers wastes money. A model learns from past calls who is actually likely to say yes.",
-  "s2ai-u1-l1": "An AI model guesses the next word, it does not check store policy. That's why Cedar & Clay's refund flow runs it in a kitchen with rules.",
-  "s2dp-u1-l1": "Fixing a typo can cost more or less depending on the edit. Weighted DP finds the cheapest way to turn one word into another.",
+  "s2se-u1-l1": "Suresh cooked a wedding meal before asking anyone what they wanted. Software has the same trap, so teams work in stages: ask, plan, build, test.",
+  "s2ml-u1-l1": "Meena guesses if a mango is sweet from 100 she has already tasted. A model learns the same way from 4,521 past bank calls.",
+  "s2ai-u1-l1": "Kabir's keyboard suggested '6 pm' because it was a likely word, not because it read his ticket. An AI model guesses words the same way.",
+  "s2dp-u1-l1": "Imran wants his sign to change from cat to cut. Repainting costs ₹5, but peeling and sticking costs ₹2. Edits can have different prices.",
 };
 
 const VIZ_STORY_HOOKS = {

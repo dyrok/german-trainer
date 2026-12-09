@@ -1880,22 +1880,22 @@ if ((int)desk.size() > cap) desk.pop_back();`,
   "s2-dsa2-u2-code": {
     lessonId: "s2-dsa2-u2-code",
     badge: "S2 · DSA II · Code Lab 1",
-    title: "Fill the Weighted Edit Grid",
+    title: "Fill the weighted edit table",
     animKey: "s2-dsa2-u2-code",
     filename: "edit_distance.cpp",
     concept:
-      "`dp[i][j]` answers one small question: what is the cheapest way to turn the first `i` letters of `a` into the first `j` letters of `b`? Column `0` means deleting everything (`i * delCost`), row `0` means inserting everything (`j * insCost`). Every other cell picks the cheapest of three arrows: diagonal (MATCH costs `0`, SUBSTITUTE costs `subCost`), from above (DELETE `a[i-1]`), or from the left (INSERT `b[j-1]`).",
+      "Each box `dp[i][j]` answers one small question: what is the cheapest way to turn the first `i` letters of `a` into the first `j` letters of `b`? Column 0 means deleting everything, so `dp[i][0] = i * delCost`. Row 0 means inserting everything, so `dp[0][j] = j * insCost`. Every other box keeps the cheapest of three moves: the diagonal (a match costs 0, a substitute costs `subCost`), the box above (delete `a[i-1]`), or the box to the left (insert `b[j-1]`).",
     exampleCode: `int diagStep = (a[i - 1] == b[j - 1]) ? 0 : subCost;
 int costDiag = dp[i - 1][j - 1] + diagStep; // MATCH / SUB
 int costDel  = dp[i - 1][j]     + delCost;  // DELETE
 int costIns  = dp[i][j - 1]     + insCost;  // INSERT
 dp[i][j] = min({costDiag, costDel, costIns});`,
-    exampleNote: "This is the exact recurrence inside `weightedEditDP` in edit_distance.cpp. With (1,1,5), \"cat\"->\"cut\" costs 2 (delete + insert) instead of 1, because a substitution is now more expensive than two cheap edits.",
+    exampleNote: "This is the same recurrence used in `weightedEditDP` in edit_distance.cpp. With prices (1,1,5), `cat` to `cut` costs 2, a delete plus an insert, because one substitute now costs 5.",
     instructions: [
-      "Fill column 0: `dp[i][0] = i * delCost` for every `i` from `0` to `m`.",
-      "Fill row 0: `dp[0][j] = j * insCost` for every `j` from `0` to `n`.",
-      "For every `i` in `1..m` and `j` in `1..n`, set `dp[i][j]` to the minimum of the diagonal, delete and insert costs.",
-      "Return `dp[m][n]`.",
+      "Fill column 0: `dp[i][0] = i * delCost` for every `i` from 0 to `m`.",
+      "Fill row 0: `dp[0][j] = j * insCost` for every `j` from 0 to `n`.",
+      "For every `i` from 1 to `m` and every `j` from 1 to `n`, set `dp[i][j]` to the cheapest of the diagonal, delete and insert costs.",
+      "Return `dp[m][n]`, the bottom-right box.",
     ],
     starterCode: `int weightedEditCost(const string& a, const string& b,
                      int insCost, int delCost, int subCost) {
@@ -1935,8 +1935,8 @@ dp[i][j] = min({costDiag, costDel, costIns});`,
     }
     return dp[m][n];
 }`,
-    hint1: "The borders are two small loops: `for (int i = 0; i <= m; i++) dp[i][0] = i * delCost;` and the same idea for row 0 with `insCost`.",
-    hint2: "Inside the double loop: `int diagStep = (a[i - 1] == b[j - 1]) ? 0 : subCost;` then `dp[i][j] = min({dp[i-1][j-1] + diagStep, dp[i-1][j] + delCost, dp[i][j-1] + insCost});`.",
+    hint1: "The edges are two short loops: `for (int i = 0; i <= m; i++) dp[i][0] = i * delCost;` and the same idea for row 0 with `insCost`.",
+    hint2: "Inside the double loop, first work out `int diagStep = (a[i - 1] == b[j - 1]) ? 0 : subCost;`. Then set `dp[i][j] = min({dp[i-1][j-1] + diagStep, dp[i-1][j] + delCost, dp[i][j-1] + insCost});`.",
     harness: {
       mode: "function",
       fnName: "weightedEditCost",
@@ -1963,21 +1963,21 @@ dp[i][j] = min({costDiag, costDel, costIns});`,
   "s2-dsa2-u3-code": {
     lessonId: "s2-dsa2-u3-code",
     badge: "S2 · DSA II · Code Lab 2",
-    title: "Two Rows Are Enough (Swap the Prices Too)",
+    title: "Two rows are enough, but swap the prices",
     animKey: "s2-dsa2-u3-code",
     filename: "edit_distance.cpp",
     concept:
-      "Each DP row only reads the row right above it, so you can keep just `prevRow` and `currRow` and call `prevRow.swap(currRow)` after each row. To keep the rows short, flip the strings when `a` is shorter than `b`. The trap: turning `a` into `b` with `(insCost, delCost)` costs the same as turning `b` into `a` with `(delCost, insCost)`. If you swap the strings but not the two prices, \"AB\" -> \"ABCD\" with (1,4,10) wrongly returns 8 instead of 2.",
+      "Each row of the table only reads the row above it. So you can keep just `prevRow` and `currRow`, and call `prevRow.swap(currRow)` after each row. To keep the rows short, flip the strings when `a` is shorter than `b`. The trap: turning `a` into `b` with `(insCost, delCost)` costs the same as turning `b` into `a` with `(delCost, insCost)`. If you flip the strings but not the prices, `AB` to `ABCD` with (1,4,10) wrongly returns 8 instead of 2.",
     exampleCode: `if (m < n) {
     // swap BOTH the strings AND insCost <-> delCost
     return spaceOptimizedCost(b, a, delCost, insCost, subCost);
 }`,
-    exampleNote: "This is the exact guard at the top of `spaceOptimizedDP` in edit_distance.cpp. On the 4096x4096 benchmark it cut memory from 64.44 MB to 32.01 KB.",
+    exampleNote: "This is the guard at the top of `spaceOptimizedDP` in edit_distance.cpp. In the 4096 × 4096 benchmark, keeping only two rows cut memory from 64.44 MB to 32.01 KB.",
     instructions: [
-      "If `m < n`, return `spaceOptimizedCost(b, a, delCost, insCost, subCost)` so the row length is `min(m, n) + 1`.",
-      "Fill `prevRow[j] = j * insCost` for row 0.",
-      "For each `i`, set `currRow[0] = i * delCost`, fill `currRow[j]` from `prevRow[j-1]` (diagonal), `prevRow[j]` (delete) and `currRow[j-1]` (insert), then call `prevRow.swap(currRow)`.",
-      "Return `prevRow[n]` (after the last swap, the finished row lives in `prevRow`).",
+      "If `m < n`, return `spaceOptimizedCost(b, a, delCost, insCost, subCost)`. Now each row has `min(m, n) + 1` boxes.",
+      "Fill row 0 with `prevRow[j] = j * insCost`.",
+      "For each `i`, set `currRow[0] = i * delCost`. Fill `currRow[j]` from `prevRow[j-1]` for the diagonal, `prevRow[j]` for a delete and `currRow[j-1]` for an insert. Then call `prevRow.swap(currRow)`.",
+      "Return `prevRow[n]`. After the last swap, the finished row is in `prevRow`.",
     ],
     starterCode: `int spaceOptimizedCost(const string& a, const string& b,
                        int insCost, int delCost, int subCost) {
@@ -2024,8 +2024,8 @@ dp[i][j] = min({costDiag, costDel, costIns});`,
     }
     return prevRow[n];
 }`,
-    hint1: "The flip is one line, but the order of the cost arguments matters: `spaceOptimizedCost(b, a, delCost, insCost, subCost)`.",
-    hint2: "Inside the inner loop: diagonal = `prevRow[j-1]`, delete = `prevRow[j] + delCost`, insert = `currRow[j-1] + insCost`. After the inner loop, `prevRow.swap(currRow);`.",
+    hint1: "The flip is one line, but the order of the prices matters: `spaceOptimizedCost(b, a, delCost, insCost, subCost)`.",
+    hint2: "Inside the inner loop, the diagonal is `prevRow[j-1]`, a delete is `prevRow[j] + delCost` and an insert is `currRow[j-1] + insCost`. After the inner loop, call `prevRow.swap(currRow);`.",
     harness: {
       mode: "function",
       fnName: "spaceOptimizedCost",
@@ -2052,18 +2052,18 @@ dp[i][j] = min({costDiag, costDel, costIns});`,
   "s2-dsa2-u3-debug": {
     lessonId: "s2-dsa2-u3-debug",
     badge: "S2 · DSA II · Debug Lab",
-    title: "Find the 2 Bugs in the Replay Checker",
+    title: "Find the 2 bugs in the replay checker",
     animKey: "s2-dsa2-u3-debug",
     filename: "replay_check.cpp",
     concept:
-      "`replayAndCheck` in edit_distance.cpp does not trust the DP. It copies `a` into `working`, applies each step with a `cursor`, and confirms the result equals `b`. MATCH, SUB and INSERT move the cursor forward. DELETE must NOT move it, because `working.erase(cursor, 1)` already shifts the next letter into the cursor's spot. This version has 2 bugs: it never rejects negative costs, and it moves the cursor after DELETE.",
+      "`replayAndCheck` in edit_distance.cpp does not trust the DP. It copies `a` into `working`, applies each step at a `cursor`, and checks that the result equals `b`. A match, a substitute and an insert move the cursor forward. A delete must not move it, because `working.erase(cursor, 1)` already slides the next letter into the cursor's spot. This version has 2 bugs: it never rejects negative prices, and it moves the cursor after a delete.",
     exampleCode: `working.erase(cursor, 1);
 total += delCost;
 // no cursor++ here: the next letter slid into position cursor`,
-    exampleNote: "Ops are written as \"MATCH\", \"SUB:x\", \"DELETE\" and \"INSERT:x\". Return the total cost of a valid script, or -1 if the costs are negative, an op is unknown or out of range, or the result is not exactly b.",
+    exampleNote: "Steps are written as \"MATCH\", \"SUB:x\", \"DELETE\" and \"INSERT:x\". Return the total cost of a valid script. Return -1 if a price is negative, a step is unknown or out of range, or the result is not exactly `b`.",
     instructions: [
-      "Run the starter code first. Two tests fail: a valid DELETE script returns `-1`, and negative costs return `0` instead of `-1`.",
-      "Bug 1: at the very top, return `-1` if `insCost`, `delCost` or `subCost` is negative (edit_distance.cpp's `validateCosts` throws in that case).",
+      "Run the starter code first. Two of the visible tests fail: a valid delete script returns `-1`, and negative prices return `0` instead of `-1`.",
+      "Bug 1: at the very top, return `-1` if `insCost`, `delCost` or `subCost` is negative. This copies `validateCosts` in edit_distance.cpp, which throws in that case.",
       "Bug 2: remove the `cursor++` from the DELETE branch.",
       "Keep everything else the same and click Check Answer.",
     ],
@@ -2135,8 +2135,8 @@ total += delCost;
     if (cursor != (int)working.size() || working != b) return -1;
     return total;
 }`,
-    hint1: "Trace \"cat\" -> \"cut\" with MATCH, DELETE, INSERT:u, MATCH. After DELETE, `working` is \"ct\" and the cursor should still point at index 1 (the 't'). Where does the buggy code leave it?",
-    hint2: "Add `if (insCost < 0 || delCost < 0 || subCost < 0) return -1;` as the first line, and delete the `cursor++;` under `working.erase(cursor, 1);`.",
+    hint1: "Trace `cat` to `cut` with MATCH, DELETE, INSERT:u, MATCH. After the delete, `working` is `ct` and the cursor should still point at index 1, the t. Where does the buggy code leave it?",
+    hint2: "Add `if (insCost < 0 || delCost < 0 || subCost < 0) return -1;` as the first line. Then delete the `cursor++;` under `working.erase(cursor, 1);`.",
     harness: {
       mode: "function",
       fnName: "replayCheckCost",

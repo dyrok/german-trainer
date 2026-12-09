@@ -451,3 +451,9 @@
 - [x] Run Playwright E2E check on `https://learn.neels.live` (Desktop Light/Dark `1440px` + Mobile `390px`) switching across all 4 Sprint 2 courses, inspecting lessons, guidebooks, MCQ quizzes, and submitting `s2-dsa2-u3-code` live for `Accepted` (`0` console errors, `0` overflow)
 - [x] Visually inspect Playwright screenshots via `read_file`, tick `[x]` on Phases 69–73 in `docs/implementation_checklist.md`, and push final docs commit
 - [x] Follow-up: render single-asterisk *italic* in `RichText` (and strip it in `sem3Loader.js`), fix the 'Why Pick the Right SDLC Model?' title spacing
+
+## Phase 74 — Sprint 2 Fact-Check, Plain-English Rewrite & Story Animations
+- [x] Fact-check all 4 Sprint 2 curricula against `/Users/ns/code/final-sem3-sprint2/` (re-ran `train_model.py`, `triage_engine.py --test` and the C++ test suite from scratch copies) and fix every wrong number, ID and definition
+- [x] Rewrite every lesson, guidebook, quiz, flashcard and blitz in plain English: one real-life story per lesson, short sentences, each term defined on first use (style lint: 0 issues)
+- [x] Add 34 looping story animations, one per teaching lesson: `StoryAnimS2Sepm.jsx`, `StoryAnimS2Ml.jsx`, `StoryAnimS2Ai.jsx`, `StoryAnimS2Dsa2.jsx`, lazy-loaded per subject through `S2_SCENE_GROUPS` in `StoryIllustrations.jsx`
+- [x] Simplify the text of the 3 DSA II code labs (code, harness and tests unchanged; judge still Accepted)
