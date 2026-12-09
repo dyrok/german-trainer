@@ -80,7 +80,7 @@ LooseCoupling("Appointment emits events -> ReminderJob & Dashboard listen indepe
       lessons: [
         {
           id: "s2se-u1-l1",
-          title: "What Is SEPM & WhyPick the Right SDLC Model?",
+          title: "What Is SEPM & Why Pick the Right SDLC Model?",
           subtitle: "Zero prerequisites: why software rots differently, plus Waterfall, Incremental, Prototype, Spiral & Agile",
           xp: 25,
           vizId: null,

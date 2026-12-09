@@ -8,7 +8,13 @@ export function isSem3Subject(subject) {
 
 // Sprint 2 data uses `code` and **bold** markup. Lesson bodies render it via RichText,
 // but titles, quiz banks and flashcards are shown by generic components as plain text.
-const stripMd = (t) => (typeof t === "string" ? t.replace(/\*\*/g, "").replace(/`/g, "") : t);
+const stripMd = (t) =>
+  typeof t === "string"
+    ? t
+        .replace(/\*\*/g, "")
+        .replace(/`/g, "")
+        .replace(/(^|[^*\w])\*([^*\s](?:[^*]*[^*\s])?)\*(?![*\w])/g, "$1$2")
+    : t;
 
 function cleanS2Course(course) {
   return {

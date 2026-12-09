@@ -148,9 +148,27 @@ export function detectCppStlTags(cpp = "") {
   return found;
 }
 
+// *italic* only when the asterisks hug a word and are not part of math like `i * n` or a*b.
+const ITALIC_RE = /(^|[^*\w])\*([^*\s](?:[^*]*[^*\s])?)\*(?![*\w])/g;
+
+function withItalics(str, keyBase) {
+  const out = [];
+  let last = 0;
+  let m;
+  ITALIC_RE.lastIndex = 0;
+  while ((m = ITALIC_RE.exec(str))) {
+    const start = m.index + m[1].length;
+    out.push(str.slice(last, start));
+    out.push(<em key={`${keyBase}-${start}`}>{m[2]}</em>);
+    last = ITALIC_RE.lastIndex;
+  }
+  out.push(str.slice(last));
+  return out;
+}
+
 /**
- * Prose renderer for curriculum text: `code` spans become monospace chips and
- * **bold** spans become <strong>. Stray ** markers (e.g. around a code span) are dropped.
+ * Prose renderer for curriculum text: `code` spans become monospace chips, **bold** spans
+ * become <strong> and *italic* spans become <em>. Stray ** markers (e.g. around a code span) are dropped.
  */
 export function RichText({ text = "" }) {
   if (text === null || text === undefined) return null;
@@ -177,7 +195,7 @@ export function RichText({ text = "" }) {
                   {b.slice(2, -2)}
                 </strong>
               ) : (
-                <React.Fragment key={j}>{b.replace(/\*\*/g, "")}</React.Fragment>
+                <React.Fragment key={j}>{withItalics(b.replace(/\*\*/g, ""), `${i}-${j}`)}</React.Fragment>
               )
             )}
           </React.Fragment>

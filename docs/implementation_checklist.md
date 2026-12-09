@@ -445,8 +445,9 @@
 ## Phase 72 — Verification, Build & Auto-Deploy
 - [x] Pass `3/3` live `/api/cpp/judge` tests on `s2-dsa2-u2-code`, `s2-dsa2-u3-code`, and `s2-dsa2-u3-debug`, plus Node integrity checks across all 4 Sprint 2 modules
 - [x] Pass `bun run build` (`0` errors, confirming `data-sprint2` bundle emitted)
-- [ ] Confirm `/Users/ns/code/final-sem3-sprint2/` and `src/data/lruCurriculum.js` are untouched; commit, push `main`, and verify Coolify webhook deploy reaches `finished`
+- [x] Confirm `/Users/ns/code/final-sem3-sprint2/` and `src/data/lruCurriculum.js` are untouched; commit, push `main`, and verify Coolify webhook deploy reaches `finished`
 
 ## Phase 73 — Live Playwright Audit & Checklist Sign-off
-- [ ] Run Playwright E2E check on `https://learn.neels.live` (Desktop Light/Dark `1440px` + Mobile `390px`) switching across all 4 Sprint 2 courses, inspecting lessons, guidebooks, MCQ quizzes, and submitting `s2-dsa2-u3-code` live for `Accepted` (`0` console errors, `0` overflow)
-- [ ] Visually inspect Playwright screenshots via `read_file`, tick `[x]` on Phases 69–73 in `docs/implementation_checklist.md`, and push final docs commit
+- [x] Run Playwright E2E check on `https://learn.neels.live` (Desktop Light/Dark `1440px` + Mobile `390px`) switching across all 4 Sprint 2 courses, inspecting lessons, guidebooks, MCQ quizzes, and submitting `s2-dsa2-u3-code` live for `Accepted` (`0` console errors, `0` overflow)
+- [x] Visually inspect Playwright screenshots via `read_file`, tick `[x]` on Phases 69–73 in `docs/implementation_checklist.md`, and push final docs commit
+- [x] Follow-up: render single-asterisk *italic* in `RichText` (and strip it in `sem3Loader.js`), fix the 'Why Pick the Right SDLC Model?' title spacing
