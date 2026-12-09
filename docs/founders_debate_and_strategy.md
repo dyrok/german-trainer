@@ -203,3 +203,16 @@
   - Reusing the existing sandboxed `POST /api/cpp/judge` engine (`function` + `stdin_stdout` + `class_ops` harnesses with strict CPU/memory/process limits) gives every beginner lesson real compiled g++ C++17 execution and exact test feedback with zero new runtime surface area.
 - **Locked P0 Mandate (`v9.0.0`)**:
   - Declutter `App.jsx` / `LearningPath.jsx` / `JudgeServerBanner.jsx` / `CppCodeEditor.jsx`; ship all **35 unified exercises** (`src/data/codedexExercises.js`); smooth `cppBossLabs.js` + `StoryIllustrations.jsx`; ship `CodedexLessonView.jsx` + cleaner `LessonRunner`, `BossCodingLabRunner`, and `CodingPracticeArena`; pass **35/35 live judge checks** + multi-viewport Playwright UI QA.
+
+
+---
+
+## v10.0.0 Addendum — Four Dedicated Subject Tracks vs. One Monolithic Crash Course (`founders_agent`)
+
+- **Commercial Product Strategist ("Teach Each Subject Deeply from Page 0, Not One Rushed Summary")**:
+  - Merging 4 separate exams (`SEPM`, `ML`, `AI Prompting`, `DSA II`) into 1 generic track blurs spaced-repetition flashcard queues, mixes unrelated MCQs during timed drills, and skips foundational ground-zero concepts needed to reason under viva pressure.
+  - Giving each Sprint 2 case study its own full 4-unit course mirrors `PlacePredict` and `LRU Cache`, giving each subject its own 20-card SM-2 deck, 20-question viva bank, 8-item mixed blitz, unit guidebooks, and (for DSA II) live compiled C++17 Codédex coding & debugging lessons.
+- **Systems Hacker ("Strict Read-Only Boundary & Shared Infrastructure Reuse")**:
+  - Author clean ES modules inside `src/data/sprint2/*.js` strictly sourced from `/Users/ns/code/final-sem3-sprint2/` without modifying a single byte in the external deliverables folder or touching `src/data/lruCurriculum.js`.
+- **Locked P0 Mandate (`v10.0.0`)**:
+  - Ship `sepmPetPalCurriculum.js`, `mlCampaignCurriculum.js`, `aiRefundCurriculum.js`, `dsa2StringTransformCurriculum.js`, 3 live C++17 exercises (`s2-dsa2-u2-code`, `s2-dsa2-u3-code`, `s2-dsa2-u3-debug`), 3 bespoke SVG animations, full `sem3Loader`/`App`/`LearningPath`/`mentorGuard` wiring, verified via `3/3` `/api/cpp/judge`, `bun run build`, and Playwright screenshots.

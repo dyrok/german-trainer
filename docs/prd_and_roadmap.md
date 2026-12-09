@@ -211,3 +211,15 @@ Evolve the multi-subject spaced-repetition app into **AlgoLingo** — an animati
   - **Phase 66**: Build `src/components/duolingo/CodedexLessonView.jsx`, wire `CODEDEX_EXERCISES` + direct `onNextLesson` into `LessonRunner.jsx`, gate progressive hints (`showSyntax = false`) in `BossCodingLabRunner.jsx`, and upgrade `CodingPracticeArena.jsx` to 5/7 split-pane with spoiler-free hints, visible examples, and clean list header.
   - **Phase 67**: `bun run build`, commit & push `main` (preserving `src/data/lruCurriculum.js`), verify Coolify deploy on `https://learn.neels.live`, and pass **35/35** live `/api/cpp/judge` tests on all `CODEDEX_EXERCISES` + updated `MODULE_BOSS_LABS`.
   - **Phase 68**: Live Playwright visual QA on Desktop Light/Dark (`1440px`) + Mobile (`390px`), inspect screenshots via `read_file`, and close Phases 63–68 `[x]`.
+
+
+---
+
+## v10.0.0 Addendum — Sem 3 Sprint 2: Four Ground-Zero-to-Viva Subject Paths (Phases 69–73)
+
+- **Milestone Target (`v10.0.0`)**: Integrate all four Sprint 2 courses (`SEPM · PetPal #64`, `ML · Campaign #32`, `AI · Refund Triage #181`, `DSA II · String Transform #148`) from `/Users/ns/code/final-sem3-sprint2/` into `/Users/ns/code/german-trainer` with ground-zero explanations, technical term mastery, code debugging, 20-mark viva prep, and live C++17 Weighted DP coding labs:
+  - **Phase 69**: 5-Agent `v10.0.0` specs across all `docs/*.md` + checklist Phases 69–73.
+  - **Phase 70**: Author `src/data/sprint2/{sepmPetPalCurriculum,mlCampaignCurriculum,aiRefundCurriculum,dsa2StringTransformCurriculum}.js` + 3 live C++17 exercises (`s2-dsa2-u2-code`, `s2-dsa2-u3-code`, `s2-dsa2-u3-debug`) in `codedexExercises.js` + 3 bespoke SVG animations (`AnimWeightedFlip`, `AnimTwoRowSwap`, `AnimReplayCursor`) in `StoryIllustrations.jsx`.
+  - **Phase 71**: Wire all 4 paths into `sem3Loader.js`, `vite.config.js`, `App.jsx`, `LearningPath.jsx`, and `mentorGuard.js` (strictly leaving `final-sem3-sprint2/` and `src/data/lruCurriculum.js` untouched).
+  - **Phase 72**: Verify `3/3` live `/api/cpp/judge` acceptance for new DSA II exercises, run module integrity script, pass `bun run build`, commit/push `main`, and confirm Coolify deploy finishes.
+  - **Phase 73**: Run Playwright E2E + visual verification across all 4 courses + live C++17 exercise submission on Desktop Light/Dark (`1440px`) and Mobile (`390px`), inspect screenshots via `read_file`, and close Phases 69–73 `[x]`.

@@ -421,3 +421,32 @@
 ## Phase 68 — Live Playwright UI Verification & Final Sign-off
 - [x] Run Playwright E2E visual check on `https://learn.neels.live` (Desktop Light/Dark `1440px` + Mobile `390px`) verifying decluttered Journey, 1-click launch into `u0-l1`, live `Check Answer` -> `Accepted` -> `Next Exercise ->` into `u0-l2`, Boss Coding Lab, and clean Coding Practice Arena (`0` console errors, `0` overflow)
 - [x] Visually inspect Playwright screenshots via `read_file`, close Phases 63–68 `[x]` in `docs/implementation_checklist.md`, and push final docs commit
+
+
+---
+
+## Phase 69 — v10.0.0 5-Agent Sprint 2 Curriculum & Architecture Documentation
+- [x] Append `v10.0.0` specifications to `docs/design.md`, `docs/ux_and_personas.md`, `docs/founders_debate_and_strategy.md`, `docs/tech_architecture.md`, and `docs/prd_and_roadmap.md`
+- [x] Add granular Phase 69–73 items in `docs/implementation_checklist.md`
+
+## Phase 70 — Four Ground-Zero-to-Viva Subject Curricula & Live C++17 Labs
+- [x] Create `src/data/sprint2/sepmPetPalCurriculum.js` (`S2_SEPM_COURSE`, `S2_SEPM_QUIZ` [20 MCQs], `S2_SEPM_MODULE_CARDS` [20 cards], `S2_SEPM_MIXED_BLITZ`) covering SDLC, FR/NFR, Cohesion/Coupling, PetPal BRD/SRS/Chief Vet boundary, 5 UML views, PERT/CPM `34d`, Two-Layer Budget `₹7.25L` vs `₹9.75L` (`CR-01`), BVA/Decision Table (`92.86% DRE`), Top-3 RMMM & 20-mark viva
+- [x] Create `src/data/sprint2/mlCampaignCurriculum.js` (`S2_ML_COURSE`, `S2_ML_QUIZ` [20 MCQs], `S2_ML_MODULE_CARDS` [20 cards], `S2_ML_MIXED_BLITZ`) covering ML basics, UCI `bank.csv` (`4,521` rows) & `train_model.py` leakage guard, LogReg vs KNN/DT (`0.7367` AUC, odds ratios `4.06×`/`0.73×`/`0.46×`), `88.51%` Accuracy Trap, `10.0%` break-even & Top-30% `+₹17,400` ROI, Streamlit `app.py` debugging, guardrails & 20-mark viva
+- [x] Create `src/data/sprint2/aiRefundCurriculum.js` (`S2_AI_COURSE`, `S2_AI_QUIZ` [20 MCQs], `S2_AI_MODULE_CARDS` [20 cards], `S2_AI_MIXED_BLITZ`) covering Units 1–5 AI & prompting basics, 6-Part Prompt Chain, `triage_engine.py` line-by-line & `RULE-01..06` debugging, prompt-injection & banned-word safety, `TC-01..TC-06` (`demo-app.html`), `V1->V2` (`100%`) & 20-mark viva
+- [x] Create `src/data/sprint2/dsa2StringTransformCurriculum.js` (`S2_DSA2_COURSE`, `S2_DSA2_QUIZ` [20 MCQs], `S2_DSA2_MODULE_CARDS` [20 cards], `S2_DSA2_MIXED_BLITZ`) covering Weighted Edit DP (`"cat"->"cut"`, asymmetry), `edit_distance.cpp` (`validateCosts`, `naiveEditDistance`, `weightedEditDP`, `spaceOptimizedDP`, `replayAndCheck`), Apple M4 benchmarks (`64.44 MB -> 32.01 KB`, `n=4` crossover, `512×512` `794×` shortcut), Hirschberg follow-up & 20-mark viva
+- [x] Append 3 live C++17 Codédex exercises (`s2-dsa2-u2-code`, `s2-dsa2-u3-code`, `s2-dsa2-u3-debug`) to `src/data/codedexExercises.js` and add `AnimWeightedFlip`, `AnimTwoRowSwap`, `AnimReplayCursor` to `src/components/duolingo/StoryIllustrations.jsx`
+
+## Phase 71 — App-Wide Wiring for All 4 Sprint 2 Paths
+- [x] Wire `s2_sepm`, `s2_ml`, `s2_ai`, `s2_dsa2` in `src/data/sem3Loader.js` and add `data-sprint2` chunking in `vite.config.js`
+- [x] Wire `SUBJECTS`, `seedSem3CardsFrom`, `makeS2*Quiz`, `buildCourseNotes`, `TimedQuiz`, `subview` MCQ handlers, null-safe `sem3LabId`, Practice tab deck/quiz wiring, and responsive switcher labels in `src/App.jsx`
+- [x] Update `sem3LabId` + `LESSON_STORY_HOOKS` in `src/components/duolingo/LearningPath.jsx` and add all 4 subject IDs to `ALLOWED_SUBJECTS` in `src/utils/mentorGuard.js`
+- [x] Add `RichText` (`src/components/duolingo/CppCode.jsx`) so Sprint 2 `code` / **bold** markup renders as chips and bold in `LessonRunner.jsx` (story, steps, quick checks, prompts, options, feedback, match tiles) and `UnitGuidebook.jsx`; strip markup from titles, quiz banks and flashcards in `sem3Loader.js`
+
+## Phase 72 — Verification, Build & Auto-Deploy
+- [x] Pass `3/3` live `/api/cpp/judge` tests on `s2-dsa2-u2-code`, `s2-dsa2-u3-code`, and `s2-dsa2-u3-debug`, plus Node integrity checks across all 4 Sprint 2 modules
+- [x] Pass `bun run build` (`0` errors, confirming `data-sprint2` bundle emitted)
+- [ ] Confirm `/Users/ns/code/final-sem3-sprint2/` and `src/data/lruCurriculum.js` are untouched; commit, push `main`, and verify Coolify webhook deploy reaches `finished`
+
+## Phase 73 — Live Playwright Audit & Checklist Sign-off
+- [ ] Run Playwright E2E check on `https://learn.neels.live` (Desktop Light/Dark `1440px` + Mobile `390px`) switching across all 4 Sprint 2 courses, inspecting lessons, guidebooks, MCQ quizzes, and submitting `s2-dsa2-u3-code` live for `Accepted` (`0` console errors, `0` overflow)
+- [ ] Visually inspect Playwright screenshots via `read_file`, tick `[x]` on Phases 69–73 in `docs/implementation_checklist.md`, and push final docs commit

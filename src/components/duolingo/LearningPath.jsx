@@ -73,6 +73,10 @@ const LESSON_STORY_HOOKS = {
   "lru-u4-l2": "LRU wins with regulars, ties with tourists, and nobody wins a loop bigger than the cache.",
   "lru-u5-l1": "Three commands turn the recipe into a program, print the trace, and write the results CSV.",
   "lru-u5-l2": "Seven crash tests, one invariant checker, and the viva answers that matter.",
+  "s2se-u1-l1": "Software is planned like a house: blueprints, budget and inspections first, or PetPal's vets end up with a clinic app nobody asked for.",
+  "s2ml-u1-l1": "Calling all 4,521 bank customers wastes money. A model learns from past calls who is actually likely to say yes.",
+  "s2ai-u1-l1": "An AI model guesses the next word, it does not check store policy. That's why Cedar & Clay's refund flow runs it in a kitchen with rules.",
+  "s2dp-u1-l1": "Fixing a typo can cost more or less depending on the edit. Weighted DP finds the cheapest way to turn one word into another.",
 };
 
 const VIZ_STORY_HOOKS = {
@@ -426,6 +430,12 @@ export const LearningPath = React.memo(function LearningPath({
       ? "placepredictlab"
       : subject === "lru"
       ? "lrulab"
+      : subject === "s2_sepm"
+      ? "sepmlab"
+      : subject === "s2_ai"
+      ? "promptlab"
+      : subject === "s2_dsa2"
+      ? null
       : "mllab";
 
   const firstNextLessonId = firstNextLesson?.id || null;
@@ -475,7 +485,7 @@ export const LearningPath = React.memo(function LearningPath({
                 className="flex-1 sm:flex-initial"
                 onClick={() => {
                   playSfx && playSfx("tap");
-                  onOpenTarget && onOpenTarget("viz:" + sem3LabId);
+                  onOpenTarget && onOpenTarget(sem3LabId ? "viz:" + sem3LabId : "alllabs");
                 }}
               >
                 <Terminal size={16} strokeWidth={1.5} aria-hidden="true" className="text-[var(--text-muted)]" /> Visual lab

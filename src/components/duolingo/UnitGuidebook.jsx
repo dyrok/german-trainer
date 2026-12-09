@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { X, BookOpen, ExternalLink, PlayCircle, FlaskConical, Code2, Copy, Check, Award } from "lucide-react";
 import { DuoBtn } from "./Mascot.jsx";
-import { CppBlock } from "./CppCode.jsx";
+import { CppBlock, RichText } from "./CppCode.jsx";
 import { AppleSheetModal } from "./ApplePrimitives.jsx";
 
 const UNIT_CPP_IDIOMS = {
@@ -63,7 +63,7 @@ export function UnitGuidebook({ unit, onClose, onLaunchViz }) {
           <div className="p-6 overflow-y-auto space-y-6 text-sm">
             {summaryText && (
               <div className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-soft)] p-4 leading-relaxed text-[var(--text-main)] max-w-[65ch]">
-                {summaryText}
+                <RichText text={summaryText} />
               </div>
             )}
 
@@ -78,7 +78,7 @@ export function UnitGuidebook({ unit, onClose, onLaunchViz }) {
                       <span className="studio-keycap w-7 h-6 text-[11px] font-medium shrink-0 mt-0.5">
                         {String(i + 1).padStart(2, "0")}
                       </span>
-                      <span className="leading-relaxed">{m}</span>
+                      <span className="leading-relaxed"><RichText text={m} /></span>
                     </li>
                   ))}
                 </ol>
@@ -119,7 +119,7 @@ export function UnitGuidebook({ unit, onClose, onLaunchViz }) {
                       <tr className="bg-[var(--bg-subtle)] text-[var(--text-main)]">
                         {gb.comparisonTable.headers.map((h) => (
                           <th key={h} className="px-4 py-3 font-medium border-b border-[var(--border-soft)]">
-                            {h}
+                            <RichText text={h} />
                           </th>
                         ))}
                       </tr>
@@ -134,7 +134,7 @@ export function UnitGuidebook({ unit, onClose, onLaunchViz }) {
                                 ci === 0 ? "font-medium text-[var(--text-main)]" : "font-mono text-[var(--text-secondary)] tabular-nums"
                               }`}
                             >
-                              {cell}
+                              <RichText text={cell} />
                             </td>
                           ))}
                         </tr>
@@ -173,7 +173,7 @@ export function UnitGuidebook({ unit, onClose, onLaunchViz }) {
                 </h3>
                 <ul className="list-disc pl-5 space-y-1 text-sm text-[var(--text-secondary)]">
                   {gb.labProblems.map((p, i) => (
-                    <li key={i}>{p}</li>
+                    <li key={i}><RichText text={p} /></li>
                   ))}
                 </ul>
               </div>

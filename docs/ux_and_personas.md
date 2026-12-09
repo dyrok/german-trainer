@@ -236,3 +236,13 @@
 - **Zero-Spoiler Progressive Help & Frictionless Transitions**:
   - Hints in `CodedexLessonView.jsx`, `BossCodingLabRunner.jsx`, and `CodingPracticeArena.jsx` stay collapsed behind an explicit `Need a hint?` / `Reveal Hint 1` accordion, never spoiling the full code before a learner tries.
   - Removed the `CodingPracticeArena` missing-harness solution spoiler fallback and `Hint 1` code spoiler, added crisp sample test cases (`Example 1`, `Example 2`) visible before submitting, and wired direct **`Next Exercise ->`** progression between lessons so finishing a lesson drops learners right into the next step of the story.
+
+
+---
+
+## v10.0.0 Addendum — Ground-Zero-to-Viva Pedagogy Across All 4 Sprint 2 Subjects (`ux_agent`)
+
+- **From Zero Prior Knowledge -> Terminology Mastery -> Code Debugging -> Viva Confidence**:
+  - Every subject path begins in **Unit 1** with zero prerequisites, translating formal syllabus concepts into everyday intuition (restaurant ticket rails for `DomainEventBus`, accuracy traps on skewed mailing lists, kitchen prep-cook vs manager vs server for AI prompt chaining, weighted catalog repair costs for DP).
+  - **Unit 2 & Unit 3** decode real project deliverables line-by-line (SEPM BRD/SRS/UML/PERT/BVA, ML `train_model.py` leakage guard & `Pipeline`, AI `triage_engine.py` deterministic rules & prompt-injection immunity, DSA II `edit_distance.cpp` `weightedEditDP`, `spaceOptimizedDP`, and `replayAndCheck`), embedding active **bug-spotting**, **predict**, **fill-blank**, **codeblocks**, and **3 live compiled C++17 exercises** for DSA II (`weightedEditCost`, `spaceOptimizedCost`, and debugging `replayCheckCost`).
+  - **Unit 4** pairs exact viva metrics (`DRE 92.86%`, `+₹17,400` ROI, `100% V1->V2`, `64.44 MB -> 32.01 KB`), 20-mark (4x5) rubric checklists, and boss reviews so students can present, trace, and debug every answer cold.

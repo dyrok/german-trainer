@@ -1157,6 +1157,179 @@ function AnimLruWorkbench() {
   );
 }
 
+/* ═══════════════════════════════════════════════════════════════════
+   SEM 3 SPRINT 2 · DSA II (Case #148) — Weighted Edit Distance Code Labs
+   ═══════════════════════════════════════════════════════════════════ */
+
+// s2-dsa2-u2-code: Fill the weighted grid for "cat" -> "cut" with (ins=1, del=1, sub=5)
+function AnimWeightedFlip() {
+  const step = useStoryPhase(4, 1500, 3);
+  const grid = [
+    [0, 1, 2, 3],
+    [1, 0, 1, 2],
+    [2, 1, 2, 3],
+    [3, 2, 3, 2],
+  ];
+  const rowLbl = ["\"\"", "c", "a", "t"];
+  const colLbl = ["\"\"", "c", "u", "t"];
+  const path = new Set(["0-0", "1-1", "2-1", "2-2", "3-3"]);
+  const shown = (i, j) => i === 0 || j === 0 || (step >= 1 && i === 1) || step >= 2;
+  const beats = [
+    "Borders first: row 0 = j × ins, column 0 = i × del",
+    "Row 'c': each cell = min(diagonal, up + del, left + ins)",
+    "Rows 'a' and 't' filled the same way, one cell at a time",
+    "dp[3][3] = 2: SUB costs 5, so delete 'a' + insert 'u' is cheaper",
+  ];
+  const cw = 36;
+  const ch = 28;
+  const gx = 66;
+  const gy = 40;
+  return (
+    <AnimStage label="Weighted edit distance grid for cat to cut with substitution cost 5" step={step} total={4} beatText={beats[step]}>
+      {colLbl.map((c, j) => (
+        <text key={`c${j}`} x={gx + j * cw + cw / 2} y={gy - 10} textAnchor="middle" fill={SC.muted} fontSize="11" fontFamily={MONO} fontWeight="600">{c}</text>
+      ))}
+      {rowLbl.map((r, i) => (
+        <text key={`r${i}`} x={gx - 14} y={gy + i * ch + ch / 2 + 4} textAnchor="middle" fill={SC.muted} fontSize="11" fontFamily={MONO} fontWeight="600">{r}</text>
+      ))}
+      {grid.map((row, i) =>
+        row.map((v, j) => {
+          const on = shown(i, j);
+          const onPath = step === 3 && path.has(`${i}-${j}`);
+          const isAns = i === 3 && j === 3 && step === 3;
+          const border = i === 0 || j === 0;
+          return (
+            <g key={`${i}-${j}`}>
+              <rect
+                x={gx + j * cw}
+                y={gy + i * ch}
+                width={cw - 3}
+                height={ch - 3}
+                rx="5"
+                fill={isAns ? SC.greenSoft : onPath ? SC.accentSoft : border && on ? SC.fill : SC.paper}
+                stroke={isAns ? SC.green : onPath ? SC.accent : SC.line}
+                strokeWidth={onPath || isAns ? 2 : 1.2}
+              />
+              {on && (
+                <text x={gx + j * cw + (cw - 3) / 2} y={gy + i * ch + ch / 2 + 3} textAnchor="middle" fill={SC.ink} fontSize="12" fontFamily={MONO} fontWeight="600">{v}</text>
+              )}
+            </g>
+          );
+        })
+      )}
+      <rect x="236" y="34" width="180" height="26" rx="7" fill={SC.fill} stroke={SC.line} strokeWidth="1.2" />
+      <text x="326" y="51" textAnchor="middle" fill={SC.ink} fontSize="11" fontFamily={MONO} fontWeight="600">ins=1  del=1  sub=5</text>
+      <text x="326" y="84" textAnchor="middle" fill={SC.muted} fontSize="10.5" fontFamily={MONO}>diag: match 0 / sub 5</text>
+      <text x="326" y="102" textAnchor="middle" fill={SC.muted} fontSize="10.5" fontFamily={MONO}>up: + delCost</text>
+      <text x="326" y="120" textAnchor="middle" fill={SC.muted} fontSize="10.5" fontFamily={MONO}>left: + insCost</text>
+      <text x="326" y="150" textAnchor="middle" fill={step === 3 ? SC.green : SC.muted} fontSize="12" fontFamily={FONT} fontWeight="600">
+        {step === 3 ? "Answer = 2 (not 1)" : "Answer lives at dp[m][n]"}
+      </text>
+    </AnimStage>
+  );
+}
+
+// s2-dsa2-u3-code: Flip "AB" -> "ABCD" into "ABCD" -> "AB" and swap ins/del prices with it
+function AnimTwoRowSwap() {
+  const step = useStoryPhase(4, 1550, 2);
+  const flipped = step >= 1;
+  const bug = step === 3;
+  const beats = [
+    "a = \"AB\" is shorter than b = \"ABCD\": rows would be 5 cells wide",
+    "Flip to \"ABCD\" -> \"AB\" AND swap prices: ins 1 <-> del 4",
+    "Keep only prevRow + currRow, swap after each row: answer 2",
+    "Bug: flip strings but keep ins=1, del=4 -> answer 8, wrong",
+  ];
+  const insV = flipped && !bug ? 4 : 1;
+  const delV = flipped && !bug ? 1 : 4;
+  return (
+    <AnimStage label="Space optimized edit distance flipping strings and swapping insert and delete costs" step={step} total={4} beatText={beats[step]}>
+      <text x="40" y="40" fill={SC.muted} fontSize="10.5" fontFamily={MONO} fontWeight="600">a</text>
+      <text x="40" y="70" fill={SC.muted} fontSize="10.5" fontFamily={MONO} fontWeight="600">b</text>
+      <text x="60" y="40" fill={SC.ink} fontSize="15" fontFamily={MONO} fontWeight="600">{flipped ? "\"ABCD\"" : "\"AB\""}</text>
+      <text x="60" y="70" fill={SC.ink} fontSize="15" fontFamily={MONO} fontWeight="600">{flipped ? "\"AB\"" : "\"ABCD\""}</text>
+      <rect x="170" y="24" width="84" height="26" rx="7" fill={bug ? SC.amberSoft : flipped ? SC.greenSoft : SC.fill} stroke={bug ? SC.accent : flipped ? SC.green : SC.line} strokeWidth="1.5" />
+      <text x="212" y="41" textAnchor="middle" fill={SC.ink} fontSize="11" fontFamily={MONO} fontWeight="600">ins={insV}</text>
+      <rect x="170" y="56" width="84" height="26" rx="7" fill={bug ? SC.amberSoft : flipped ? SC.greenSoft : SC.fill} stroke={bug ? SC.accent : flipped ? SC.green : SC.line} strokeWidth="1.5" />
+      <text x="212" y="73" textAnchor="middle" fill={SC.ink} fontSize="11" fontFamily={MONO} fontWeight="600">del={delV}</text>
+      <text x="340" y="41" textAnchor="middle" fill={SC.muted} fontSize="10.5" fontFamily={MONO}>sub=10</text>
+      <text x="340" y="73" textAnchor="middle" fill={bug ? SC.accent : flipped ? SC.green : SC.muted} fontSize="10.5" fontFamily={MONO} fontWeight="600">
+        {bug ? "recurse(b, a, ins, del)" : flipped ? "recurse(b, a, del, ins)" : "m=2 < n=4"}
+      </text>
+      {step >= 2 && (
+        <g>
+          <text x="40" y="118" fill={SC.muted} fontSize="10.5" fontFamily={MONO} fontWeight="600">prevRow</text>
+          <text x="40" y="152" fill={SC.muted} fontSize="10.5" fontFamily={MONO} fontWeight="600">currRow</text>
+          {(bug ? [[12, 8, 4], [16, 12, 8]] : [[3, 2, 1], [4, 3, 2]]).map((row, r) =>
+            row.map((v, k) => {
+              const last = r === 1 && k === 2;
+              return (
+                <g key={`${r}-${k}`}>
+                  <rect x={110 + k * 46} y={100 + r * 34} width="40" height="26" rx="6" fill={last ? (bug ? SC.amberSoft : SC.greenSoft) : SC.paper} stroke={last ? (bug ? SC.accent : SC.green) : SC.line} strokeWidth={last ? 2 : 1.2} />
+                  <text x={130 + k * 46} y={117 + r * 34} textAnchor="middle" fill={SC.ink} fontSize="12" fontFamily={MONO} fontWeight="600">{v}</text>
+                </g>
+              );
+            })
+          )}
+          <path d="M 262 113 C 282 113 282 147 262 147" fill="none" stroke={SC.blue} strokeWidth="1.8" />
+          <text x="290" y="134" fill={SC.blue} fontSize="10.5" fontFamily={MONO} fontWeight="600">swap()</text>
+          <text x="356" y="134" textAnchor="middle" fill={bug ? SC.accent : SC.green} fontSize="13" fontFamily={FONT} fontWeight="700">{bug ? "= 8 ✗" : "= 2 ✓"}</text>
+        </g>
+      )}
+    </AnimStage>
+  );
+}
+
+// s2-dsa2-u3-debug: Replay "cat" -> "cut" with MATCH, DELETE, INSERT:u, MATCH and watch the cursor
+function AnimReplayCursor() {
+  const step = useStoryPhase(5, 1400, 4);
+  const states = [
+    { word: ["c", "a", "t"], cur: 0, op: "start", cost: 0 },
+    { word: ["c", "a", "t"], cur: 1, op: "MATCH", cost: 0 },
+    { word: ["c", "t"], cur: 1, op: "DELETE", cost: 1 },
+    { word: ["c", "u", "t"], cur: 2, op: "INSERT:u", cost: 2 },
+    { word: ["c", "u", "t"], cur: 3, op: "MATCH", cost: 2 },
+  ];
+  const st = states[step];
+  const beats = [
+    "working = \"cat\", cursor at 0",
+    "MATCH 'c' -> cursor moves to 1",
+    "DELETE 'a' -> 't' slides left, cursor STAYS at 1",
+    "INSERT 'u' at 1 -> \"cut\", cursor moves to 2",
+    "MATCH 't' -> cursor reaches the end, working == \"cut\", total 2",
+  ];
+  const bx = 120;
+  const bw = 52;
+  return (
+    <AnimStage label="Replay checker moving a cursor through cat to produce cut" step={step} total={5} beatText={beats[step]}>
+      <text x="220" y="34" textAnchor="middle" fill={SC.ink} fontSize="12" fontFamily={MONO} fontWeight="600">op: {st.op}</text>
+      {st.word.map((c, k) => {
+        const isNew = step >= 3 && k === 1;
+        return (
+          <g key={`${step}-${k}`}>
+            <rect x={bx + k * bw} y="56" width={bw - 8} height="44" rx="8" fill={isNew ? SC.greenSoft : SC.paper} stroke={isNew ? SC.green : SC.ink} strokeWidth="2" />
+            <text x={bx + k * bw + (bw - 8) / 2} y="84" textAnchor="middle" fill={SC.ink} fontSize="17" fontFamily={MONO} fontWeight="600">{c}</text>
+            <text x={bx + k * bw + (bw - 8) / 2} y="114" textAnchor="middle" fill={SC.muted} fontSize="9.5" fontFamily={MONO}>[{k}]</text>
+          </g>
+        );
+      })}
+      <motion.g initial={false} animate={{ x: st.cur * bw, y: 0 }} transition={STORY_TRANS}>
+        <path d={`M ${bx + (bw - 8) / 2} 124 l -8 12 l 16 0 z`} fill={SC.accent} />
+        <text x={bx + (bw - 8) / 2} y="152" textAnchor="middle" fill={SC.accent} fontSize="10" fontFamily={MONO} fontWeight="600">cursor</text>
+      </motion.g>
+      {step === 2 && (
+        <g>
+          <path d={`M ${bx + 2 * bw + (bw - 8) / 2} 124 l -8 12 l 16 0 z`} fill="none" stroke={SC.amber} strokeWidth="1.5" strokeDasharray="3 2" />
+          <text x={bx + 2 * bw + (bw - 8) / 2 + 40} y="134" fill={SC.amber} fontSize="9.5" fontFamily={MONO}>bug: cursor++</text>
+        </g>
+      )}
+      <text x="372" y="72" textAnchor="middle" fill={SC.muted} fontSize="10" fontFamily={MONO}>total</text>
+      <text x="372" y="94" textAnchor="middle" fill={step === 4 ? SC.green : SC.ink} fontSize="18" fontFamily={MONO} fontWeight="700">{st.cost}</text>
+      <text x="372" y="112" textAnchor="middle" fill={SC.muted} fontSize="9.5" fontFamily={MONO}>(1,1,5)</text>
+    </AnimStage>
+  );
+}
+
 const LESSON_SCENE_MAP = {
   "u0-l1": AnimGymLockers,
   "u0-l2": AnimGoogleDocVsCopier,
@@ -1193,6 +1366,9 @@ const LESSON_SCENE_MAP = {
   "u11-l2": AnimCliqueLeader,
   "u11-l3": AnimBouncerBits,
   "u11-l4": AnimLruWorkbench,
+  "s2-dsa2-u2-code": AnimWeightedFlip,
+  "s2-dsa2-u3-code": AnimTwoRowSwap,
+  "s2-dsa2-u3-debug": AnimReplayCursor,
 };
 
 const VIZ_SCENE_FALLBACK = {

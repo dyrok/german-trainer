@@ -149,6 +149,45 @@ export function detectCppStlTags(cpp = "") {
 }
 
 /**
+ * Prose renderer for curriculum text: `code` spans become monospace chips and
+ * **bold** spans become <strong>. Stray ** markers (e.g. around a code span) are dropped.
+ */
+export function RichText({ text = "" }) {
+  if (text === null || text === undefined) return null;
+  const parts = String(text).split(/(`[^`]+`)/g);
+  return (
+    <>
+      {parts.map((part, i) => {
+        if (part.length >= 2 && part.startsWith("`") && part.endsWith("`")) {
+          return (
+            <code
+              key={i}
+              className="rounded border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-1 py-px font-mono text-[0.86em] text-[var(--text-main)] break-words"
+            >
+              {part.slice(1, -1)}
+            </code>
+          );
+        }
+        const bits = part.split(/(\*\*[^*]+\*\*)/g);
+        return (
+          <React.Fragment key={i}>
+            {bits.map((b, j) =>
+              b.length > 4 && b.startsWith("**") && b.endsWith("**") ? (
+                <strong key={j} className="font-semibold text-[var(--text-main)]">
+                  {b.slice(2, -2)}
+                </strong>
+              ) : (
+                <React.Fragment key={j}>{b.replace(/\*\*/g, "")}</React.Fragment>
+              )
+            )}
+          </React.Fragment>
+        );
+      })}
+    </>
+  );
+}
+
+/**
  * Renders prose with inline `backtick` segments styled as crisp monospace chips.
  */
 export function InlineCodeText({ text = "" }) {

@@ -6,7 +6,7 @@ import {
   BookOpen, CheckCircle2, GripVertical, Layers, ChevronDown,
 } from "lucide-react";
 import { AlgoMascot, CHARACTERS, DuoBtn, DuoProgressBar, HeartsPill } from "./Mascot.jsx";
-import { CppBlock, CppLine } from "./CppCode.jsx";
+import { CppBlock, CppLine, RichText } from "./CppCode.jsx";
 import { RenderVisualizer } from "../visualizers/VisualizerRegistry.jsx";
 import { getFromScratchLesson } from "../../data/fromScratchLessons.js";
 import { CODEDEX_EXERCISES } from "../../data/codedexExercises.js";
@@ -179,7 +179,7 @@ const ScratchVisual = React.memo(function ScratchVisual({ visual }) {
         </div>
         {visual.caption && (
           <div className="text-center text-xs text-[var(--text-secondary)] leading-snug">
-            {visual.caption}
+            <RichText text={visual.caption} />
           </div>
         )}
       </div>
@@ -222,7 +222,7 @@ const ScratchVisual = React.memo(function ScratchVisual({ visual }) {
         )}
         {visual.caption && (
           <div className="text-center text-xs text-[var(--text-secondary)] leading-snug">
-            {visual.caption}
+            <RichText text={visual.caption} />
           </div>
         )}
       </div>
@@ -248,7 +248,7 @@ const ScratchVisual = React.memo(function ScratchVisual({ visual }) {
         </div>
         {visual.caption && (
           <div className="text-center text-xs text-[var(--text-secondary)] leading-snug">
-            {visual.caption}
+            <RichText text={visual.caption} />
           </div>
         )}
       </div>
@@ -282,7 +282,7 @@ const ScratchVisual = React.memo(function ScratchVisual({ visual }) {
         </div>
         {visual.caption && (
           <div className="text-center text-xs text-[var(--text-secondary)] leading-snug">
-            {visual.caption}
+            <RichText text={visual.caption} />
           </div>
         )}
       </div>
@@ -795,7 +795,7 @@ export function LessonRunner({
               <div className="flex items-center gap-3 sm:gap-4">
                 <AlgoMascot character={currentCard.character || "byte"} mood="happy" size={48} className="shrink-0" />
                 <h1 className="font-studio text-xl sm:text-3xl font-medium text-[var(--text-main)] leading-tight">
-                  {currentCard.title || currentCard.heading}
+                  <RichText text={currentCard.title || currentCard.heading} />
                 </h1>
               </div>
 
@@ -804,7 +804,7 @@ export function LessonRunner({
                   <div className="space-y-2 max-w-[62ch]">
                     {(currentCard.body || (currentCard.plain ? [currentCard.plain] : [])).map((sentence, idx) => (
                       <p key={idx} className="text-sm sm:text-[15px] text-[var(--text-secondary)] leading-relaxed">
-                        {sentence}
+                        <RichText text={sentence} />
                       </p>
                     ))}
                   </div>
@@ -831,7 +831,7 @@ export function LessonRunner({
                           {idx + 1}
                         </span>
                         <span className="text-sm text-[var(--text-main)] leading-relaxed max-w-[62ch]">
-                          {stepText}
+                          <RichText text={stepText} />
                         </span>
                       </div>
                     ))}
@@ -843,7 +843,7 @@ export function LessonRunner({
                         <CheckCircle2 size={16} strokeWidth={1.5} /> Quick check (no hearts lost)
                       </div>
                       <div className="text-sm font-medium text-[var(--text-main)] leading-snug">
-                        {currentCard.quickCheck.prompt}
+                        <RichText text={currentCard.quickCheck.prompt} />
                       </div>
                       <div className="grid sm:grid-cols-2 gap-2">
                         {(currentCard.quickCheck.options || []).map((opt) => {
@@ -869,7 +869,7 @@ export function LessonRunner({
                               }}
                               className={`rounded-lg border px-3 py-2.5 text-left text-xs font-medium transition-colors ${btnCls}`}
                             >
-                              {opt}
+                              <RichText text={opt} />
                             </motion.button>
                           );
                         })}
@@ -883,7 +883,7 @@ export function LessonRunner({
                           <span className="font-medium text-[var(--text-main)]">
                             {quickPicked === currentCard.quickCheck.answer ? "Exact: " : "Note: "}
                           </span>
-                          {currentCard.quickCheck.explain}
+                          <RichText text={currentCard.quickCheck.explain} />
                         </motion.div>
                       )}
                     </div>
@@ -980,7 +980,7 @@ export function LessonRunner({
                   <div className="min-w-0">
                     <div className="text-xs font-mono text-[var(--accent-primary-ink)]">Quick cheat sheet</div>
                     {!showCheatSheet && (
-                      <div className="text-xs text-[var(--text-muted)] truncate mt-0.5">{lesson.keyIdea.summary}</div>
+                      <div className="text-xs text-[var(--text-muted)] truncate mt-0.5"><RichText text={lesson.keyIdea.summary} /></div>
                     )}
                   </div>
                   <ChevronDown
@@ -993,12 +993,12 @@ export function LessonRunner({
                 {showCheatSheet && (
                   <div className="px-4 pb-4 pt-3 border-t border-[var(--border-soft)] space-y-3">
                     <p className="text-sm text-[var(--text-main)] leading-relaxed max-w-[65ch]">
-                      {lesson.keyIdea.summary}
+                      <RichText text={lesson.keyIdea.summary} />
                     </p>
                     <div className="flex flex-wrap gap-2 text-xs">
                       <span className="rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-soft)] px-3 py-1.5 text-[var(--text-main)]">
                         <span className="font-medium">Golden rule: </span>
-                        <span className="text-[var(--text-secondary)]">{lesson.keyIdea.invariant}</span>
+                        <span className="text-[var(--text-secondary)]"><RichText text={lesson.keyIdea.invariant} /></span>
                       </span>
                       <span className="rounded-lg bg-[var(--accent-primary-soft)] px-3 py-1.5 font-mono text-[var(--accent-primary-ink)]">
                         Speed: {lesson.keyIdea.time}
@@ -1175,7 +1175,7 @@ export function LessonRunner({
                   className="rounded-xl border border-[var(--sem-warn-border)] bg-[var(--sem-warn-soft)] px-4 py-3 text-xs text-[var(--sem-warn)] space-y-1"
                 >
                   <div className="font-medium">Mentor clue (no heart penalty):</div>
-                  <div>{cur.hint || lesson?.keyIdea?.summary || "Take it one tiny step at a time — trace what happens to the very first item first."}</div>
+                  <div><RichText text={cur.hint || lesson?.keyIdea?.summary || "Take it one tiny step at a time — trace what happens to the very first item first."} /></div>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -1184,7 +1184,7 @@ export function LessonRunner({
             <div className="flex items-center gap-4">
               <AlgoMascot character={castChar} mood={mascotMood} size={52} className="shrink-0" />
               <div className="studio-card flex-1 px-4 py-3">
-                <h2 className="font-studio text-lg sm:text-xl font-medium text-[var(--text-main)] leading-snug">{cur.prompt}</h2>
+                <h2 className="font-studio text-lg sm:text-xl font-medium text-[var(--text-main)] leading-snug"><RichText text={cur.prompt} /></h2>
               </div>
             </div>
 
@@ -1225,7 +1225,7 @@ export function LessonRunner({
                         <span className={`studio-keycap w-7 h-7 text-xs shrink-0 ${selected && !feedback ? "studio-keycap-accent" : ""}`}>
                           {idx + 1}
                         </span>
-                        <span className="flex-1 leading-snug">{opt}</span>
+                        <span className="flex-1 leading-snug"><RichText text={opt} /></span>
                       </motion.button>
                     );
                   })}
@@ -1307,7 +1307,7 @@ export function LessonRunner({
                       <span className={`studio-keycap w-7 h-7 text-xs shrink-0 ${selected && !feedback ? "studio-keycap-accent" : ""}`}>
                         {idx + 1}
                       </span>
-                      <span className="flex-1 leading-snug">{opt}</span>
+                      <span className="flex-1 leading-snug"><RichText text={opt} /></span>
                     </motion.button>
                   );
                 })}
@@ -1360,7 +1360,7 @@ export function LessonRunner({
                             : "border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] hover:border-[var(--border-strong)]"
                         }`}
                       >
-                        {opt}
+                        <RichText text={opt} />
                       </motion.button>
                     );
                   })}
@@ -1425,7 +1425,7 @@ export function LessonRunner({
                                 : "border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] hover:border-[var(--border-strong)] cursor-grab active:cursor-grabbing"
                             }`}
                           >
-                            {item.label}
+                            <RichText text={item.label} />
                           </button>
                         </motion.div>
                       );
@@ -1453,7 +1453,7 @@ export function LessonRunner({
                               : "border-[var(--border-soft)] bg-[var(--bg-surface)] text-[var(--text-main)] hover:border-[var(--border-strong)]"
                           }`}
                         >
-                          {item.label}
+                          <RichText text={item.label} />
                         </button>
                       );
                     })}
@@ -1625,12 +1625,12 @@ export function LessonRunner({
                       </div>
                       {!feedback.ok && (
                         <div className="text-xs font-mono text-[var(--text-main)]">
-                          Answer: {feedback.correctAnswer}
+                          Answer: <RichText text={feedback.correctAnswer} />
                         </div>
                       )}
                       {feedback.explain && (
                         <div className="text-xs text-[var(--text-secondary)]">
-                          {feedback.explain}
+                          <RichText text={feedback.explain} />
                         </div>
                       )}
                       {onAskAI && (

@@ -318,3 +318,21 @@ Rather than brittle imperative `setTimeout` cascades that cannot rewind, every v
   - `LessonRunner` inspects `CODEDEX_EXERCISES[lesson.id]` first: when present, renders `CodedexLessonView` (preserving existing `lesson-complete` progress, streak/XP accounting, and `onNextLesson` linear progression to the next unlocked unit/lesson).
   - Non-DSA units without interactive code specs keep the clean card/quiz runner with mismatched `visual.caption` text hidden whenever a `StoryIllustration` is active.
   - `CodingPracticeArena.jsx` strictly uses `judgeCppProblem(problem, code)` whenever `problem.harness` exists (removing silent solution fallbacks) and moves problem solving into the same 5/7 Codédex split pane.
+
+
+---
+
+## v10.0.0 Addendum — Sprint 2 Lazy Module Graph & C++17 Weighted DP Judge Integration (`tech_lead_agent`)
+
+- **Lazy Course Registry (`src/data/sprint2/*.js` -> `src/data/sem3Loader.js`)**:
+  - `SEM3_SUBJECT_IDS` expands to include `"s2_sepm"`, `"s2_ml"`, `"s2_ai"`, `"s2_dsa2"`.
+  - `loadSem3Data()` imports `sepmPetPalCurriculum.js`, `mlCampaignCurriculum.js`, `aiRefundCurriculum.js`, and `dsa2StringTransformCurriculum.js` in parallel, hydrating `SEM3_CURRICULUM`, per-subject `*_QUIZ` (`20` MCQs each), `*_MODULE_CARDS` (`20` SM-2 cards each with `S2SE ·`, `S2ML ·`, `S2AI ·`, `S2DP ·` prefixes), and `buildSem3MixedBlitz` (`8` challenges each).
+  - `vite.config.js` groups `/src/data/sprint2/` into a separate `data-sprint2` async chunk.
+- **Live C++17 Codédex Exercises for DSA II Case Study #148 (`src/data/codedexExercises.js`)**:
+  - `s2-dsa2-u2-code` (`weightedEditCost`): compiles & tests 2D weighted edit DP with `(1,1,1)` vs `(1,1,5)` `"cat"->"cut"` flip and asymmetric `"AB"<->"ABCD"`.
+  - `s2-dsa2-u3-code` (`spaceOptimizedCost`): tests two-row O(min(m,n)) DP including the `m < n` `(insCost, delCost)` swap invariant.
+  - `s2-dsa2-u3-debug` (`replayCheckCost`): presents a buggy edit-script replay validator (missing negative cost check + cursor erroneously advancing on `"DELETE"`) that learners must debug so valid scripts return total cost and tampered/negative-cost inputs return `-1`.
+- **Safe Null-Lab Routing (`App.jsx`, `LearningPath.jsx`, `mentorGuard.js`)**:
+  - `s2_sepm -> "sepmlab"`, `s2_ml -> "mllab"`, `s2_ai -> "promptlab"`, `s2_dsa2 -> null` (Visual lab buttons fall back safely to `"alllabs"` when `sem3LabId === null`). `ALLOWED_SUBJECTS` updated in `mentorGuard.js`.
+
+- **Sprint 2 markup rendering**: Sprint 2 modules write inline `code` and **bold** in lesson text. `RichText` in `CppCode.jsx` renders both inside `LessonRunner.jsx` and `UnitGuidebook.jsx`; `sem3Loader.js` strips the markup from course/unit/lesson titles, `S2_*_QUIZ` and `S2_*_MODULE_CARDS` because those are shown by generic plain-text components (path rows, `Exam`, flashcards).

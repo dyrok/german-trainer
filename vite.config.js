@@ -41,6 +41,9 @@ export default defineConfig({
             }
             return;
           }
+          if (id.includes("/src/data/sprint2/")) {
+            return "data-sprint2";
+          }
           if (id.includes("/src/data/sem3Curriculum") || id.includes("/src/data/placePredictCurriculum")) {
             return "data-sem3";
           }

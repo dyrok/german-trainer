@@ -1875,4 +1875,290 @@ if ((int)desk.size() > cap) desk.pop_back();`,
       { id: "c2", label: "Fits in cap", args: [3, [5, 6, 7]], expected: [7, 6, 5], hidden: false },
     ],
   },
+
+  // ── SEM 3 SPRINT 2 · DSA II · Weighted String Transformation (Case #148) ──
+  "s2-dsa2-u2-code": {
+    lessonId: "s2-dsa2-u2-code",
+    badge: "S2 · DSA II · Code Lab 1",
+    title: "Fill the Weighted Edit Grid",
+    animKey: "s2-dsa2-u2-code",
+    filename: "edit_distance.cpp",
+    concept:
+      "`dp[i][j]` answers one small question: what is the cheapest way to turn the first `i` letters of `a` into the first `j` letters of `b`? Column `0` means deleting everything (`i * delCost`), row `0` means inserting everything (`j * insCost`). Every other cell picks the cheapest of three arrows: diagonal (MATCH costs `0`, SUBSTITUTE costs `subCost`), from above (DELETE `a[i-1]`), or from the left (INSERT `b[j-1]`).",
+    exampleCode: `int diagStep = (a[i - 1] == b[j - 1]) ? 0 : subCost;
+int costDiag = dp[i - 1][j - 1] + diagStep; // MATCH / SUB
+int costDel  = dp[i - 1][j]     + delCost;  // DELETE
+int costIns  = dp[i][j - 1]     + insCost;  // INSERT
+dp[i][j] = min({costDiag, costDel, costIns});`,
+    exampleNote: "This is the exact recurrence inside `weightedEditDP` in edit_distance.cpp. With (1,1,5), \"cat\"->\"cut\" costs 2 (delete + insert) instead of 1, because a substitution is now more expensive than two cheap edits.",
+    instructions: [
+      "Fill column 0: `dp[i][0] = i * delCost` for every `i` from `0` to `m`.",
+      "Fill row 0: `dp[0][j] = j * insCost` for every `j` from `0` to `n`.",
+      "For every `i` in `1..m` and `j` in `1..n`, set `dp[i][j]` to the minimum of the diagonal, delete and insert costs.",
+      "Return `dp[m][n]`.",
+    ],
+    starterCode: `int weightedEditCost(const string& a, const string& b,
+                     int insCost, int delCost, int subCost) {
+    int m = (int)a.size();
+    int n = (int)b.size();
+    vector<vector<int>> dp(m + 1, vector<int>(n + 1, 0));
+
+    // Step 1: column 0 -> dp[i][0] = i * delCost
+    // Step 2: row 0    -> dp[0][j] = j * insCost
+
+    for (int i = 1; i <= m; i++) {
+        for (int j = 1; j <= n; j++) {
+            // Step 3: diagonal (match = 0, else subCost), delete (from above), insert (from left)
+            // dp[i][j] = min of the three
+
+        }
+    }
+    return dp[m][n];
+}`,
+    solutionCode: `int weightedEditCost(const string& a, const string& b,
+                     int insCost, int delCost, int subCost) {
+    int m = (int)a.size();
+    int n = (int)b.size();
+    vector<vector<int>> dp(m + 1, vector<int>(n + 1, 0));
+
+    for (int i = 0; i <= m; i++) dp[i][0] = i * delCost;
+    for (int j = 0; j <= n; j++) dp[0][j] = j * insCost;
+
+    for (int i = 1; i <= m; i++) {
+        for (int j = 1; j <= n; j++) {
+            int diagStep = (a[i - 1] == b[j - 1]) ? 0 : subCost;
+            int costDiag = dp[i - 1][j - 1] + diagStep;
+            int costDel  = dp[i - 1][j] + delCost;
+            int costIns  = dp[i][j - 1] + insCost;
+            dp[i][j] = min({costDiag, costDel, costIns});
+        }
+    }
+    return dp[m][n];
+}`,
+    hint1: "The borders are two small loops: `for (int i = 0; i <= m; i++) dp[i][0] = i * delCost;` and the same idea for row 0 with `insCost`.",
+    hint2: "Inside the double loop: `int diagStep = (a[i - 1] == b[j - 1]) ? 0 : subCost;` then `dp[i][j] = min({dp[i-1][j-1] + diagStep, dp[i-1][j] + delCost, dp[i][j-1] + insCost});`.",
+    harness: {
+      mode: "function",
+      fnName: "weightedEditCost",
+      params: [
+        { name: "a", type: "string" },
+        { name: "b", type: "string" },
+        { name: "insCost", type: "int" },
+        { name: "delCost", type: "int" },
+        { name: "subCost", type: "int" },
+      ],
+      returnType: "int",
+      compare: "exact",
+    },
+    tests: [
+      { id: "c1", label: "\"cat\" -> \"cut\" with (1,1,1)", args: ["cat", "cut", 1, 1, 1], expected: 1, hidden: false },
+      { id: "c2", label: "\"cat\" -> \"cut\" with (1,1,5)", args: ["cat", "cut", 1, 1, 5], expected: 2, hidden: false },
+      { id: "c3", label: "Grow \"AB\" -> \"ABCD\" with (1,4,10)", args: ["AB", "ABCD", 1, 4, 10], expected: 2, hidden: false },
+      { id: "c4", label: "Shrink \"ABCD\" -> \"AB\" with (1,4,10)", args: ["ABCD", "AB", 1, 4, 10], expected: 8, hidden: true },
+      { id: "c5", label: "Empty source -> \"abc\" with (2,3,4)", args: ["", "abc", 2, 3, 4], expected: 6, hidden: true },
+      { id: "c6", label: "\"kitten\" -> \"sitting\" unit cost", args: ["kitten", "sitting", 1, 1, 1], expected: 3, hidden: true },
+    ],
+  },
+
+  "s2-dsa2-u3-code": {
+    lessonId: "s2-dsa2-u3-code",
+    badge: "S2 · DSA II · Code Lab 2",
+    title: "Two Rows Are Enough (Swap the Prices Too)",
+    animKey: "s2-dsa2-u3-code",
+    filename: "edit_distance.cpp",
+    concept:
+      "Each DP row only reads the row right above it, so you can keep just `prevRow` and `currRow` and call `prevRow.swap(currRow)` after each row. To keep the rows short, flip the strings when `a` is shorter than `b`. The trap: turning `a` into `b` with `(insCost, delCost)` costs the same as turning `b` into `a` with `(delCost, insCost)`. If you swap the strings but not the two prices, \"AB\" -> \"ABCD\" with (1,4,10) wrongly returns 8 instead of 2.",
+    exampleCode: `if (m < n) {
+    // swap BOTH the strings AND insCost <-> delCost
+    return spaceOptimizedCost(b, a, delCost, insCost, subCost);
+}`,
+    exampleNote: "This is the exact guard at the top of `spaceOptimizedDP` in edit_distance.cpp. On the 4096x4096 benchmark it cut memory from 64.44 MB to 32.01 KB.",
+    instructions: [
+      "If `m < n`, return `spaceOptimizedCost(b, a, delCost, insCost, subCost)` so the row length is `min(m, n) + 1`.",
+      "Fill `prevRow[j] = j * insCost` for row 0.",
+      "For each `i`, set `currRow[0] = i * delCost`, fill `currRow[j]` from `prevRow[j-1]` (diagonal), `prevRow[j]` (delete) and `currRow[j-1]` (insert), then call `prevRow.swap(currRow)`.",
+      "Return `prevRow[n]` (after the last swap, the finished row lives in `prevRow`).",
+    ],
+    starterCode: `int spaceOptimizedCost(const string& a, const string& b,
+                       int insCost, int delCost, int subCost) {
+    int m = (int)a.size();
+    int n = (int)b.size();
+
+    // Step 1: if m < n, flip the strings AND swap insCost <-> delCost
+
+
+    vector<int> prevRow(n + 1, 0);
+    vector<int> currRow(n + 1, 0);
+    // Step 2: row 0 -> prevRow[j] = j * insCost
+
+    for (int i = 1; i <= m; i++) {
+        // Step 3: currRow[0] = i * delCost, then fill currRow[1..n]
+
+        // Step 4: prevRow.swap(currRow);
+    }
+    return prevRow[n];
+}`,
+    solutionCode: `int spaceOptimizedCost(const string& a, const string& b,
+                       int insCost, int delCost, int subCost) {
+    int m = (int)a.size();
+    int n = (int)b.size();
+
+    if (m < n) {
+        return spaceOptimizedCost(b, a, delCost, insCost, subCost);
+    }
+
+    vector<int> prevRow(n + 1, 0);
+    vector<int> currRow(n + 1, 0);
+    for (int j = 0; j <= n; j++) prevRow[j] = j * insCost;
+
+    for (int i = 1; i <= m; i++) {
+        currRow[0] = i * delCost;
+        for (int j = 1; j <= n; j++) {
+            int diagStep = (a[i - 1] == b[j - 1]) ? 0 : subCost;
+            int costDiag = prevRow[j - 1] + diagStep;
+            int costDel  = prevRow[j] + delCost;
+            int costIns  = currRow[j - 1] + insCost;
+            currRow[j] = min({costDiag, costDel, costIns});
+        }
+        prevRow.swap(currRow);
+    }
+    return prevRow[n];
+}`,
+    hint1: "The flip is one line, but the order of the cost arguments matters: `spaceOptimizedCost(b, a, delCost, insCost, subCost)`.",
+    hint2: "Inside the inner loop: diagonal = `prevRow[j-1]`, delete = `prevRow[j] + delCost`, insert = `currRow[j-1] + insCost`. After the inner loop, `prevRow.swap(currRow);`.",
+    harness: {
+      mode: "function",
+      fnName: "spaceOptimizedCost",
+      params: [
+        { name: "a", type: "string" },
+        { name: "b", type: "string" },
+        { name: "insCost", type: "int" },
+        { name: "delCost", type: "int" },
+        { name: "subCost", type: "int" },
+      ],
+      returnType: "int",
+      compare: "exact",
+    },
+    tests: [
+      { id: "c1", label: "Grow \"AB\" -> \"ABCD\" with (1,4,10)", args: ["AB", "ABCD", 1, 4, 10], expected: 2, hidden: false },
+      { id: "c2", label: "Shrink \"ABCD\" -> \"AB\" with (1,4,10)", args: ["ABCD", "AB", 1, 4, 10], expected: 8, hidden: false },
+      { id: "c3", label: "\"cat\" -> \"cut\" with (1,1,5)", args: ["cat", "cut", 1, 1, 5], expected: 2, hidden: false },
+      { id: "c4", label: "Short source \"a\" -> \"xyz\" with (2,7,1)", args: ["a", "xyz", 2, 7, 1], expected: 5, hidden: true },
+      { id: "c5", label: "\"abc\" -> empty with (1,3,1)", args: ["abc", "", 1, 3, 1], expected: 9, hidden: true },
+      { id: "c6", label: "Both empty", args: ["", "", 1, 1, 1], expected: 0, hidden: true },
+    ],
+  },
+
+  "s2-dsa2-u3-debug": {
+    lessonId: "s2-dsa2-u3-debug",
+    badge: "S2 · DSA II · Debug Lab",
+    title: "Find the 2 Bugs in the Replay Checker",
+    animKey: "s2-dsa2-u3-debug",
+    filename: "replay_check.cpp",
+    concept:
+      "`replayAndCheck` in edit_distance.cpp does not trust the DP. It copies `a` into `working`, applies each step with a `cursor`, and confirms the result equals `b`. MATCH, SUB and INSERT move the cursor forward. DELETE must NOT move it, because `working.erase(cursor, 1)` already shifts the next letter into the cursor's spot. This version has 2 bugs: it never rejects negative costs, and it moves the cursor after DELETE.",
+    exampleCode: `working.erase(cursor, 1);
+total += delCost;
+// no cursor++ here: the next letter slid into position cursor`,
+    exampleNote: "Ops are written as \"MATCH\", \"SUB:x\", \"DELETE\" and \"INSERT:x\". Return the total cost of a valid script, or -1 if the costs are negative, an op is unknown or out of range, or the result is not exactly b.",
+    instructions: [
+      "Run the starter code first. Two tests fail: a valid DELETE script returns `-1`, and negative costs return `0` instead of `-1`.",
+      "Bug 1: at the very top, return `-1` if `insCost`, `delCost` or `subCost` is negative (edit_distance.cpp's `validateCosts` throws in that case).",
+      "Bug 2: remove the `cursor++` from the DELETE branch.",
+      "Keep everything else the same and click Check Answer.",
+    ],
+    starterCode: `int replayCheckCost(const string& a, const string& b, vector<string>& ops,
+                    int insCost, int delCost, int subCost) {
+    // 2 bugs are hidden in this function. Find and fix them.
+    string working = a;
+    int cursor = 0;
+    int total = 0;
+
+    for (const string& op : ops) {
+        if (op == "MATCH") {
+            if (cursor >= (int)working.size()) return -1;
+            cursor++;
+        } else if (op.rfind("SUB:", 0) == 0 && op.size() == 5) {
+            if (cursor >= (int)working.size()) return -1;
+            working[cursor] = op[4];
+            total += subCost;
+            cursor++;
+        } else if (op == "DELETE") {
+            if (cursor >= (int)working.size()) return -1;
+            working.erase(cursor, 1);
+            total += delCost;
+            cursor++;
+        } else if (op.rfind("INSERT:", 0) == 0 && op.size() == 8) {
+            if (cursor > (int)working.size()) return -1;
+            working.insert(cursor, 1, op[7]);
+            total += insCost;
+            cursor++;
+        } else {
+            return -1;
+        }
+    }
+
+    if (cursor != (int)working.size() || working != b) return -1;
+    return total;
+}`,
+    solutionCode: `int replayCheckCost(const string& a, const string& b, vector<string>& ops,
+                    int insCost, int delCost, int subCost) {
+    if (insCost < 0 || delCost < 0 || subCost < 0) return -1;
+
+    string working = a;
+    int cursor = 0;
+    int total = 0;
+
+    for (const string& op : ops) {
+        if (op == "MATCH") {
+            if (cursor >= (int)working.size()) return -1;
+            cursor++;
+        } else if (op.rfind("SUB:", 0) == 0 && op.size() == 5) {
+            if (cursor >= (int)working.size()) return -1;
+            working[cursor] = op[4];
+            total += subCost;
+            cursor++;
+        } else if (op == "DELETE") {
+            if (cursor >= (int)working.size()) return -1;
+            working.erase(cursor, 1);
+            total += delCost;
+        } else if (op.rfind("INSERT:", 0) == 0 && op.size() == 8) {
+            if (cursor > (int)working.size()) return -1;
+            working.insert(cursor, 1, op[7]);
+            total += insCost;
+            cursor++;
+        } else {
+            return -1;
+        }
+    }
+
+    if (cursor != (int)working.size() || working != b) return -1;
+    return total;
+}`,
+    hint1: "Trace \"cat\" -> \"cut\" with MATCH, DELETE, INSERT:u, MATCH. After DELETE, `working` is \"ct\" and the cursor should still point at index 1 (the 't'). Where does the buggy code leave it?",
+    hint2: "Add `if (insCost < 0 || delCost < 0 || subCost < 0) return -1;` as the first line, and delete the `cursor++;` under `working.erase(cursor, 1);`.",
+    harness: {
+      mode: "function",
+      fnName: "replayCheckCost",
+      params: [
+        { name: "a", type: "string" },
+        { name: "b", type: "string" },
+        { name: "ops", type: "vec_string" },
+        { name: "insCost", type: "int" },
+        { name: "delCost", type: "int" },
+        { name: "subCost", type: "int" },
+      ],
+      returnType: "int",
+      compare: "exact",
+    },
+    tests: [
+      { id: "c1", label: "Substitute script \"cat\" -> \"cut\"", args: ["cat", "cut", ["MATCH", "SUB:u", "MATCH"], 1, 1, 1], expected: 1, hidden: false },
+      { id: "c2", label: "Delete + insert script with (1,1,5)", args: ["cat", "cut", ["MATCH", "DELETE", "INSERT:u", "MATCH"], 1, 1, 5], expected: 2, hidden: false },
+      { id: "c3", label: "Negative insert cost is rejected", args: ["ab", "ab", ["MATCH", "MATCH"], -1, 1, 1], expected: -1, hidden: false },
+      { id: "c4", label: "Two deletes \"ABCD\" -> \"AB\"", args: ["ABCD", "AB", ["MATCH", "MATCH", "DELETE", "DELETE"], 1, 4, 10], expected: 8, hidden: true },
+      { id: "c5", label: "Wrong final string", args: ["ab", "ac", ["MATCH", "MATCH"], 1, 1, 1], expected: -1, hidden: true },
+      { id: "c6", label: "Insert into empty source", args: ["", "hi", ["INSERT:h", "INSERT:i"], 2, 3, 4], expected: 4, hidden: true },
+      { id: "c7", label: "Unknown op", args: ["ab", "ab", ["MATCH", "SWAP"], 1, 1, 1], expected: -1, hidden: true },
+    ],
+  },
 };

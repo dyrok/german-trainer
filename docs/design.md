@@ -288,3 +288,15 @@ A clean, geometric SVG companion owl-bot with code-bracket wing motifs and 5 dis
   - **Mobile (`< 1024px`)**: Clean `Learn | Code` segmented switcher at the top so narrow screens never squeeze code and prose side by side.
 - **Quiet Technical Scaffolding (`CppCodeEditor.jsx` & `JudgeServerBanner.jsx`)**:
   - Hid `JudgeServerBanner` completely when the C++ runner is healthy (showing only a quiet single-line `Reconnecting to C++ runner...` notice if offline) and hid advanced `+TRACE`/`+SIM_*` probe buttons in regular lessons (`showProbes = false`), keeping them exclusively inside the dedicated C++ Lab workbench.
+
+
+---
+
+## v10.0.0 Addendum — Four Dedicated Sem 3 Sprint 2 Learning Paths & DSA II C++ Story Visuals (`ui_agent`)
+
+- **Course Switcher Subject Isolation (`App.jsx` & `SUBJECTS`)**:
+  - Added four distinct Sprint 2 Case Study tracks (`S2 · SEPM (PetPal #64)`, `S2 · ML (Campaign #32)`, `S2 · AI (Refund #181)`, and `S2 · DSA II (String #148)`) directly inside the Course Switcher with compact responsive badges (`S2SE`, `S2ML`, `S2AI`, `S2DP`) so learners jump cleanly into the exact evaluation track they are revising.
+- **Bespoke Sprint 2 Story Animations (`StoryIllustrations.jsx`)**:
+  - Designed three semantic-token SVG animations matching the live C++17 Weighted Edit Distance exercises: `AnimWeightedFlip` (showing `(1,1,1)` vs `(1,1,5)` flipping `"cat" -> "cut"`), `AnimTwoRowSwap` (showing `prevRow`/`currRow` pointer O(1) swaps + asymmetric weight flip), and `AnimReplayCursor` (showing `working` string cursor staying put on `DELETE` vs stepping on `INSERT`).
+- **Focused Chunk Splitting (`vite.config.js`)**:
+  - Isolated all Sprint 2 curriculum modules inside a lazy-loaded `data-sprint2` Rollup chunk so initial DSA/Core bundles remain unaffected.
