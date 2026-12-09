@@ -457,3 +457,9 @@
 - [x] Rewrite every lesson, guidebook, quiz, flashcard and blitz in plain English: one real-life story per lesson, short sentences, each term defined on first use (style lint: 0 issues)
 - [x] Add 34 looping story animations, one per teaching lesson: `StoryAnimS2Sepm.jsx`, `StoryAnimS2Ml.jsx`, `StoryAnimS2Ai.jsx`, `StoryAnimS2Dsa2.jsx`, lazy-loaded per subject through `S2_SCENE_GROUPS` in `StoryIllustrations.jsx`
 - [x] Simplify the text of the 3 DSA II code labs (code, harness and tests unchanged; judge still Accepted)
+
+## Phase 75 — Make the Sprint 2 Project Folder Agree With Its Code
+- [x] Fix the contradictions inside `/Users/ns/code/final-sem3-sprint2/` (docs now follow the code): AI approval matrix, redaction, 11 forbidden words, RULE-02/RULE-06 wording, TC-04 output and 13-field audit rows; ML brief note, call-length medians, odds wording, `app.py` text; DSA 262,144 cells, 4,096-step walk back, O(3^(m+n)); SEPM R-03/R-04 tie-break, 16 + 6 pd labels, PERT 31.25–36.75, revenue-based payback
+- [x] Re-run checks on scratch copies: `triage_engine.py --test` 6/6, Streamlit `AppTest` passed, C++ `test_suite` 26/26, SEPM PERT/budget recompute
+- [x] Align the course: SEPM PERT range (31.25–36.75), AI approval tiers apply within 30 days, phone redaction listed as a next step
+- [x] Replace the stale `german-trainer-handoff/sprint2CasesCurriculum.js` with copies of the 4 live course files and rewrite `handoff.md` §2 as the real integration status
