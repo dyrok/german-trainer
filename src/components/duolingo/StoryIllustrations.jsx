@@ -1257,8 +1257,8 @@ function AnimTwoRowSwap() {
   const bug = step === 3;
   const beats = [
     "a = \"AB\" is shorter than b = \"ABCD\": rows would be 5 cells wide",
-    "Flip to \"ABCD\" -> \"AB\" AND swap prices: ins 1 <-> del 4",
-    "Keep only prevRow + currRow, swap after each row: answer 2",
+    "Flip to \"ABCD\" -> \"AB\" AND swap costs: ins 1 <-> del 4",
+    "Keep only prev + cur, swap(prev, cur) after each row: answer 2",
     "Bug: flip strings but keep ins=1, del=4 -> answer 8, wrong",
   ];
   const insV = flipped && !bug ? 4 : 1;
@@ -1275,12 +1275,12 @@ function AnimTwoRowSwap() {
       <text x="212" y="73" textAnchor="middle" fill={SC.ink} fontSize="11" fontFamily={MONO} fontWeight="600">del={delV}</text>
       <text x="340" y="41" textAnchor="middle" fill={SC.muted} fontSize="10.5" fontFamily={MONO}>sub=10</text>
       <text x="340" y="73" textAnchor="middle" fill={bug ? SC.accent : flipped ? SC.green : SC.muted} fontSize="10.5" fontFamily={MONO} fontWeight="600">
-        {bug ? "recurse(b, a, ins, del)" : flipped ? "recurse(b, a, del, ins)" : "m=2 < n=4"}
+        {bug ? "twoRowDP(b, a, ins, del)" : flipped ? "twoRowDP(b, a, del, ins)" : "m=2 < n=4"}
       </text>
       {step >= 2 && (
         <g>
-          <text x="40" y="118" fill={SC.muted} fontSize="10.5" fontFamily={MONO} fontWeight="600">prevRow</text>
-          <text x="40" y="152" fill={SC.muted} fontSize="10.5" fontFamily={MONO} fontWeight="600">currRow</text>
+          <text x="40" y="118" fill={SC.muted} fontSize="10.5" fontFamily={MONO} fontWeight="600">prev</text>
+          <text x="40" y="152" fill={SC.muted} fontSize="10.5" fontFamily={MONO} fontWeight="600">cur</text>
           {(bug ? [[12, 8, 4], [16, 12, 8]] : [[3, 2, 1], [4, 3, 2]]).map((row, r) =>
             row.map((v, k) => {
               const last = r === 1 && k === 2;
@@ -1301,52 +1301,64 @@ function AnimTwoRowSwap() {
   );
 }
 
-// s2-dsa2-u3-debug: Replay "cat" -> "cut" with MATCH, DELETE, INSERT:u, MATCH and watch the cursor
+// s2-dsa2-u3-debug: replayOk on "cat" -> "cut" with M c, D a, I u, M t: pos walks a, result grows
 function AnimReplayCursor() {
-  const step = useStoryPhase(5, 1400, 4);
+  const step = useStoryPhase(5, 1500, 4);
   const states = [
-    { word: ["c", "a", "t"], cur: 0, op: "start", cost: 0 },
-    { word: ["c", "a", "t"], cur: 1, op: "MATCH", cost: 0 },
-    { word: ["c", "t"], cur: 1, op: "DELETE", cost: 1 },
-    { word: ["c", "u", "t"], cur: 2, op: "INSERT:u", cost: 2 },
-    { word: ["c", "u", "t"], cur: 3, op: "MATCH", cost: 2 },
+    { pos: 0, result: "", op: "start", cost: 0 },
+    { pos: 1, result: "c", op: "M  c -> c", cost: 0 },
+    { pos: 2, result: "c", op: "D  a -> -", cost: 1 },
+    { pos: 2, result: "cu", op: "I  - -> u", cost: 2 },
+    { pos: 3, result: "cut", op: "M  t -> t", cost: 2 },
   ];
   const st = states[step];
   const beats = [
-    "working = \"cat\", cursor at 0",
-    "MATCH 'c' -> cursor moves to 1",
-    "DELETE 'a' -> 't' slides left, cursor STAYS at 1",
-    "INSERT 'u' at 1 -> \"cut\", cursor moves to 2",
-    "MATCH 't' -> cursor reaches the end, working == \"cut\", total 2",
+    "a = \"cat\", pos = 0, result = \"\"",
+    "M: a[0] is 'c', so pos moves to 1 and 'c' goes into result",
+    "D: a[1] is 'a', pos moves to 2, nothing is written (bug: writing '-')",
+    "I: uses no letter of a, so pos stays at 2, 'u' goes into result",
+    "M: pos reaches 3 = a.size(), result == \"cut\", price 2 = cost: PASS",
   ];
-  const bx = 120;
-  const bw = 52;
+  const bx = 130;
+  const bw = 46;
+  const a = ["c", "a", "t"];
   return (
-    <AnimStage label="Replay checker moving a cursor through cat to produce cut" step={step} total={5} beatText={beats[step]}>
-      <text x="220" y="34" textAnchor="middle" fill={SC.ink} fontSize="12" fontFamily={MONO} fontWeight="600">op: {st.op}</text>
-      {st.word.map((c, k) => {
-        const isNew = step >= 3 && k === 1;
+    <AnimStage label="replayOk walking pos through cat and building result cut" step={step} total={5} beatText={beats[step]}>
+      <text x="220" y="26" textAnchor="middle" fill={SC.ink} fontSize="12" fontFamily={MONO} fontWeight="600">edit: {st.op}</text>
+      <text x="100" y="62" textAnchor="end" fill={SC.muted} fontSize="10.5" fontFamily={MONO} fontWeight="600">a</text>
+      {a.map((c, k) => {
+        const used = k < st.pos;
         return (
-          <g key={`${step}-${k}`}>
-            <rect x={bx + k * bw} y="56" width={bw - 8} height="44" rx="8" fill={isNew ? SC.greenSoft : SC.paper} stroke={isNew ? SC.green : SC.ink} strokeWidth="2" />
-            <text x={bx + k * bw + (bw - 8) / 2} y="84" textAnchor="middle" fill={SC.ink} fontSize="17" fontFamily={MONO} fontWeight="600">{c}</text>
-            <text x={bx + k * bw + (bw - 8) / 2} y="114" textAnchor="middle" fill={SC.muted} fontSize="9.5" fontFamily={MONO}>[{k}]</text>
+          <g key={`a-${k}`}>
+            <rect x={bx + k * bw} y="40" width={bw - 8} height="36" rx="8" fill={used ? SC.fill : SC.paper} stroke={used ? SC.line : SC.ink} strokeWidth="2" />
+            <text x={bx + k * bw + (bw - 8) / 2} y="64" textAnchor="middle" fill={used ? SC.muted : SC.ink} fontSize="16" fontFamily={MONO} fontWeight="600">{c}</text>
           </g>
         );
       })}
-      <motion.g initial={false} animate={{ x: st.cur * bw, y: 0 }} transition={STORY_TRANS}>
-        <path d={`M ${bx + (bw - 8) / 2} 124 l -8 12 l 16 0 z`} fill={SC.accent} />
-        <text x={bx + (bw - 8) / 2} y="152" textAnchor="middle" fill={SC.accent} fontSize="10" fontFamily={MONO} fontWeight="600">cursor</text>
+      <motion.g initial={false} animate={{ x: st.pos * bw, y: 0 }} transition={STORY_TRANS}>
+        <path d={`M ${bx + (bw - 8) / 2} 82 l -7 10 l 14 0 z`} fill={SC.accent} />
+        <text x={bx + (bw - 8) / 2} y="104" textAnchor="middle" fill={SC.accent} fontSize="10" fontFamily={MONO} fontWeight="600">pos</text>
       </motion.g>
+      <text x="100" y="140" textAnchor="end" fill={SC.muted} fontSize="10.5" fontFamily={MONO} fontWeight="600">result</text>
+      {["c", "u", "t"].map((c, k) => {
+        const shown = k < st.result.length;
+        const fresh = shown && k === st.result.length - 1 && step > 0 && step !== 2;
+        return (
+          <g key={`r-${k}`}>
+            <rect x={bx + k * bw} y="118" width={bw - 8} height="36" rx="8" fill={fresh ? SC.greenSoft : SC.paper} stroke={fresh ? SC.green : shown ? SC.ink : SC.line} strokeWidth={shown ? 2 : 1.2} strokeDasharray={shown ? undefined : "3 3"} />
+            {shown && <text x={bx + k * bw + (bw - 8) / 2} y="142" textAnchor="middle" fill={SC.ink} fontSize="16" fontFamily={MONO} fontWeight="600">{c}</text>}
+          </g>
+        );
+      })}
       {step === 2 && (
-        <g>
-          <path d={`M ${bx + 2 * bw + (bw - 8) / 2} 124 l -8 12 l 16 0 z`} fill="none" stroke={SC.amber} strokeWidth="1.5" strokeDasharray="3 2" />
-          <text x={bx + 2 * bw + (bw - 8) / 2 + 40} y="134" fill={SC.amber} fontSize="9.5" fontFamily={MONO}>bug: cursor++</text>
-        </g>
+        <text x={bx + 1 * bw + (bw - 8) / 2} y="172" textAnchor="middle" fill={SC.amber} fontSize="9.5" fontFamily={MONO}>nothing written here</text>
       )}
-      <text x="372" y="72" textAnchor="middle" fill={SC.muted} fontSize="10" fontFamily={MONO}>total</text>
-      <text x="372" y="94" textAnchor="middle" fill={step === 4 ? SC.green : SC.ink} fontSize="18" fontFamily={MONO} fontWeight="700">{st.cost}</text>
-      <text x="372" y="112" textAnchor="middle" fill={SC.muted} fontSize="9.5" fontFamily={MONO}>(1,1,5)</text>
+      <text x="380" y="62" textAnchor="middle" fill={SC.muted} fontSize="10" fontFamily={MONO}>price</text>
+      <text x="380" y="86" textAnchor="middle" fill={step === 4 ? SC.green : SC.ink} fontSize="18" fontFamily={MONO} fontWeight="700">{st.cost}</text>
+      <text x="380" y="104" textAnchor="middle" fill={SC.muted} fontSize="9.5" fontFamily={MONO}>(1,1,5)</text>
+      {step === 4 && (
+        <text x="380" y="142" textAnchor="middle" fill={SC.green} fontSize="13" fontFamily={FONT} fontWeight="700">PASS ✓</text>
+      )}
     </AnimStage>
   );
 }

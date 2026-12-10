@@ -181,7 +181,7 @@ const PROMPT_ROWS = [
   ["2 Context", "messy emails"],
   ["3 Task", "pull out 4 fields"],
   ["4 Constraints", "never guess"],
-  ["5 Examples", "2 worked, A and B"],
+  ["5 Examples", "2 worked examples"],
   ["6 Format", "JSON only"],
 ];
 
@@ -264,10 +264,10 @@ const DABBA_SUBS = [
   ["Mr. Desai's", "own lunch"],
 ];
 const SHOP_SUBS = [
-  ["email", "arrives"],
-  ["Prompt 1", "reads it"],
+  ["message", "arrives"],
+  ["stand-in for", "Prompt 1"],
   ["rules check", "orders.json"],
-  ["reply", "goes out"],
+  ["reply written,", "row logged"],
 ];
 
 function Tiffin({ x, y }) {
@@ -288,7 +288,7 @@ function AnimDabbawala() {
     "2. AI processing: at Dadar, a new sorter misreads a smudged lid code",
     "3. Validation: Ganesh checks his list and catches the mistake",
     "4. Output: Mr. Desai gets his own lunch, not a stranger's",
-    "5. Cedar & Clay runs the same 4 stages: email, Prompt 1, rules, reply",
+    "5. Cedar & Clay runs the same 4 stages: message, Prompt 1, rules, reply and log",
   ];
   const project = step === 4;
   const tiffinX = [57, 161, 265, 369, 369][step];
@@ -356,7 +356,7 @@ function AnimDhabaChain() {
     "2. He promises paneer tikka to table 7, but the paneer ran out an hour ago",
     "3. Split it: prep cook writes, manager checks stock, server tells the table",
     "4. Prompt 1 writes Maya's slip: ORD-88412, damaged_in_transit, replacement",
-    "5. Rules pass, so Prompt 2 promises a replacement within 2 business days",
+    "5. Rules pass, so Prompt 2 says the replacement is approved, no dates",
   ];
   const solo = step <= 1;
   const chain = step >= 3;
@@ -440,9 +440,9 @@ function AnimDhabaChain() {
         </Show>
         <Show on={step === 4} delay={0.45}>
           <Label x={364} y={110} size={10} bold>Reply to Maya</Label>
-          <Label x={364} y={132} size={10} color={SC.green} bold>Free replacement</Label>
-          <Label x={364} y={150} size={10} color={SC.green} bold>within 2</Label>
-          <Label x={364} y={168} size={10} color={SC.green} bold>business days</Label>
+          <Label x={364} y={132} size={10} color={SC.green} bold>Replacement</Label>
+          <Label x={364} y={150} size={10} color={SC.green} bold>is approved</Label>
+          <Label x={364} y={168} size={9.5} color={SC.muted}>no dates or $</Label>
         </Show>
       </Show>
     </AnimStage>
@@ -470,12 +470,12 @@ function AnimChaiIteration() {
     "2. She tests it on 6 orders: only 2 cups come out right",
     "3. V2 card: exact amounts, a sample cup, 'if sugar isn't mentioned, ask'",
     "4. Next round, all 6 cups are right",
-    "5. Cedar & Clay, no made-up refund promises: V1 2 of 6, V2 6 of 6",
+    "5. Cedar & Clay prompts: V1 was one line, V2 has 6 parts. No model was run",
   ];
   const v2 = step >= 2;
   const marks = step === 1 ? V1_RIGHT : step === 3 ? V1_RIGHT.map(() => true) : null;
   return (
-    <AnimStage label="Looping animation of a vague chai recipe card failing four of six cups, a better card passing all six, then the project's V1 and V2 scores" step={step} total={5} beatText={beats[step]}>
+    <AnimStage label="Looping animation of a vague chai recipe card failing four of six cups, a better card passing all six, then the project's one-line V1 prompts and six-part V2 prompts, checked by reading" step={step} total={5} beatText={beats[step]}>
       <motion.g initial={false} animate={{ opacity: step === 4 ? 0.4 : 1 }} transition={STORY_TRANS}>
         <Person x={22} y={104} s={0.9} />
         <Label x={22} y={160} size={10} bold>Pooja</Label>
@@ -515,20 +515,18 @@ function AnimChaiIteration() {
         </Show>
       </Show>
 
-      {/* Project scores */}
+      {/* V1 and V2 prompts, checked by reading */}
       <Show on={step === 4} dy={6}>
         <rect x="190" y="18" width="242" height="150" rx="10" fill={SC.paper} stroke={SC.ink} strokeWidth="1.3" />
-        <Label x={311} y={38} size={10.5} bold>No made-up refund promises</Label>
-        <Label x={311} y={54} size={9.5} color={SC.muted}>Cedar & Clay, 6 test cases</Label>
+        <Label x={311} y={38} size={10.5} bold>Cedar & Clay prompts, V1 to V2</Label>
+        <Label x={311} y={54} size={9.5} color={SC.muted}>Checked by reading, not by a model run</Label>
         <Label x={206} y={88} size={10.5} bold anchor="start">V1</Label>
-        <rect x="232" y="76" width="138" height="16" rx="4" fill={SC.fill} stroke={SC.line} strokeWidth="1" />
-        <motion.rect x="232" y="76" height="16" rx="4" fill={SC.accent} initial={false} animate={{ width: step === 4 ? 46 : 0 }} transition={{ duration: 0.6, ease: STORY_EASE }} />
-        <Label x={378} y={88} size={10} bold mono anchor="start" color={SC.accent}>2 of 6</Label>
+        <rect x="232" y="76" width="190" height="16" rx="4" fill={SC.accentSoft} stroke={SC.accent} strokeWidth="1" />
+        <Label x={327} y={88} size={9.5} bold color={SC.accent}>one line, no limits</Label>
         <Label x={206} y={128} size={10.5} bold anchor="start">V2</Label>
-        <rect x="232" y="116" width="138" height="16" rx="4" fill={SC.fill} stroke={SC.line} strokeWidth="1" />
-        <motion.rect x="232" y="116" height="16" rx="4" fill={SC.green} initial={false} animate={{ width: step === 4 ? 138 : 0 }} transition={{ duration: 0.8, ease: STORY_EASE, delay: 0.2 }} />
-        <Label x={378} y={128} size={10} bold mono anchor="start" color={SC.green}>6 of 6</Label>
-        <Label x={311} y={156} size={9.5} color={SC.muted}>test, find the failure, fix, test again</Label>
+        <rect x="232" y="116" width="190" height="16" rx="4" fill={SC.greenSoft} stroke={SC.green} strokeWidth="1" />
+        <Label x={327} y={128} size={9.5} bold color={SC.green}>6 parts, fixed lists, do not guess</Label>
+        <Label x={311} y={156} size={9.5} color={SC.muted}>so no accuracy score is claimed</Label>
       </Show>
     </AnimStage>
   );
@@ -542,7 +540,7 @@ function AnimChequeOrder() {
     "2. A ₹60,000 cheque comes in, from a book on the stolen list",
     "3. Amount checked first: it goes to the manager as a normal big payment",
     "4. Stolen list checked first: it goes straight to the fraud desk",
-    "5. Devon: $120 and 4 claims in 60 days. RULE-06 runs before RULE-04",
+    "5. Devon: $120 and 4 claims in 60 days. Rule 1 runs before rule 6",
   ];
   const project = step === 4;
   const fraudFirst = step >= 3;
@@ -555,7 +553,7 @@ function AnimChequeOrder() {
   ];
   const ROW_Y = [40, 80];
   return (
-    <AnimStage label="Looping animation of a cashier checking a stolen cheque in two different orders, then Devon's claim checked for fraud before the refund cap" step={step} total={5} beatText={beats[step]}>
+    <AnimStage label="Looping animation of a cashier checking a stolen cheque in two different orders, then Devon's claim checked for fraud before the amount limit" step={step} total={5} beatText={beats[step]}>
       {/* Mr. Iyer */}
       <motion.g initial={false} animate={{ opacity: project ? 0.3 : 1 }} transition={STORY_TRANS}>
         <Person x={30} y={84} />
@@ -589,12 +587,12 @@ function AnimChequeOrder() {
       ))}
       <motion.g initial={false} animate={{ y: fraudFirst ? ROW_Y[1] : ROW_Y[0] }} transition={{ duration: 0.6, ease: STORY_EASE }}>
         <text x="226" y="18" fill={step === 2 ? SC.accent : SC.ink} fontSize="10" fontFamily={FONT} fontWeight="600">
-          {project ? "RULE-04 cap" : "Amount check"}
+          {project ? "Rule 6 limit" : "Amount check"}
         </text>
       </motion.g>
       <motion.g initial={false} animate={{ y: fraudFirst ? ROW_Y[0] : ROW_Y[1] }} transition={{ duration: 0.6, ease: STORY_EASE }}>
         <text x="226" y="18" fill={fraudFirst ? SC.green : SC.ink} fontSize="10" fontFamily={FONT} fontWeight="600">
-          {project ? "RULE-06 fraud" : "Stolen list check"}
+          {project ? "Rule 1 fraud" : "Stolen list check"}
         </text>
       </motion.g>
 
@@ -645,7 +643,7 @@ function AnimPharmacyRegister() {
     "2. Farhan covers the number before he photocopies it for the file",
     "3. An inspector asks who sold 10 strips of an antibiotic on 3 December",
     "4. The register lists date, medicine, doctor and seller. Found in a minute",
-    "5. Card numbers become [REDACTED-CARD], and TC-01 is row AUD-2026-009142",
+    "5. Card numbers become [CARD], and Maya's TC-01 is case RF-0001",
   ];
   const project = step === 4;
   const COLS = [["Date", 208], ["Medicine", 250], ["Doctor", 344], ["Seller", 392]];
@@ -713,14 +711,14 @@ function AnimPharmacyRegister() {
           <DigitBlocks x={28} y={62} color={SC.accent} />
         </motion.g>
         <motion.g initial={false} animate={{ opacity: project ? 1 : 0 }} transition={{ duration: 0.3, delay: project ? 0.8 : 0 }}>
-          <Chip x={26} y={60} w={120} h={18} text="[REDACTED-CARD]" tone="green" mono />
+          <Chip x={26} y={60} w={80} h={18} text="[CARD]" tone="green" mono />
         </motion.g>
         <Label x={112} y={100} size={9.5} color={SC.muted}>13 to 19 digits, hidden at intake</Label>
 
         <rect x="222" y="14" width="210" height="96" rx="8" fill={SC.fill} stroke={SC.ink} strokeWidth="1.3" />
         <Label x={327} y={32} size={10} bold mono>audit_log.json</Label>
         <Label x={234} y={56} size={9.5} anchor="start" color={SC.muted}>one row per decision</Label>
-        <Chip x={234} y={66} w={186} h={22} text="AUD-2026-009142 · TC-01" tone="blue" mono size={10} />
+        <Chip x={234} y={66} w={186} h={22} text="RF-0001 · TC-01" tone="blue" mono size={10} />
 
         <Chip x={84} y={128} w={272} h={24} text="PII hidden, and every decision on record" tone="green" size={10.5} />
       </Show>
@@ -797,7 +795,7 @@ function AnimSocietySecretary() {
       {/* Step 5: Cedar & Clay */}
       <Show on={project} dy={8}>
         <Chip x={14} y={16} w={130} h={24} text="Up to $100" tone="green" size={10.5} />
-        <Label x={156} y={32} size={10} anchor="start">paid by the system itself</Label>
+        <Label x={156} y={32} size={10} anchor="start">approved by the rules alone</Label>
 
         <rect x="14" y="54" width="190" height="34" rx="7" fill={SC.paper} stroke={SC.ink} strokeWidth="1.3" />
         <Label x={109} y={75} size={10} bold>Priya · TC-05 · $245</Label>
@@ -838,7 +836,7 @@ const CASES = [
   ["TC-01 · Maya", "Auto eligible", "green"],
   ["TC-02 · Rohan", "Auto ineligible", "accent"],
   ["TC-03 · Elena", "Auto ineligible", "accent"],
-  ["TC-04 · Sam", "Clarify", "amber"],
+  ["TC-04 · No ID", "Clarify", "amber"],
   ["TC-05 · Priya", "Human approval", "blue"],
   ["TC-06 · Devon", "Fraud review", "ink"],
 ];
@@ -849,14 +847,14 @@ function AnimDrivingTest() {
     "1. Aditi's RTO test in Jaipur has six stops, not just a straight road",
     "2. Each stop checks a different skill: slope, reverse parking, roundabout",
     "3. Aditi passes all six, so the examiner signs her licence",
-    "4. TC-01 to TC-06 each push a different path, covering all 5 buckets",
-    "5. Running the test command prints 6 passed, 0 failed",
+    "4. 13 test messages push different paths and cover all 5 routes. Six are shown",
+    "5. The whole suite, 13 messages and 17 more checks, prints 30 passed, 0 failed",
   ];
   const project = step >= 3;
   const done = step === 1 ? 3 : step === 2 ? 6 : 0;
   const car = CAR_PATH[Math.min(step, 2)];
   return (
-    <AnimStage label="Looping animation of a driving test with six stops passed one by one, then six test cases covering five routing buckets and a passing test run" step={step} total={5} beatText={beats[step]}>
+    <AnimStage label="Looping animation of a driving test with six stops passed one by one, then test messages covering five routes and a passing test run" step={step} total={5} beatText={beats[step]}>
       <Show on={!project}>
         {/* Track */}
         <rect x="24" y="40" width="250" height="96" rx="34" fill="none" stroke={SC.line} strokeWidth="14" />
@@ -904,14 +902,14 @@ function AnimDrivingTest() {
             </g>
           );
         })}
-        <Chip x={64} y={150} w={180} h={24} text="All 5 routing buckets" tone="ink" size={10.5} />
+        <Chip x={64} y={150} w={180} h={24} text="13 messages, all 5 routes" tone="ink" size={10.5} />
 
         <rect x="310" y="14" width="122" height="124" rx="8" fill={SC.paper} stroke={SC.ink} strokeWidth="1.4" />
         <Label x={320} y={34} size={9.5} mono anchor="start" color={SC.muted}>$ python3</Label>
-        <Label x={320} y={50} size={9.5} mono anchor="start" color={SC.muted}>triage_engine.py</Label>
+        <Label x={320} y={50} size={9.5} mono anchor="start" color={SC.muted}>triage.py</Label>
         <Label x={320} y={66} size={9.5} mono anchor="start" color={SC.muted}>--test</Label>
         <Show on={step === 4} delay={0.3}>
-          <Label x={320} y={98} size={11} mono bold anchor="start" color={SC.green}>6 passed</Label>
+          <Label x={320} y={98} size={11} mono bold anchor="start" color={SC.green}>30 passed</Label>
           <Label x={320} y={118} size={11} mono bold anchor="start">0 failed</Label>
         </Show>
       </Show>

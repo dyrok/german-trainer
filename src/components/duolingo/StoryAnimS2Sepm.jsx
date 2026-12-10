@@ -324,7 +324,7 @@ function AnimTicketRail() {
       <Show on={step === 4}>
         <Chip x={110} y={10} w={220} text="Modules post events on a shared bus" />
         <rect x="16" y="74" width="112" height="26" rx="6" fill={SC.paper} stroke={SC.accent} strokeWidth="1.5" />
-        <Label x={72} y={91} mono color={SC.accent} weight={600}>Appointment</Label>
+        <Label x={72} y={91} mono size={9.5} color={SC.accent} weight={600}>BookingService</Label>
         <line x1="128" y1="87" x2="144" y2="87" stroke={SC.ink} strokeWidth="1.4" />
         <Head x={150} y={87} />
         <rect x="150" y="76" width="136" height="22" rx="6" fill={SC.blueSoft} stroke={SC.blue} strokeWidth="1.5" />
@@ -367,7 +367,7 @@ function AnimBrunoBooster() {
     "Bruno's vaccine card is lost, and the clinic phone is busy 08:30 to 11:30",
     "Across the 5 clinics, only 46% of pets get boosters on time",
     "The Chief Vet's rule: medical notes stay in the clinic's own software",
-    "The BRD's goal: lift on-time boosters to 80%, about 850 more visits a year",
+    "The BRD's goal: 80% on time, about 850 more visits a year (assumed volumes)",
     "PetPal keeps vaccine dates and an ehrRefId link. Clinical notes: 0",
   ];
   return (
@@ -483,13 +483,13 @@ function AnimTwoLayerBudget() {
     "Kitchen budget ₹2 lakh: wages ₹50,000 plus fittings ₹1.2 lakh = ₹1.7 lakh",
     "Balcony garden added. The carpenter says only ₹25,000 more in wages",
     "Pots, plants and waterproofing add ₹60,000. Total ₹2.55 lakh: over budget",
-    "PetPal's store on wages alone: ₹4.26 lakh, under the ₹8 lakh cap",
-    "With its other costs added, the store version really costs ₹9.75 lakh",
+    "PetPal's store on labour alone: ₹4.26 lakh, under the ₹8 lakh cap",
+    "With its assumed other costs added, the store version comes to ₹9.75 lakh",
   ];
   const capK = segY(KIT, 2);
   const capP = segY(PET, 8);
   return (
-    <AnimStage label="Looping animation of two stacked cost bars: a kitchen that goes over budget once the balcony extras are added, and PetPal's store that only looks cheap on wages" step={step} total={5} beatText={beats[step]}>
+    <AnimStage label="Looping animation of two stacked cost bars: a kitchen that goes over budget once the balcony extras are added, and PetPal's store that only looks cheap on labour" step={step} total={5} beatText={beats[step]}>
       {/* Neha's kitchen */}
       <motion.g initial={false} animate={{ opacity: step >= 3 ? 0.35 : 1 }} transition={STORY_TRANS}>
         <Label x={110} y={20} size={10.5} weight={600}>Neha's kitchen</Label>
@@ -527,14 +527,14 @@ function AnimTwoLayerBudget() {
         <line x1="276" y1={capP} x2="424" y2={capP} stroke={SC.ink} strokeWidth="1.3" strokeDasharray="4 3" />
         <Label x={274} y={capP - 10} anchor="end" size={9.5} color={SC.muted}>Cap</Label>
         <Label x={274} y={capP + 1} anchor="end" size={9.5} mono>₹8 lakh</Label>
-        <Label x={328} y={147} anchor="start" size={9.5}>Wages ₹4.26 lakh</Label>
+        <Label x={328} y={147} anchor="start" size={9.5}>Labour ₹4.26 lakh</Label>
       </Show>
       <Show on={step === 3}>
-        <Chip x={262} y={28} w={136} h={18} text="Wages only: looks fine" tone="green" />
+        <Chip x={262} y={28} w={136} h={18} text="Labour only: looks fine" tone="green" />
       </Show>
       <Show on={step === 4}>
         <Label x={328} y={92} anchor="start" size={9.5} weight={600} color={SC.accent}>+ other costs</Label>
-        <Chip x={262} y={28} w={136} h={18} text="Real total ₹9.75 lakh" tone="accent" />
+        <Chip x={262} y={28} w={136} h={18} text="Plan total ₹9.75 lakh" tone="accent" />
         <Chip x={270} y={172} w={100} h={16} text="Scope creep" tone="accent" size={9.5} />
       </Show>
     </AnimStage>
@@ -603,7 +603,7 @@ function AnimHousePlans() {
     "Wiring plan: kitchen on the left. Floor plan: kitchen on the right",
     "The electrician cuts into the wrong wall. The fix costs ₹15,000",
     "UML is a set of standard diagrams for software. PetPal draws 5 of them",
-    "All 5 use the same 4 actors and the same 6 appointment states",
+    "All 5 use the same 5 actors and the same 6 appointment states",
   ];
   const plansOn = step <= 2;
   return (
@@ -661,7 +661,7 @@ function AnimHousePlans() {
           <line key={name} x1={50 + i * 84} y1="96" x2={50 + i * 84} y2="106" stroke={SC.blue} strokeWidth="1.3" />
         ))}
         <rect x="12" y="106" width="416" height="20" rx="6" fill={SC.blueSoft} stroke={SC.blue} strokeWidth="1.3" />
-        <Label x={220} y={120} weight={600} color={SC.blue}>4 actors: pet owner, receptionist, vet, partner</Label>
+        <Label x={220} y={120} weight={600} color={SC.blue}>5 actors: owner, receptionist, vet, partner, 09:00 timer</Label>
         {STATES.map((s, i) => (
           <g key={s}>
             <rect x={12 + i * 70} y="136" width="66" height="20" rx="10" fill={SC.paper} stroke={SC.green} strokeWidth="1.3" />
@@ -831,7 +831,7 @@ function AnimCinemaBVA() {
     "Day one: a 17-year-old buys a ticket. The check said age >= 17",
     "BVA tests the edge: 17 must be refused, and 18 allowed",
     "PetPal pet age must be 1 to 360 months. Test 0, 1, 360 and 361",
-    "Age 0 was wrongly accepted. The test at 0 caught bug DEF-01",
+    "Sample defect log, DEF-01: a blank age read as 0. A test at 0 catches it",
   ];
   const cinemaOn = step <= 2;
   return (
@@ -894,7 +894,7 @@ function AnimCinemaBVA() {
       <Show on={step === 4}>
         <line x1="70" y1="64" x2="70" y2="92" stroke={SC.accent} strokeWidth="1.3" />
         <Chip x={12} y={46} w={136} h={18} text="Age 0 accepted: DEF-01" tone="accent" size={9.5} />
-        <Chip x={130} y={160} w={180} h={20} text="Caught by the test at 0" tone="green" />
+        <Chip x={130} y={160} w={180} h={20} text="A test at 0 catches it" tone="green" />
       </Show>
     </AnimStage>
   );

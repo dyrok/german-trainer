@@ -37,8 +37,10 @@ const LEVEL_TONE = {
   Stretch: "text-[#b45309] border-[#f59e0b]/40",
 };
 
-function storageKey(projectId, suffix) {
-  return `algolingo_ws_${projectId}_${suffix}`;
+// Projects bump `storageVersion` when their files change, so edits saved for old code never load.
+function storageKey(project, suffix) {
+  const version = project.storageVersion ? `_v${project.storageVersion}` : "";
+  return `algolingo_ws_${project.id}${version}_${suffix}`;
 }
 
 function readJson(key, fallback) {
@@ -79,8 +81,8 @@ export function parseTestOutput(stdout = "") {
   const pass = [];
   const fail = [];
   for (const line of String(stdout).split("\n")) {
-    if (line.startsWith("[PASS] ")) pass.push(line.slice(7).split(" (")[0].trim());
-    else if (line.startsWith("[FAIL] ")) fail.push(line.slice(7).split(" -- ")[0].trim());
+    if (line.startsWith("[PASS] ")) pass.push(line.slice(7).trim());
+    else if (line.startsWith("[FAIL] ")) fail.push(line.slice(7).trim());
   }
   return { pass, fail };
 }
@@ -199,13 +201,13 @@ function WorkspaceShell({ project, lesson, onExit, onComplete, onRecordComplete,
   const fileMeta = useMemo(() => Object.fromEntries(project.files.map((f) => [f.path, f])), [project]);
 
   const [missionId, setMissionId] = useState(() => {
-    const last = readJson(storageKey(project.id, "last"), null);
+    const last = readJson(storageKey(project, "last"), null);
     return missions.some((m) => m.id === last) ? last : missions[0]?.id;
   });
   const mission = missions.find((m) => m.id === missionId) || missions[0];
   const starter = useMemo(() => buildMissionFiles(project, mission), [project, mission]);
 
-  const [solved, setSolved] = useState(() => new Set(readJson(storageKey(project.id, "solved"), [])));
+  const [solved, setSolved] = useState(() => new Set(readJson(storageKey(project, "solved"), [])));
   const [files, setFiles] = useState(starter);
   const [openPath, setOpenPath] = useState(mission?.focus?.file || "edit_distance.cpp");
   const [focusLine, setFocusLine] = useState(null);
@@ -222,7 +224,7 @@ function WorkspaceShell({ project, lesson, onExit, onComplete, onRecordComplete,
 
   // Load the saved edits whenever the mission changes.
   useEffect(() => {
-    const saved = readJson(storageKey(project.id, `m_${mission.id}`), {});
+    const saved = readJson(storageKey(project, `m_${mission.id}`), {});
     const next = { ...starter };
     for (const [path, content] of Object.entries(saved)) {
       if (typeof content === "string" && path in next && !fileMeta[path]?.readOnly) next[path] = content;
@@ -235,7 +237,7 @@ function WorkspaceShell({ project, lesson, onExit, onComplete, onRecordComplete,
     const focusFile = mission.focus?.file || "edit_distance.cpp";
     setOpenPath(focusFile);
     setFocusLine(lineOf(next[focusFile], mission.focus?.find));
-    writeJson(storageKey(project.id, "last"), mission.id);
+    writeJson(storageKey(project, "last"), mission.id);
     asideRef.current?.scrollTo?.({ top: 0 });
   }, [project.id, mission, starter, fileMeta]);
 
@@ -246,7 +248,7 @@ function WorkspaceShell({ project, lesson, onExit, onComplete, onRecordComplete,
       for (const [path, content] of Object.entries(files)) {
         if (content !== starter[path]) changed[path] = content;
       }
-      writeJson(storageKey(project.id, `m_${mission.id}`), changed);
+      writeJson(storageKey(project, `m_${mission.id}`), changed);
     }, 300);
     return () => clearTimeout(timer);
   }, [files, starter, project.id, mission.id]);
@@ -275,7 +277,7 @@ function WorkspaceShell({ project, lesson, onExit, onComplete, onRecordComplete,
         if (prev.has(id)) return prev;
         const next = new Set(prev);
         next.add(id);
-        writeJson(storageKey(project.id, "solved"), [...next]);
+        writeJson(storageKey(project, "solved"), [...next]);
         return next;
       });
     },
@@ -450,7 +452,9 @@ function WorkspaceShell({ project, lesson, onExit, onComplete, onRecordComplete,
       )}
       {currentMeta.kind === "doc" || currentMeta.kind === "script" ? (
         <pre
-          className="rounded-xl border border-white/[0.12] bg-[#141415] p-4 text-[12.5px] leading-relaxed text-[#ededed] font-mono whitespace-pre-wrap overflow-auto"
+          className={`rounded-xl border border-white/[0.12] bg-[#141415] p-4 text-[12.5px] leading-relaxed text-[#ededed] font-mono overflow-auto ${
+            openPath.endsWith(".csv") ? "whitespace-pre" : "whitespace-pre-wrap"
+          }`}
           style={{ maxHeight: editorHeight }}
         >
           {currentMeta.content}

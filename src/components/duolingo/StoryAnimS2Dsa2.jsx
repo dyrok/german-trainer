@@ -13,7 +13,8 @@ import {
 /* ═══════════════════════════════════════════════════════════════════
    7 LOOPING STORY ANIMATIONS · S2 DSA II · Weighted string transform (#148)
    Every beat follows the story card in dsa2StringTransformCurriculum.js.
-   Every number on screen is a number from that story.
+   Every number on screen is a number from that story, and each one traces to the
+   final project's src/results.csv, src/tests.cpp or src/edit_distance.cpp.
    ═══════════════════════════════════════════════════════════════════ */
 
 const SNAP = { duration: 0 };
@@ -184,8 +185,8 @@ function AnimTimesTable() {
   const beats = [
     "1. Aarav needs 7 × 8, so he counts on his fingers all over again",
     "2. Diya wrote a times-table chart once. She just reads the box: 56",
-    "3. Naive code on 13-letter words: 2,114,900,428 calls in 2.89 seconds",
-    "4. DP chart: 14 × 14 = 196 boxes, each filled once, done in 0.499 µs",
+    "3. Naive code on 13-letter words: 2,114,900,428 calls in 3.24 seconds",
+    "4. DP chart: 14 × 14 = 196 boxes, each filled once, done in 0.45 µs",
   ];
   return (
     <AnimStage label="Looping animation comparing a boy who recounts 7 times 8 on his fingers with a sister who reads it from a chart, then naive recursion against a DP table" step={step} total={4} beatText={beats[step]}>
@@ -232,7 +233,7 @@ function AnimTimesTable() {
       <text x="112" y="129" textAnchor="middle" fill={SC.ink} fontSize="10.5" fontFamily={FONT} fontWeight="600">Naive code, 13 letters</text>
       <motion.g initial={false} animate={{ opacity: step >= 2 ? 1 : 0 }} transition={step >= 2 ? STORY_TRANS : SNAP}>
         <text x="112" y="151" textAnchor="middle" fill={SC.accent} fontSize="11.5" fontFamily={MONO} fontWeight="700">2,114,900,428 calls</text>
-        <text x="112" y="172" textAnchor="middle" fill={SC.ink} fontSize="10.5" fontFamily={MONO}>2.89 seconds</text>
+        <text x="112" y="172" textAnchor="middle" fill={SC.ink} fontSize="10.5" fontFamily={MONO}>3.24 seconds</text>
       </motion.g>
 
       {/* DP chart panel */}
@@ -240,7 +241,7 @@ function AnimTimesTable() {
       <text x="328" y="129" textAnchor="middle" fill={SC.ink} fontSize="10.5" fontFamily={FONT} fontWeight="600">DP chart, 13 letters</text>
       <motion.g initial={false} animate={{ opacity: step === 3 ? 1 : 0 }} transition={step === 3 ? STORY_TRANS : SNAP}>
         <text x="328" y="151" textAnchor="middle" fill={SC.green} fontSize="11.5" fontFamily={MONO} fontWeight="700">14 × 14 = 196 boxes</text>
-        <text x="328" y="172" textAnchor="middle" fill={SC.ink} fontSize="10.5" fontFamily={MONO}>0.499 µs</text>
+        <text x="328" y="172" textAnchor="middle" fill={SC.ink} fontSize="10.5" fontFamily={MONO}>0.45 µs</text>
       </motion.g>
     </AnimStage>
   );
@@ -253,12 +254,12 @@ function AnimKiranaPaise() {
     "1. Karan's app adds ₹0.10 + ₹0.20, then checks: is the total ₹0.30?",
     "2. The computer gets 0.30000000000000004, so the check fails",
     "3. Switch to whole paise: 10 + 20 = 30, exact every time",
-    "4. validateCosts stops a negative price or one above 100,000",
-    "5. Project: whole-number int costs, each price from 0 to 100,000",
+    "4. validInput stops a negative cost or one above 100,000",
+    "5. Project: whole-number int costs, each cost from 0 to 100,000",
   ];
   const screen = step >= 2 ? 2 : step;
   return (
-    <AnimStage label="Looping animation of a kirana billing app where 0.1 plus 0.2 misses 0.3, then whole paise add up exactly, and a validateCosts gate stops bad prices" step={step} total={5} beatText={beats[step]}>
+    <AnimStage label="Looping animation of a kirana billing app where 0.1 plus 0.2 misses 0.3, then whole paise add up exactly, and a validInput gate stops bad costs" step={step} total={5} beatText={beats[step]}>
       {/* Kirana awning */}
       {Array.from({ length: 10 }).map((_, i) => (
         <rect key={i} x={10 + i * 22} y="10" width="22" height="16" fill={i % 2 ? SC.paper : SC.amberSoft} stroke={SC.amber} strokeWidth="1" />
@@ -294,9 +295,9 @@ function AnimKiranaPaise() {
         )}
       </motion.g>
 
-      {/* validateCosts gate */}
+      {/* validInput gate */}
       <motion.g initial={false} animate={{ opacity: step >= 3 ? 1 : 0.3 }} transition={STORY_TRANS}>
-        <text x="298" y="24" textAnchor="middle" fill={SC.ink} fontSize="10.5" fontFamily={MONO} fontWeight="700">validateCosts</text>
+        <text x="298" y="24" textAnchor="middle" fill={SC.ink} fontSize="10.5" fontFamily={MONO} fontWeight="700">validInput</text>
         <rect x="348" y="34" width="6" height="96" rx="2" fill={SC.fill} stroke={SC.ink} strokeWidth="1.3" />
         <motion.line
           x1="354"
@@ -312,9 +313,9 @@ function AnimKiranaPaise() {
           transition={STORY_TRANS}
         />
         <g opacity={step >= 3 ? 1 : 0}>
-          <Pill x={252} y={52} w={92} text="price < 0" tone="accent" />
+          <Pill x={252} y={52} w={92} text="cost < 0" tone="accent" />
           <Cross x={242} y={62} />
-          <Pill x={252} y={80} w={92} text="price > 100,000" tone="accent" />
+          <Pill x={252} y={80} w={92} text="cost > 100,000" tone="accent" />
           <Cross x={242} y={90} />
         </g>
         <motion.g
@@ -329,7 +330,7 @@ function AnimKiranaPaise() {
       {/* The concept */}
       <motion.g initial={false} animate={{ opacity: step === 4 ? 1 : 0 }} transition={STORY_TRANS}>
         <rect x="10" y="148" width="420" height="36" rx="8" fill={SC.greenSoft} stroke={SC.green} strokeWidth="1.4" />
-        <text x="220" y="170" textAnchor="middle" fill={SC.ink} fontSize="10.5" fontFamily={FONT} fontWeight="600">Project: whole-number int costs, each price from 0 to 100,000</text>
+        <text x="220" y="170" textAnchor="middle" fill={SC.ink} fontSize="10.5" fontFamily={FONT} fontWeight="600">Project: whole-number int costs, each cost from 0 to 100,000</text>
       </motion.g>
     </AnimStage>
   );
@@ -433,7 +434,7 @@ function AnimTempleRoute() {
         animate={{ opacity: step === 4 ? 1 : 0 }}
         transition={STORY_TRANS}
       >
-        reverse(steps.begin(), steps.end());
+        reverse(edits.begin(), edits.end());
       </motion.text>
     </AnimStage>
   );
@@ -461,7 +462,7 @@ function AnimCoachYard() {
     "2. Attach ₹1, detach ₹4. Adding coaches C and D: two attaches = ₹2",
     "3. He flips the trains but not the prices, so he bills two detaches: ₹8",
     "4. Flip the prices too, and the flipped job costs ₹1 + ₹1 = ₹2 again",
-    "5. spaceOptimizedDP keeps two rows: 64.44 MB becomes 32.01 KB",
+    "5. twoRowDP keeps two rows: 67,239,964 bytes becomes 32,776 bytes",
   ];
   const flippedJob = step === 2 || step === 3;
   const pricesSwapped = step === 3;
@@ -479,7 +480,7 @@ function AnimCoachYard() {
       <Person x={22} y={22} />
       <text x="8" y="82" fill={SC.muted} fontSize="10" fontFamily={FONT}>Mr. Pillai</text>
       {["line above", "new line"].map((label, r) => {
-        const rowLabel = step === 4 ? (r === 0 ? "prevRow" : "currRow") : label;
+        const rowLabel = step === 4 ? (r === 0 ? "prev" : "cur") : label;
         const hot = step === 0 || step === 4;
         return (
           <g key={label}>
@@ -531,8 +532,8 @@ function AnimCoachYard() {
       {/* The concept */}
       <motion.g initial={false} animate={{ opacity: step === 4 ? 1 : 0 }} transition={STORY_TRANS}>
         <rect x="10" y="142" width="420" height="44" rx="8" fill={SC.greenSoft} stroke={SC.green} strokeWidth="1.4" />
-        <text x="220" y="159" textAnchor="middle" fill={SC.ink} fontSize="10.5" fontFamily={FONT} fontWeight="600">spaceOptimizedDP keeps two rows: prevRow and currRow</text>
-        <text x="220" y="177" textAnchor="middle" fill={SC.ink} fontSize="10.5" fontFamily={MONO} fontWeight="700">4096 × 4096: 64.44 MB down to 32.01 KB</text>
+        <text x="220" y="159" textAnchor="middle" fill={SC.ink} fontSize="10.5" fontFamily={FONT} fontWeight="600">twoRowDP keeps two rows: prev and cur</text>
+        <text x="220" y="177" textAnchor="middle" fill={SC.ink} fontSize="10.5" fontFamily={MONO} fontWeight="700">4096 × 4096: 67.2 MB down to 32.8 KB</text>
       </motion.g>
     </AnimStage>
   );
@@ -541,16 +542,21 @@ function AnimCoachYard() {
 /* ── s2dp-u3-l2 · Meera the proofreader and her pointing finger ──── */
 const tileX = (k) => 128 + k * 44;
 const FIX_LIST = ["keep c", "delete a", "add u", "keep t"];
-const CURSOR = [0, 1, 1, 2, 3];
-const WORD = ["cat", "cat", "ct", "cut", "cut"];
+const OLD_WORD = ["c", "a", "t"];
+const NEW_WORD = ["c", "u", "t"];
+const NEW_SHOWN_AT = [1, 3, 4]; // the step at which each letter of "cut" is written
+const POS = [0, 1, 2, 2, 3]; // the finger on the old word: replayOk's pos
+const RESULT = ["", "c", "c", "cu", "cut"];
 const COST = [0, 0, 1, 2, 2];
 
-function Tile({ slot, letter, tone, animate, transition }) {
+function Tile({ k, y, letter, tone, dashed, animate, transition }) {
   const c = TONE[tone];
   return (
     <motion.g initial={false} animate={animate} transition={transition}>
-      <rect x={tileX(slot)} y="70" width="38" height="38" rx="5" fill={c.f} stroke={c.s} strokeWidth="1.5" />
-      <text x={tileX(slot) + 19} y="95" textAnchor="middle" fill={c.t} fontSize="16" fontFamily={MONO} fontWeight="700">{letter}</text>
+      <rect x={tileX(k)} y={y} width="38" height="32" rx="5" fill={c.f} stroke={c.s} strokeWidth="1.5" strokeDasharray={dashed ? "4 3" : undefined} />
+      {letter && (
+        <text x={tileX(k) + 19} y={y + 22} textAnchor="middle" fill={c.t} fontSize="16" fontFamily={MONO} fontWeight="700">{letter}</text>
+      )}
     </motion.g>
   );
 }
@@ -558,23 +564,22 @@ function Tile({ slot, letter, tone, animate, transition }) {
 function AnimProofreader() {
   const step = useStoryPhase(5, 1700, 4);
   const beats = [
-    "1. Fix list for cat: keep c, delete a, add u, keep t. Finger starts on c",
-    "2. Keep c: her finger moves on to a",
-    "3. Delete a: t slides left under her finger, so the finger stays put",
-    "4. Add u: the word is now cut, and her finger moves on to t",
-    "5. Keep t: finger at the end, word is cut, total cost 2. Replay passes",
+    "1. Fix list for cat: keep c, delete a, add u, keep t. Finger on c, clean sheet empty",
+    "2. Keep c: the finger moves on to a, and c goes on the clean sheet",
+    "3. Delete a: the finger moves on to t, but nothing is written",
+    "4. Add u: no old letter is used, so the finger stays on t, and u goes on the sheet",
+    "5. Keep t: finger past the end, the sheet says cut, total cost 2. Replay passes",
   ];
   const rule = [
-    "Fresh copy: working = \"cat\"",
-    "Match: the cursor moves on",
-    "Delete: erase(cursor, 1), the cursor stays put",
-    "Insert: insert(cursor, 1, 'u'), the cursor moves on",
-    "replayAndCheck passes: cursor at end, working == \"cut\"",
+    "Start: pos = 0, result = \"\"",
+    "Match: pos moves on, result += 'c'",
+    "Delete: pos moves on, nothing is added to result",
+    "Insert: pos stays put, result += 'u'",
+    "replayOk passes: pos == a.size(), result == \"cut\"",
   ][step];
-  const tSlot = step === 2 ? 1 : 2;
-  const cx = tileX(CURSOR[step]) + 19;
+  const fx = tileX(POS[step]) + 19;
   return (
-    <AnimStage label="Looping animation of a proofreader applying keep c, delete a, add u, keep t to the word cat with her finger as a cursor that stays still on the delete" step={step} total={5} beatText={beats[step]}>
+    <AnimStage label="Looping animation of a proofreader applying keep c, delete a, add u, keep t to the word cat. Her finger moves on a keep or a delete but stays put on an add, and the corrected word cut grows on a clean sheet" step={step} total={5} beatText={beats[step]}>
       <Person x={26} y={66} />
       <text x="26" y="126" textAnchor="middle" fill={SC.muted} fontSize="10" fontFamily={FONT}>Meera</text>
 
@@ -582,37 +587,61 @@ function AnimProofreader() {
       {FIX_LIST.map((label, k) => {
         const active = k === step - 1;
         const done = k < step - 1;
-        return <Pill key={label} x={64 + k * 92} y={12} w={84} h={22} text={label} tone={active ? (k === 1 ? "amber" : "green") : done ? "muted" : "ink"} size={10.5} />;
+        return <Pill key={label} x={64 + k * 92} y={6} w={84} h={22} text={label} tone={active ? (k === 1 ? "amber" : "green") : done ? "muted" : "ink"} size={10.5} />;
       })}
 
-      {/* Paper with the working copy */}
-      <rect x="110" y="46" width="208" height="96" rx="6" fill={SC.paper} stroke={SC.line} strokeWidth="1.4" />
-      <text x="120" y="61" fill={SC.muted} fontSize="9.5" fontFamily={MONO}>working copy</text>
-      <Tile slot={0} letter="c" tone={step === 1 || step === 4 ? "green" : "ink"} animate={{ opacity: 1 }} transition={STORY_TRANS} />
-      <Tile slot={1} letter="a" tone={step === 2 ? "amber" : "ink"} animate={{ y: step >= 2 ? -20 : 0, opacity: step >= 2 ? 0 : 1 }} transition={step === 2 ? STORY_TRANS : SNAP} />
-      <Tile slot={1} letter="u" tone="green" animate={{ y: step >= 3 ? 0 : -20, opacity: step >= 3 ? 1 : 0 }} transition={step === 3 ? { ...STORY_TRANS, delay: 0.3 } : SNAP} />
-      <Tile slot={2} letter="t" tone={step === 4 ? "green" : "ink"} animate={{ x: (tSlot - 2) * 44 }} transition={step === 0 ? SNAP : SLIDE} />
+      {/* Paper: the old word on top, the clean sheet below */}
+      <rect x="110" y="36" width="208" height="140" rx="6" fill={SC.paper} stroke={SC.line} strokeWidth="1.4" />
+      <text x="120" y="51" fill={SC.muted} fontSize="9.5" fontFamily={MONO}>old word (a)</text>
+      {OLD_WORD.map((letter, k) => (
+        <Tile key={k} k={k} y={56} letter={letter} tone={step === 2 && k === 1 ? "amber" : k < POS[step] ? "muted" : "ink"} animate={{ opacity: 1 }} transition={STORY_TRANS} />
+      ))}
+      <motion.g initial={false} animate={{ opacity: step === 4 ? 1 : 0 }} transition={STORY_TRANS}>
+        <rect x={tileX(3)} y="56" width="38" height="32" rx="5" fill="none" stroke={SC.muted} strokeWidth="1.2" strokeDasharray="3 3" />
+        <text x={tileX(3) + 19} y="76" textAnchor="middle" fill={SC.muted} fontSize="9.5" fontFamily={MONO}>end</text>
+      </motion.g>
 
-      {/* Finger cursor, and the wrong move it must not make */}
-      <motion.g initial={false} animate={{ x: cx }} transition={step === 0 ? SNAP : SLIDE}>
-        <polygon points="0,114 -7,126 7,126" fill={SC.accent} />
-        <text x="0" y="137" textAnchor="middle" fill={SC.accent} fontSize="9.5" fontFamily={MONO} fontWeight="600">cursor</text>
+      {/* Finger, and the wrong move it must not make on an insert */}
+      <motion.g initial={false} animate={{ x: fx }} transition={step === 0 ? SNAP : SLIDE}>
+        <polygon points="0,93 -7,105 7,105" fill={SC.accent} />
+        <text x="0" y="117" textAnchor="middle" fill={SC.accent} fontSize="9.5" fontFamily={MONO} fontWeight="600">pos</text>
       </motion.g>
-      <motion.g initial={false} animate={{ opacity: step === 2 ? 1 : 0 }} transition={STORY_TRANS}>
-        <polygon points={`${tileX(2) + 19},114 ${tileX(2) + 12},126 ${tileX(2) + 26},126`} fill="none" stroke={SC.muted} strokeWidth="1.2" strokeDasharray="3 2" />
-        <Cross x={tileX(2) + 36} y={120} />
+      <motion.g initial={false} animate={{ opacity: step === 3 ? 1 : 0 }} transition={STORY_TRANS}>
+        <polygon points={`${tileX(3) + 19},93 ${tileX(3) + 12},105 ${tileX(3) + 26},105`} fill="none" stroke={SC.muted} strokeWidth="1.2" strokeDasharray="3 2" />
+        <Cross x={tileX(3) + 40} y={99} />
       </motion.g>
+
+      <text x="120" y="133" fill={SC.muted} fontSize="9.5" fontFamily={MONO}>clean sheet (result)</text>
+      {NEW_WORD.map((letter, k) => (
+        <Tile key={`slot-${k}`} k={k} y={138} tone="muted" dashed animate={{ opacity: 1 }} transition={STORY_TRANS} />
+      ))}
+      {NEW_WORD.map((letter, k) => {
+        const shown = step >= NEW_SHOWN_AT[k];
+        return (
+          <Tile
+            key={`new-${k}`}
+            k={k}
+            y={138}
+            letter={letter}
+            tone={step === 4 ? "green" : step === NEW_SHOWN_AT[k] ? "green" : "ink"}
+            animate={{ y: shown ? 0 : -8, opacity: shown ? 1 : 0 }}
+            transition={shown && step === NEW_SHOWN_AT[k] ? STORY_TRANS : SNAP}
+          />
+        );
+      })}
 
       {/* Status card */}
-      <rect x="330" y="46" width="100" height="96" rx="8" fill={step === 4 ? SC.greenSoft : SC.paper} stroke={step === 4 ? SC.green : SC.line} strokeWidth="1.4" />
-      <text x="342" y="64" fill={SC.muted} fontSize="9.5" fontFamily={FONT}>word</text>
-      <text x="342" y="84" fill={SC.ink} fontSize="12" fontFamily={MONO} fontWeight="700">{WORD[step]}</text>
-      <text x="342" y="106" fill={SC.muted} fontSize="9.5" fontFamily={FONT}>cost</text>
-      <text x="342" y="126" fill={SC.ink} fontSize="12" fontFamily={MONO} fontWeight="700">{COST[step]}</text>
-      {step === 4 && <Tick x={412} y={80} />}
+      <rect x="330" y="36" width="100" height="140" rx="8" fill={step === 4 ? SC.greenSoft : SC.paper} stroke={step === 4 ? SC.green : SC.line} strokeWidth="1.4" />
+      <text x="342" y="54" fill={SC.muted} fontSize="9.5" fontFamily={FONT}>pos</text>
+      <text x="342" y="73" fill={SC.ink} fontSize="12" fontFamily={MONO} fontWeight="700">{POS[step]}</text>
+      <text x="342" y="95" fill={SC.muted} fontSize="9.5" fontFamily={FONT}>result</text>
+      <text x="342" y="114" fill={SC.ink} fontSize="12" fontFamily={MONO} fontWeight="700">{`"${RESULT[step]}"`}</text>
+      <text x="342" y="136" fill={SC.muted} fontSize="9.5" fontFamily={FONT}>cost</text>
+      <text x="342" y="155" fill={SC.ink} fontSize="12" fontFamily={MONO} fontWeight="700">{COST[step]}</text>
+      {step === 4 && <Tick x={412} y={70} />}
 
       {/* Rule of this step */}
-      <text x="220" y="172" textAnchor="middle" fill={step === 4 ? SC.green : SC.ink} fontSize="10" fontFamily={MONO} fontWeight="600">{rule}</text>
+      <text x="220" y="190" textAnchor="middle" fill={step === 4 ? SC.green : SC.ink} fontSize="10" fontFamily={MONO} fontWeight="600">{rule}</text>
     </AnimStage>
   );
 }
@@ -638,19 +667,19 @@ function AnimChaiCar() {
   const beats = [
     "1. Chai stall 50 m away: Dev walks, because getting the car out is slower",
     "2. Office 12 km away: the car wins easily",
-    "3. 1-letter words: naive 0.0071 µs, 2D DP 0.0987 µs, the DP sets up a table",
-    "4. From 4 letters on, the 2D DP wins, like the car on a long trip",
-    "5. Identical 512-letter words: naive 0.30 µs, 2D DP 238.07 µs",
+    "3. 1-letter words: naive 0.0075 µs, full table 0.0596 µs, the DP sets up a table",
+    "4. From 4 letters on, the full table wins, like the car on a long trip",
+    "5. Identical 2048-letter words: naive 0.77 µs, full table 3.61 ms",
   ];
   const panel = [
     null,
     null,
-    { title: "1-letter words", rows: [["naive", 3, "0.0071 µs", "green"], ["2D DP", 170, "0.0987 µs, sets up a table", "accent"]] },
-    { title: "From 4 letters on", rows: [["naive", 230, "slower", "accent"], ["2D DP", 40, "faster", "green"]] },
-    { title: "Identical 512-letter words", rows: [["naive", 3, "0.30 µs", "green"], ["2D DP", 230, "238.07 µs", "accent"]] },
+    { title: "1-letter words", rows: [["naive", 22, "0.0075 µs", "green"], ["Full DP", 170, "0.0596 µs, sets up a table", "accent"]] },
+    { title: "From 4 letters on", rows: [["naive", 230, "slower", "accent"], ["Full DP", 40, "faster", "green"]] },
+    { title: "Identical 2048-letter words", rows: [["naive", 3, "0.77 µs", "green"], ["Full DP", 230, "3.61 ms", "accent"]] },
   ][step];
   return (
-    <AnimStage label="Looping animation of a man walking to a nearby chai stall and driving to a far office, then benchmark bars where naive recursion beats the 2D DP on tiny and identical words" step={step} total={5} beatText={beats[step]}>
+    <AnimStage label="Looping animation of a man walking to a nearby chai stall and driving to a far office, then benchmark bars where naive recursion beats the full table DP on tiny and identical words" step={step} total={5} beatText={beats[step]}>
       {/* Road and places */}
       <line x1="12" y1="84" x2="428" y2="84" stroke={SC.line} strokeWidth="3" strokeLinecap="round" />
       <rect x="24" y="58" width="30" height="24" fill={SC.paper} stroke={SC.ink} strokeWidth="1.4" />

@@ -537,7 +537,7 @@
 - [x] Add `ProjectWorkspace.jsx`: missions panel, file tree, CodeMirror editor per file with "Real code" compare, terminal with build/run targets (`test_suite`, `cli_demo` with editable args), `[PASS]/[FAIL]` colouring, clickable compile errors, per-mission saved edits, and a 4-pane mobile layout.
 - [x] Add `src/data/projects/dsa2StringTransformProject.js` (2026-12-10 snapshot of the case-study code) with 7 missions, and `scripts/check-project-missions.mjs`, which proves every starter fails its goal and the real code passes it (89 checks).
 - [x] Wire the workspace as lesson `s2-dsa2-project` in S2 DSA II Unit 4 and as a **Project workspace** tile on the S2 DSA II practice hub; verified in Chromium at 1440×900 and 390×844 (tour cleared at 26/26; mission 3 starter reports 12 passed / 14 failed).
-- [ ] Re-sync the snapshot and missions after the case-study folder's beginner-style rewrite, if the learner wants the workspace to show the new code.
+- [x] Re-sync the snapshot and missions after the case-study folder's beginner-style rewrite (done in Phase 84).
 
 ## Phase 83 — v10.2.1 Sprint 2 final submission prep notes
 
@@ -545,4 +545,15 @@
 
 - [x] Add `src/data/sprint2/prep/{s2_sepm,s2_ml,s2_ai,s2_dsa2}.json` (run steps, code tour, numbers with their source file, viva Q&A, traps), copied from the final project folder with local paths shortened to `~/`.
 - [x] Add `S2PrepNotes.jsx` and a **Final submission prep** tile on each S2 practice hub; verified in Chromium at 1440×900 and 390×844 for all four subjects (no horizontal overflow).
-- [ ] The S2 lessons, quizzes and the Case #148 workspace still describe the pre-rewrite code and numbers (for example ML odds ratio 4.06, now 10.58 for last success vs failure); re-sync them if the learner asks.
+- [x] Re-sync the S2 lessons, quizzes and the Case #148 workspace with the rewritten code and numbers (done in Phase 84).
+
+## Phase 84 — v10.3.0 Sprint 2 courses and workspace re-synced to the final projects
+
+**Owner** `Orchestrator (workspace, missions, validator, lab animations)` and `4 Sonnet content agents (one per subject)`
+
+- [x] Re-sync `sepmPetPalCurriculum.js`, `mlCampaignCurriculum.js`, `aiRefundCurriculum.js` and `dsa2StringTransformCurriculum.js`, plus their `StoryAnimS2*.jsx` scenes, against the final `report.docx` and `src/` of each project. Every quoted code line is a verbatim substring of the final source; numbers were re-run from scratch copies (ML odds ratios 10.58 / 0.80 / 0.37, A/B 50/50 at 174 per group; AI 30/30 tests with stand-in model functions; DSA 30/30 tests, 87/87 benchmark rows; SEPM: no app built, 18 planned tests).
+- [x] Keep every unit, lesson and challenge id; verified mechanically against the previous commit, and every quiz answer points at a real option.
+- [x] Rewrite the three DSA II C++ labs in `codedexExercises.js` for the new functions; through the real `/api/cpp/judge`, solutions are Accepted (9/9, 9/9, 10/10) and starters fail as the lab text says.
+- [x] Update the lab animations in `StoryIllustrations.jsx`: two-row swap uses `prev`/`cur`/`twoRowDP`, replay uses the new `pos` + `result` model.
+- [x] Rebuild the Case #148 workspace on the 7 final files (header line with the student's roll number removed), 8 missions (`storageVersion: 2` so old edits never load), and update `scripts/check-project-missions.mjs` (100 checks pass; the sandbox runs the suite 30/30 in 39 ms).
+- [x] Keep the faculty's 20-mark rubric framing (4 parts × 5 marks) from the original evaluation rubric.

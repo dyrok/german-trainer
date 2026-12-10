@@ -3,10 +3,12 @@
  * Plain-English rewrite: every lesson opens with an everyday Indian story (acted out by
  * StoryAnimS2Ml.jsx), then plain steps, then real lines from the project.
  *
- * Source: /Users/ns/code/final-sem3-sprint2/ml-campaign-response/
+ * Source: /Users/ns/code/final-sem3-sprint2/ml-campaign-response/ (src/train_model.py 193 lines,
+ * src/app.py 157 lines, one report.docx). Re-synced on 2026-12-10 with the final project.
  * Every number was re-checked by re-running train_model.py and app.py (AppTest) from a
  * scratch copy: 4,521 rows, 521 yes, 3,616 / 905 split, LogReg F1 0.2388, AUC 0.7367,
- * CV F1 0.2397 ± 0.0694, top 30% = 62 of 104 buyers = ₹17,400 profit.
+ * CV F1 0.2397 ± 0.0694, top 30% = 62 of 104 buyers = ₹17,400 profit (₹14,900 after the
+ * care rules), odds ratios 10.58 / 0.80 / 0.37, A/B test 174 calls per group (584 at 1.5x).
  */
 
 const mkStory = (title, character, body, visual) => ({
@@ -52,34 +54,27 @@ export const S2_ML_COURSE = {
       subtitle: "Learning from examples, cleaning data, and judging a model fairly",
       guidebook: {
         overview:
-          "Machine learning means a computer learns a pattern from past examples, instead of following rules you typed. Before it can learn, the data must be cleaned: gaps filled, words turned into numbers, and numbers put on one scale. Then we judge the model on rows it has never seen.",
+          "Machine learning means a computer learns a pattern from past examples, instead of following rules you typed. Before it can learn, the data must be prepared: words turned into numbers, and numbers put on one scale (and any gaps filled, though the UCI file has none). Then we judge the model on rows it has never seen.",
         keyPoints: [
           "Supervised learning learns from examples that come with the answer, like old exam papers with an answer key.",
           "Classification predicts a group such as yes or no, while regression predicts a number such as a price.",
           "Unsupervised learning has no answers, so it finds groups on its own, like K-Means sorting shoppers into types.",
           "One-hot encoding turns a word column like `job` into separate 0 or 1 columns, so no fake order sneaks in.",
-          "The scaler and imputer learn from training rows only, inside a `Pipeline`, so test rows never leak in.",
+          "The scaler and the one-hot encoder learn from training rows only, inside a `Pipeline`, so test rows never leak in.",
           "Accuracy can fool you when yes is rare, so we also check precision, recall, F1 and 5-fold cross-validation.",
         ],
-        blueprintLabel: "The project's cleaning pipeline (train_model.py)",
-        blueprintCode: `numeric_transformer = Pipeline(steps=[
-    ("imputer", SimpleImputer(strategy="median")),
-    ("scaler", StandardScaler()),
-])
-categorical_transformer = Pipeline(steps=[
-    ("imputer", SimpleImputer(strategy="most_frequent")),
-    ("encoder", OneHotEncoder(handle_unknown="ignore")),
-])
-preprocessor = ColumnTransformer(transformers=[
-    ("num", numeric_transformer, numeric_features),
-    ("cat", categorical_transformer, categorical_features),
-])`,
+        blueprintLabel: "The project's cleaning pipeline (train_model.py : make_model)",
+        blueprintCode: `# scale the number columns, one-hot encode the text columns, then run the classifier
+def make_model(classifier):
+    prep = ColumnTransformer([("num", StandardScaler(), NUM_COLS),
+                              ("cat", OneHotEncoder(handle_unknown="ignore"), CAT_COLS)])
+    return Pipeline([("prep", prep), ("clf", classifier)])`,
         comparisonTable: {
           headers: ["Topic", "Beginner mistake", "Right way"],
           rows: [
             ["Word columns like `job`", "Number them: admin 1, blue-collar 2, retired 3", "One-hot: a separate 0 or 1 column for each job"],
             ["When to fit the scaler", "On all rows, before the split", "Inside a `Pipeline`, on training rows only"],
-            ["Filling a gap in a skewed column", "Use the mean, which one huge value drags up", "Use the median, the middle value"],
+            ["Filling a gap in a skewed column (general rule; this file has no gaps)", "Use the mean, which one huge value drags up", "Use the median, the middle value"],
             ["Checking the score", "Trust one random 80:20 split", "Also run 5-fold stratified cross-validation"],
           ],
         },
@@ -133,10 +128,10 @@ preprocessor = ColumnTransformer(transformers=[
                 }
               ),
               mkCode("Features and target in train_model.py", "rex", [
-                ["X = df[numeric_features + categorical_features].copy()", "The clue table: 4,521 customers and 14 clue columns."],
-                ['y = df["y"].map({"yes": 1, "no": 0}).astype(int)', "The answer column: yes becomes 1 and no becomes 0."],
-                ["train_test_split(X, y, test_size=0.20, random_state=42, stratify=y)", "Hides 20% of the customers, 905 of them, as an unseen test."],
-                ["DecisionTreeClassifier(max_depth=5, random_state=42)", "Limits the tree to 5 levels of questions so it cannot cram."],
+                ["X = raw[NUM_COLS + CAT_COLS]", "The clue table: 4,521 customers and 14 clue columns. Call length and day are left out on purpose."],
+                ['y = (raw["y"] == "yes").astype(int)', "The answer column: yes becomes 1 and no becomes 0."],
+                ["X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.20, random_state=42, stratify=y)", "Hides 20% of the customers, 905 of them, as an unseen test."],
+                ["tree = make_model(DecisionTreeClassifier(max_depth=5, random_state=42))", "Limits the tree to 5 levels of questions so it cannot cram."],
               ]),
             ],
           },
@@ -197,7 +192,7 @@ preprocessor = ColumnTransformer(transformers=[
                 [
                   "Kavya collects a savings form from 6 flats for a group fixed deposit. Five flats wrote ₹2,000, ₹3,000, ₹3,000, ₹4,000 and ₹88,000. Flat 6 left the box blank.",
                   "If she fills the blank with the average, ₹20,000, one rich flat has pulled the guess far too high. The middle value, ₹3,000, is a much fairer guess. The form also asks for each job in words, which a calculator cannot add up.",
-                  "Fixing data like this is **preprocessing**: fill gaps with the median, and turn words into 0 or 1 columns. The project's `balance` runs from -3,313 to 71,188, but its middle value is only 444.",
+                  "Fixing data like this is **preprocessing**: fill gaps fairly, turn words into 0 or 1 columns, and put numbers on one scale. The project's `balance` runs from -3,313 to 71,188, but its middle value is only 444. The UCI file has no empty cells, so the final code has no gap-filling step.",
                 ],
                 {
                   type: "compare",
@@ -207,14 +202,14 @@ preprocessor = ColumnTransformer(transformers=[
                 }
               ),
               mkSteps(
-                "Four cleaning rules in the project",
+                "The cleaning rules in the project",
                 "nova",
                 [
-                  'Gaps in numbers are filled with the median, using `SimpleImputer(strategy="median")`. The UCI file has no empty cells, so this is a safety net for new data.',
-                  'Gaps in word columns are filled with the most common value. The word "unknown" is kept as a real category of its own.',
+                  "The UCI file has no empty cells, so the final code has no gap-filling step. If gaps ever appeared, the median is the fair fill, like Kavya's ₹3,000.",
+                  'The word "unknown" is kept as a real category of its own. It shows up 1,324 times in `contact` and 3,705 times in `poutcome`, and it carries signal.',
                   "`OneHotEncoder` makes one 0 or 1 column per category. Numbering jobs 1, 2, 3 would invent a fake order.",
                   "`StandardScaler` turns each number into its distance from the average, using `(x - mean) / std`. Otherwise `balance`, which runs into the thousands, would drown out `campaign`, usually under 10.",
-                  "All of this is fitted on the training rows only. Putting the steps inside one `Pipeline` does that for you.",
+                  "All of this is fitted on the training rows only. Putting the steps inside one `Pipeline` (the `make_model` function) does that for you.",
                 ],
                 {
                   prompt: 'Why does the project use `OneHotEncoder(handle_unknown="ignore")`?',
@@ -224,10 +219,10 @@ preprocessor = ColumnTransformer(transformers=[
                 }
               ),
               mkCode("The cleaning pipeline in train_model.py", "rex", [
-                ['SimpleImputer(strategy="median")', "Fills a missing number with the middle value of the training rows."],
-                ["StandardScaler()", "Rescales each number to mean 0 and spread 1, learned from the training rows."],
-                ['OneHotEncoder(handle_unknown="ignore")', "Turns the 9 word columns into 44 flag columns, so the model sees 49 numbers."],
-                ['ColumnTransformer(transformers=[("num", ...), ("cat", ...)])', "Sends number columns and word columns down their own cleaning steps."],
+                ['NUM_COLS = ["age", "balance", "campaign", "previous", "was_previously_contacted"]', "The 5 number columns. The other 9 clue columns are words."],
+                ['("num", StandardScaler(), NUM_COLS)', "Rescales each number to mean 0 and spread 1, learned from the training rows."],
+                ['("cat", OneHotEncoder(handle_unknown="ignore"), CAT_COLS)', "Turns the 9 word columns into 44 flag columns, so the model sees 49 numbers."],
+                ['return Pipeline([("prep", prep), ("clf", classifier)])', "Chains the cleaning step and the classifier, so every model gets the same cleaning."],
               ]),
             ],
           },
@@ -258,7 +253,7 @@ preprocessor = ColumnTransformer(transformers=[
             },
             {
               type: "mcq",
-              prompt: "Why does the project save the whole `Pipeline` in `campaign_model.pkl`, not just the model?",
+              prompt: 'Why does the project save the whole `Pipeline` in `model.pkl` (`joblib.dump(model, "model.pkl")`), not just the classifier?',
               options: [
                 "So the app cleans each new customer exactly like the training data",
                 "So the model trains faster inside the app",
@@ -321,10 +316,10 @@ preprocessor = ColumnTransformer(transformers=[
                 }
               ),
               mkCode("The real scores in Case #32", "rex", [
-                ["Always Predict No: TN=801, FP=0, FN=104, TP=0", "Right 801 times out of 905, which is 88.51% accuracy, yet F1 is 0."],
-                ["Logistic Regression at 0.50: TN=787, FP=14, FN=88, TP=16", "Precision 53.33%, recall 15.38%, and F1 0.2388."],
-                ["F1 = 2 * P * R / (P + R)", "The usual F1 formula, which is high only when precision and recall are both high."],
-                ['cross_val_score(model_pipeline, X_train, y_train, cv=cv_splitter, scoring="f1")', "Gives Logistic Regression a 5-fold F1 of 0.2397 ± 0.0694."],
+                ["Always say no,0.8851,0.0,0.0,0.0,0.5,0.0,0.0,0.5", "A row of model_scores.csv: 88.51% accurate, yet precision, recall and F1 are all 0."],
+                ["Logistic regression,0.8873,0.5333,0.1538,0.2388,0.7367,0.2397,0.0694,0.7234", "Accuracy, precision 53.33%, recall 15.38%, F1 0.2388, ROC AUC 0.7367, then the 5-fold F1 0.2397 ± 0.0694 and 5-fold AUC 0.7234."],
+                ["guess = model.predict(X_test)", "Yes or no for each of the 905 test customers, using the usual 50% cut-off."],
+                ['cv = cross_validate(model, X_train, y_train, cv=folds, scoring=["f1", "roc_auc"])', "Scores F1 and ROC AUC on each of the 5 folds, using training rows only."],
               ]),
             ],
           },
@@ -387,32 +382,27 @@ preprocessor = ColumnTransformer(transformers=[
       subtitle: "4,521 real customers, the call-length leak, and a fair model contest",
       guidebook: {
         overview:
-          "The project uses the real UCI Bank Marketing file, `bank.csv`. It holds 4,521 customers from a Portuguese bank's phone campaigns, and 521 of them said yes to a term deposit. Before training, the project removes clues that would not exist before a call. Then it tests three models on exactly the same split.",
+          "The project uses the real UCI Bank Marketing file, `bank.csv`. It holds 4,521 customers from a Portuguese bank's phone campaigns, and 521 of them said yes to a term deposit. Before training, the project leaves out clues that would not exist before a call. Then it tests logistic regression, a decision tree and an always-say-no rule on exactly the same split.",
         keyPoints: [
           "The file has 4,521 rows and 17 columns, split by semicolons, with no empty cells and no repeated rows.",
           "Only 521 customers said yes, which is 11.52%, so 4,000 said no.",
           "`duration`, the call length, is dropped because it is only known after the call ends.",
-          "`day` is dropped too, and `pdays = -1` becomes a 0 or 1 flag, which leaves 14 clues in all.",
+          "`day` is left out too, and `pdays = -1` becomes a 0 or 1 flag, which leaves 14 clues in all.",
           "The split is 3,616 training rows and 905 test rows, with about 11.5% yes in each.",
           "The case brief talks about a credit card offer, but the real UCI data is about a term deposit.",
         ],
-        blueprintLabel: "Cleaning the columns (train_model.py)",
-        blueprintCode: `raw_df = pd.read_csv(DATA_PATH, sep=";")    # 4,521 rows x 17 columns
-
-# pdays = -1 means "never contacted before" (3,705 rows)
-df["was_previously_contacted"] = (df["pdays"] != -1).astype(int)
-
-# duration = leakage, day = noise, pdays = replaced by the flag
-df = df.drop(columns=["duration", "day", "pdays"])
-
-X_train, X_test, y_train, y_test = train_test_split(
-    X, y, test_size=0.20, random_state=42, stratify=y)    # 3,616 / 905`,
+        blueprintLabel: "Cleaning the columns (train_model.py : main)",
+        blueprintCode: `raw = pd.read_csv("bank.csv", sep=";")                 # this file uses ; instead of ,
+raw["was_previously_contacted"] = (raw["pdays"] != -1).astype(int)   # -1 means never contacted
+X = raw[NUM_COLS + CAT_COLS]   # duration and day are left out on purpose
+y = (raw["y"] == "yes").astype(int)
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.20, random_state=42, stratify=y)`,
         comparisonTable: {
           headers: ["Raw column", "What the project does", "Why"],
           rows: [
-            ["`duration`, 4 to 3,025 seconds", "Dropped", "Known only after the call ends, so it is target leakage"],
+            ["`duration`, 4 to 3,025 seconds", "Left out of the clue list", "Known only after the call ends, so it is target leakage"],
             ["`pdays`, -1 on 3,705 rows", "Turned into a 0 or 1 flag", "The -1 is a code for never contacted, not a day count"],
-            ["`day`, 1 to 31", "Dropped", "The day of an old call says little about the customer"],
+            ["`day`, 1 to 31", "Left out of the clue list", "The day of an old call says little about the customer"],
             ["\"unknown\" in `contact` and `poutcome`", "Kept as its own category", "It carries signal: unknown contact converts at 4.6%"],
           ],
         },
@@ -443,7 +433,7 @@ X_train, X_test, y_train, y_test = train_test_split(
                 ],
                 {
                   type: "compare",
-                  left: { label: "Dropped", value: "duration, day, pdays", sub: "Unknown before the call, or noise" },
+                  left: { label: "Left out", value: "duration, day, pdays", sub: "Unknown before the call, or noise" },
                   right: { label: "Kept", value: "14 clues", sub: "All known before the call" },
                   caption: "The model only sees what an agent would know before dialling.",
                 }
@@ -466,15 +456,15 @@ X_train, X_test, y_train, y_test = train_test_split(
                 }
               ),
               mkCode("Loading and cleaning in train_model.py", "rex", [
-                ['raw_df = pd.read_csv(DATA_PATH, sep=";")', "The UCI file puts semicolons, not commas, between columns."],
-                ['df["was_previously_contacted"] = (df["pdays"] != -1).astype(int)', "Gives 1 if the bank called this person in an earlier campaign, else 0."],
-                ['df = df.drop(columns=["duration", "day", "pdays"])', "Removes the leaky call length, the day of the month, and raw pdays."],
-                ['numeric_features = ["age", "balance", "campaign", "previous", "was_previously_contacted"]', "The 5 number clues, while the other 9 clues are word columns."],
+                ['raw = pd.read_csv("bank.csv", sep=";")', "The UCI file puts semicolons, not commas, between columns."],
+                ['raw["was_previously_contacted"] = (raw["pdays"] != -1).astype(int)', "Gives 1 if the bank called this person in an earlier campaign, else 0."],
+                ["X = raw[NUM_COLS + CAT_COLS]", "Keeps only the 14 clue columns. The leaky call length and the day of the month are left out on purpose, and raw pdays is replaced by the flag."],
+                ['NUM_COLS = ["age", "balance", "campaign", "previous", "was_previously_contacted"]', "The 5 number clues, while the other 9 clues are word columns."],
               ]),
             ],
           },
           keyIdea: {
-            summary: "The project drops `duration` because it is only known after the call. It also drops `day` and swaps `pdays = -1` for a 0 or 1 flag.",
+            summary: "The project leaves out `duration` because it is only known after the call. It also leaves out `day` and swaps `pdays = -1` for a 0 or 1 flag.",
             invariant: "Every clue must be known before the call is made.",
             time: "5 min read",
             space: "Case #32 Data",
@@ -484,7 +474,7 @@ X_train, X_test, y_train, y_test = train_test_split(
               type: "spotbug",
               prompt: "Which line sneaks an after-the-call clue into the model?",
               lines: [
-                "numeric_features = [",
+                "NUM_COLS = [",
                 '    "age", "balance", "campaign", "previous",',
                 '    "duration",',
                 '    "was_previously_contacted",',
@@ -529,13 +519,13 @@ X_train, X_test, y_train, y_test = train_test_split(
                 "The opener trials at Shivaji Park",
                 "byte",
                 [
-                  "Coach Desai must pick an opening batsman from three players. Each one faces the same bowler, on the same pitch, for the same 30 balls.",
+                  "Coach Desai must pick an opening batsman from two players. Each one faces the same bowler, on the same pitch, for the same 30 balls.",
                   "If one player got a softer bowler, the trial would prove nothing. So the coach also adds a dummy who blocks every ball and never scores. Any real player must beat the dummy.",
-                  "This is a **fair comparison**. The project tests Logistic Regression, KNN and a decision tree on the same 905 test customers, plus an always-no dummy. Logistic Regression ranks best with ROC AUC 0.7367, against 0.6840 for KNN and 0.6832 for the tree.",
+                  "This is a **fair comparison**. The project tests Logistic Regression and a decision tree on the same 905 test customers, plus an always-say-no dummy. Logistic Regression ranks best with ROC AUC 0.7367, against 0.6832 for the tree and 0.5 for the dummy.",
                 ],
                 {
                   type: "boxes",
-                  items: ["Always no: AUC 0.50", "LogReg: AUC 0.7367", "KNN k=11: AUC 0.6840", "Tree depth 5: AUC 0.6832"],
+                  items: ["Always no: AUC 0.50", "LogReg: AUC 0.7367", "Tree depth 5: AUC 0.6832"],
                   highlight: [1],
                   caption: "Logistic Regression wins on test F1, cross-validation F1 and ROC AUC.",
                 }
@@ -544,11 +534,11 @@ X_train, X_test, y_train, y_test = train_test_split(
                 "How the loop keeps it fair",
                 "nova",
                 [
-                  "Every model sits inside the same `Pipeline`, with the same cleaning steps. So no model gets better-prepared data.",
-                  '`cross_val_score(..., scoring="f1")` first runs 5-fold cross-validation on the 3,616 training rows. The test rows stay hidden.',
-                  "Then each model is fitted on all the training rows and scored once on the 905 test rows.",
+                  "Every model sits inside the same `Pipeline` from `make_model`, with the same cleaning steps. So no model gets better-prepared data.",
+                  '`cross_validate(..., scoring=["f1", "roc_auc"])` first runs 5-fold cross-validation on the 3,616 training rows. The test rows stay hidden.',
+                  "Then `model.fit(X_train, y_train)` trains on all the training rows, and the model is scored once on the 905 test rows.",
                   "`predict_proba(X_test)[:, 1]` takes column 1, the chance of yes. Column 0 is the chance of no.",
-                  "`confusion_matrix(...).ravel()` unpacks the 4 boxes in the order TN, FP, FN, TP. For Logistic Regression that is 787, 14, 88 and 16.",
+                  "`predict(X_test)` gives yes or no at the usual 50% cut-off. For Logistic Regression that marks 30 customers as yes and 16 of them really buy, so precision is 53.3% and recall is 15.4%.",
                 ],
                 {
                   prompt: "Why does the project take `[:, 1]` from `predict_proba`, not `[:, 0]`?",
@@ -558,10 +548,10 @@ X_train, X_test, y_train, y_test = train_test_split(
                 }
               ),
               mkCode("The comparison loop in train_model.py", "rex", [
-                ["cv_splitter = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)", "Cuts the training rows into 5 parts with the same yes rate in each."],
-                ['cv_f1_scores = cross_val_score(model_pipeline, X_train, y_train, cv=cv_splitter, scoring="f1")', "Scores F1 on each of the 5 parts, using training rows only."],
-                ["y_prob_test = model_pipeline.predict_proba(X_test)[:, 1]", "Gives the chance of yes for each of the 905 test customers."],
-                ["tn, fp, fn, tp = confusion_matrix(y_test, y_pred_test).ravel()", "For Logistic Regression at the 50% cutoff this gives 787, 14, 88 and 16."],
+                ["folds = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)", "Cuts the training rows into 5 parts with the same yes rate in each."],
+                ['cv = cross_validate(model, X_train, y_train, cv=folds, scoring=["f1", "roc_auc"])', "Scores F1 and ROC AUC on each of the 5 parts, using training rows only."],
+                ["prob = model.predict_proba(X_test)[:, 1]", "Gives the chance of yes for each of the 905 test customers."],
+                ['evaluate("Always say no", make_model(DummyClassifier()), *split)', "The dummy gets the same pipeline, the same split and the same scores as the real models."],
               ]),
             ],
           },
@@ -576,40 +566,40 @@ X_train, X_test, y_train, y_test = train_test_split(
               type: "spotbug",
               prompt: "Which line flips the ranking upside down, so AUC falls from 0.7367 to about 0.26?",
               lines: [
-                "model_pipeline.fit(X_train, y_train)",
-                "y_pred_test = model_pipeline.predict(X_test)",
-                "y_prob_test = model_pipeline.predict_proba(X_test)[:, 0]",
-                "auc = roc_auc_score(y_test, y_prob_test)",
+                "model.fit(X_train, y_train)",
+                "guess = model.predict(X_test)",
+                "prob = model.predict_proba(X_test)[:, 0]",
+                'auc = roc_auc_score(y_test, prob)',
               ],
               bugLine: 2,
               explain: "Column 0 is the chance of no, so the ranking runs backwards. Use `[:, 1]`, the chance of yes.",
             },
             {
               type: "fillblank",
-              prompt: "Fill in the score the project uses inside cross-validation.",
-              codeBefore: 'cross_val_score(model_pipeline, X_train, y_train, cv=cv_splitter, scoring="',
-              codeAfter: '")',
+              prompt: "Fill in the first score the project asks cross-validation for.",
+              codeBefore: 'cross_validate(model, X_train, y_train, cv=folds, scoring=["',
+              codeAfter: '", "roc_auc"])',
               options: ["f1", "accuracy", "r2", "neg_mean_squared_error"],
               answer: "f1",
               explain: "F1 balances precision and recall. Accuracy would reward always saying no.",
             },
             {
               type: "truefalse",
-              prompt: "Passing the whole `Pipeline` into `cross_val_score` stops the scaler from seeing the held-out part of each fold.",
+              prompt: "Passing the whole `Pipeline` into `cross_validate` stops the scaler from seeing the held-out part of each fold.",
               answer: true,
               explain: "scikit-learn refits the cleaning steps on the 4 training parts each time. The fifth part stays unseen.",
             },
             {
               type: "mcq",
-              prompt: "Why did KNN with k = 11 rank customers worse than Logistic Regression?",
+              prompt: "Why does a depth-5 decision tree rank customers worse than Logistic Regression (AUC 0.6832 against 0.7367)?",
               options: [
-                "It can only give 12 different scores, so many customers tie",
+                "It gives only a few different scores, so many customers tie",
                 "It cannot predict yes or no at all",
                 "It crashed on negative balances",
                 "It used the `duration` column",
               ],
-              answer: "It can only give 12 different scores, so many customers tie",
-              explain: "With 11 neighbours the score is 0 of 11, 1 of 11, and so on. On the test set, 359 customers tied at 0%.",
+              answer: "It gives only a few different scores, so many customers tie",
+              explain: "The tree has 19 leaves, and on the 905 test customers it gives only 13 different scores. 554 customers share one score, while Logistic Regression gives all 905 a different one.",
             },
           ],
         },
@@ -628,18 +618,23 @@ X_train, X_test, y_train, y_test = train_test_split(
           "Logistic Regression adds up points for each clue to get a score called `z`. The sigmoid curve turns `z` into a chance between 0% and 100%. Sorting customers by that chance and calling only the best 30% earns ₹17,400 on the test set.",
         keyPoints: [
           "The score is `z = b0 + w1*x1 + ... + wk*xk`, and the chance of yes is `1 / (1 + e^-z)`.",
-          "Each odds ratio is `e^coef`: `poutcome_success` gives 4.06×, `housing_yes` 0.73× and `contact_unknown` 0.46×.",
+          "Every answer has its own weight, so a fair odds ratio compares two answers: `e^(weight A - weight B)`. Last success against failure gives 10.58×, a housing loan against none 0.80×, and unknown contact against mobile 0.37×.",
           "Logistic Regression won on test F1 0.2388, cross-validation F1 0.2397 and ROC AUC 0.7367.",
           "The break-even rate is cost ÷ value = ₹50 ÷ ₹500 = 10%, so any group above 10% yes makes money.",
-          "The top 30%, which is 272 calls, finds 62 of 104 buyers and earns ₹17,400, against ₹2,029 for random calls.",
+          "The top 30%, which is 272 calls, finds 62 of 104 buyers and earns ₹17,400, against ₹2,029 for random calls. After the care rules (no defaulters, no 4th call) it is 57 buyers and ₹14,900.",
           "Always saying no is 88.51% accurate but earns ₹0, which is the accuracy trap.",
         ],
-        blueprintLabel: "Sigmoid, odds and profit maths",
-        blueprintCode: `z = b0 + w1*x1 + ... + wk*xk      # b0 = -0.5857
-p = 1 / (1 + exp(-z))             # High preset: z = +1.83, p = 86.2%
-odds_ratio = exp(coef)            # exp(1.4017) = 4.06
+        blueprintLabel: "Sigmoid, odds ratio and profit maths",
+        blueprintCode: `# worked by hand
+z = b0 + w1*x1 + ... + wk*xk      # b0 = -0.5857
+p = 1 / (1 + exp(-z))             # likely sample: z = +1.83, p = 86.2%
 
-# Top 30% = D1 + D2 + D3 = 272 calls
+# from train_model.py : main
+w = dict(zip(names, weights))
+print("Odds, last success against failure:", round(np.exp(w["poutcome_success"] - w["poutcome_failure"]), 2))
+# exp(1.4017 - (-0.9573)) = exp(2.359) = 10.58
+
+# worked by hand: top 30% = D1 + D2 + D3 = 272 calls
 buyers  = 33 + 18 + 11            # 62 of 104
 revenue = 62 * 500                # ₹31,000
 cost    = 272 * 50                # ₹13,600
@@ -648,14 +643,16 @@ profit  = revenue - cost          # ₹17,400, ROI 127.9%`,
           headers: ["Plan on 905 test customers", "Calls", "Buyers found", "Net profit", "Accuracy"],
           rows: [
             ["Always say no", "0", "0 of 104", "₹0", "88.51%"],
-            ["Model at 50% cutoff", "30", "16 of 104", "₹6,500", "88.73%"],
-            ["Random 30%", "272", "about 31 of 104", "₹2,029", "not measured"],
-            ["Model top 30%", "272", "62 of 104", "₹17,400", "72.15%"],
-            ["Call everyone", "905", "104 of 104", "₹6,750", "11.49%"],
+            ["Call everybody", "905", "104 of 104", "₹6,750", "11.49%"],
+            ["272 people at random", "272", "about 31 of 104", "₹2,029", "not measured"],
+            ["Chance 50% or more", "30", "16 of 104", "₹6,500", "88.73%"],
+            ["Chance 10% or more", "368", "71 of 104", "₹17,100", "63.5%"],
+            ["Model top list (top 30%)", "272", "62 of 104", "₹17,400", "72.15%"],
+            ["Top list with care rules", "272", "57 of 104", "₹14,900", "not measured"],
           ],
         },
         labProblems: [
-          "Explain 4.06×, 0.73× and 0.46× to a bank manager in one plain sentence each.",
+          "Explain 10.58×, 0.80× and 0.37× to a bank manager in one plain sentence each, and say why each one compares two answers.",
           "D4 earns exactly ₹0 and D5 to D10 lose ₹10,650 together. Show the maths for D4.",
         ],
       },
@@ -676,79 +673,80 @@ profit  = revenue - cost          # ₹17,400, ROI 127.9%`,
                 [
                   "Nani in Nagpur must guess if it will rain on her grandson's wedding day. She starts at minus 1 point, because May is usually dry. Dark clouds add 2 points.",
                   "Her total is 1 point, but a point is not a chance. So she uses a curve that bends any total into a chance between 0% and 100%. One point becomes about 73%.",
-                  "That curve is the **sigmoid**, and Logistic Regression works the same way. It starts every customer at -0.5857 points and adds points for each clue. The High preset totals +1.83 points, which becomes an 86.2% chance.",
+                  "That curve is the **sigmoid**, and Logistic Regression works the same way. It starts every customer at -0.5857 points and adds points for each clue. The likely-buyer sample in the app totals +1.83 points, which becomes an 86.2% chance. Every answer has its own points, so to compare two answers you subtract them: past success +1.40 against past failure -0.96 is a gap of 2.36, and `e^2.36 = 10.58`.",
                 ],
                 {
                   type: "boxes",
-                  items: ["poutcome_success ×4.06", "housing_yes ×0.73", "contact_unknown ×0.46"],
+                  items: ["success vs failure ×10.58", "housing loan vs none ×0.80", "unknown vs mobile ×0.37"],
                   highlight: [0],
-                  caption: "Each odds ratio is e raised to the clue's weight.",
+                  caption: "Each odds ratio compares two answers: e raised to (weight A minus weight B).",
                 }
               ),
               mkSteps(
                 "Odds, log-odds and odds ratios",
                 "nova",
                 [
-                  "Odds compare yes to no: `odds = p / (1 - p)`. For the High preset, `0.8623 / 0.1377 = 6.26`, so the odds are 6.26 to 1.",
+                  "Odds compare yes to no: `odds = p / (1 - p)`. For the likely-buyer sample, `0.8623 / 0.1377 = 6.26`, so the odds are 6.26 to 1.",
                   "The score `z` is the log of the odds, and `p = 1 / (1 + e^-z)` turns it back into a chance. For z = 1.83, `e^-1.83 = 0.16` and `1 / 1.16 = 0.862`.",
-                  "An odds ratio is `e^coef`. `poutcome_success` has weight +1.4017, and `e^1.4017 = 4.06`, so that flag multiplies the odds by 4.06.",
-                  "Negative weights shrink the odds. `housing_yes` gives `e^-0.3091 = 0.73`, and `contact_unknown` gives `e^-0.7843 = 0.46`.",
-                  "Number columns are scaled first, so their ratio is per one standard deviation. For `campaign` that is about 3 more calls, giving 0.83×.",
+                  "Adding a weight `w` to the log-odds multiplies the odds by `e^w`. But `e^1.4017 = 4.06` for `poutcome_success` is measured against a weight of zero, which no real customer has. The `odds_multiplier` column in `coefficients.csv` shows exactly these single-weight numbers.",
+                  "Every category has its own column and weight, so the meaningful number compares two categories: `e^(weight A - weight B)`. Success against failure is `e^(1.4017 - (-0.9573)) = e^2.359 = 10.58`.",
+                  "Housing loan against none: `e^(-0.3091 - (-0.0822)) = e^-0.2269 = 0.80`. Unknown contact against mobile: `e^(-0.7843 - 0.2210) = e^-1.0053 = 0.37`.",
+                  "Number columns are scaled first, so their ratio is per one standard deviation. For `campaign` that is about 3 more calls, giving `e^-0.1814 = 0.83×`.",
                 ],
                 {
-                  prompt: "A clue's weight is 0. What is its odds ratio?",
-                  options: ["1, so the odds do not change", "0, so the chance drops to 0%"],
-                  answer: "1, so the odds do not change",
-                  explain: "`e^0 = 1`. Weights above 0 give ratios above 1, and weights below 0 give ratios between 0 and 1.",
+                  prompt: "The weights are +1.40 for `poutcome_success` and -0.96 for `poutcome_failure`. What is the odds ratio of success against failure?",
+                  options: ["`e^(1.40 - (-0.96))`, about 10.6", "`e^1.40`, about 4.06"],
+                  answer: "`e^(1.40 - (-0.96))`, about 10.6",
+                  explain: "Failure has its own weight, so you subtract it. `e^1.40 = 4.06` only compares success with a weight of zero, not with failure.",
                 }
               ),
-              mkCode("Odds and chance in app.py", "rex", [
-                ["log_odds = float(fitted_pipe.decision_function(customer_df)[0])", "The customer's total points, z, which is +1.83 for the High preset."],
-                ["prob = float(fitted_pipe.predict_proba(customer_df)[0, 1])", "The sigmoid of z: 86.2% for the High preset and 1.1% for the Low one."],
-                ["contributions = x_dense * coefs", "Each clue's points for this customer: its cleaned value times its weight."],
-                ['"Odds Multiplier": round(float(np.exp(contrib)), 2)', "e raised to those points, where above 1 pushes toward yes and below 1 pulls toward no."],
+              mkCode("Odds and chance in app.py and train_model.py", "rex", [
+                ["log_odds = model.decision_function(customer)[0]", "The customer's total points, z, which is +1.83 for the likely sample."],
+                ["probability = model.predict_proba(customer)[0, 1]", "The sigmoid of z: 86.2% for the likely sample and 1.1% for the unlikely one."],
+                ['rows.append({"input": name.split("__")[1], "push": value * weight})', "Each input's points for this customer: its cleaned value times its weight."],
+                ['print("Odds, last success against failure:", round(np.exp(w["poutcome_success"] - w["poutcome_failure"]), 2))', "In train_model.py: e to the power (weight A minus weight B). It prints 10.58."],
               ]),
             ],
           },
           keyIdea: {
-            summary: "Logistic Regression adds points into `z`, and the sigmoid turns `z` into a chance. Each odds ratio is `e^coef`.",
-            invariant: "A weight above 0 gives a ratio above 1. A weight below 0 gives a ratio below 1.",
+            summary: "Logistic Regression adds points into `z`, and the sigmoid turns `z` into a chance. The odds ratio of answer A against answer B is `e^(weight A - weight B)`.",
+            invariant: "Compare two categories, never one weight alone. A bigger weight for A than for B gives a ratio above 1.",
             time: "5 min read",
             space: "LogReg & Odds",
           },
           challenges: [
             {
               type: "matchpairs",
-              prompt: "Match each clue to its odds ratio and meaning.",
+              prompt: "Match each comparison to its odds ratio and meaning.",
               pairs: [
-                ["poutcome_success", "×4.06: said yes to an earlier offer"],
-                ["housing_yes", "×0.73: already paying a housing loan"],
-                ["contact_unknown", "×0.46: no contact channel on record"],
+                ["Success vs failure last time", "×10.58: past buyers are the best leads"],
+                ["Housing loan vs none", "×0.80: the odds fall by about a fifth"],
+                ["Unknown contact vs mobile", "×0.37: unknown phone type cuts the odds by almost two thirds"],
                 ["campaign", "×0.83 for about 3 extra calls"],
               ],
-              explain: "Each ratio is `e^coef`. Above 1 raises the odds of yes, and below 1 lowers them.",
+              explain: "Each ratio is `e^(weight A - weight B)`. Above 1 raises the odds of yes, and below 1 lowers them. For `campaign`, a number column, it is e^weight per standard deviation.",
             },
             {
               type: "predict",
-              prompt: "Why is a depth-5 decision tree bad at ranking a top 10%, 20% and 30%?",
-              options: ["Many customers land in the same leaf and get the same score", "Trees cannot output a probability"],
-              answer: "Many customers land in the same leaf and get the same score",
-              explain: "The project's tree has 19 leaves. On the test set, 554 customers share one score, so they cannot be ranked apart.",
+              prompt: "Why does the project compare two answers, `e^(weight A - weight B)`, instead of quoting `e^weight` alone?",
+              options: ["Every answer has its own weight, so `e^weight` alone only compares with a weight of zero", "Because scikit-learn cannot work out `e^weight`"],
+              answer: "Every answer has its own weight, so `e^weight` alone only compares with a weight of zero",
+              explain: "With one-hot columns, `poutcome_failure` has weight -0.96, not 0. The fair question is success against failure, which is 10.58, not 4.06.",
             },
             {
               type: "truefalse",
-              prompt: "Logistic Regression beat both KNN and the decision tree on test F1 and on ROC AUC.",
-              answer: true,
-              explain: "It scored F1 0.2388 and AUC 0.7367. KNN had 0.1681 and 0.6840, and the tree had 0.1714 and 0.6832.",
+              prompt: "`e^1.4017 = 4.06` means past success makes the odds 4 times higher than past failure.",
+              answer: false,
+              explain: "Failure has its own weight, -0.9573. Success against failure is `e^(1.4017 - (-0.9573)) = 10.58`. The 4.06 compares success only with a weight of zero.",
             },
             {
               type: "fillblank",
-              prompt: "Fill in the chance for the High preset in `app.py`, where z = +1.83.",
-              codeBefore: "const HIGH_PRESET_PCT = ",
+              prompt: "Fill in the chance for the likely-buyer sample in `app.py`, where z = +1.83.",
+              codeBefore: "const LIKELY_SAMPLE_PCT = ",
               codeAfter: "; // 1 / (1 + e^-1.83)",
               options: ["86.2", "1.1", "50.0", "11.5"],
               answer: "86.2",
-              explain: "`e^-1.83 = 0.16` and `1 / 1.16 = 0.862`, so the chance is 86.2%. The Low preset, z = -4.49, gives 1.1%.",
+              explain: "`e^-1.83 = 0.16` and `1 / 1.16 = 0.862`, so the chance is 86.2%. The unlikely sample, z = -4.49, gives 1.1%.",
             },
           ],
         },
@@ -786,6 +784,7 @@ profit  = revenue - cost          # ₹17,400, ROI 127.9%`,
                   "The top 30% is D1 to D3: 272 calls and `33 + 18 + 11 = 62` buyers. Revenue is `62 × ₹500 = ₹31,000`, and cost is `272 × ₹50 = ₹13,600`.",
                   "Profit is `₹31,000 - ₹13,600 = ₹17,400`. ROI is profit ÷ cost, so `17,400 ÷ 13,600 = 127.9%`.",
                   "Random calls hit the average rate of 11.49%, so 272 calls find about 31.26 buyers. That earns about `₹15,629 - ₹13,600 = ₹2,029`, so the model adds `₹17,400 - ₹2,029 = ₹15,371`.",
+                  "Why not call everyone with a chance of 10% or more? That is 368 calls and 71 buyers for ₹17,100: 96 extra calls for ₹300 less. The top 272 is better and fits the ₹13,600 budget.",
                 ],
                 {
                   prompt: "The manager asks: why not call all 905 customers, to catch the other 42 buyers?",
@@ -794,11 +793,11 @@ profit  = revenue - cost          # ₹17,400, ROI 127.9%`,
                   explain: "Calling everyone earns ₹6,750. That is ₹10,650 less than stopping after D3.",
                 }
               ),
-              mkCode("The decile table in outputs/gains_table.csv", "rex", [
-                ["D1: 91 calls, 33 buyers, 36.26% yes, +₹11,950", "The best decile converts at more than 3 times the average rate."],
-                ["D4: 90 calls, 9 buyers, 10.00% yes, ₹0", "9 × ₹500 = ₹4,500 and 90 × ₹50 = ₹4,500, so D4 exactly breaks even."],
-                ["Top 30%: TN=591, FP=210, FN=42, TP=62", "Accuracy is (591 + 62) ÷ 905 = 72.15%, lower than always-no, yet it earns ₹17,400."],
-                ["Always Predict No: TN=801, FN=104", "Accuracy is 801 ÷ 905 = 88.51%, but it finds 0 buyers and earns ₹0."],
+              mkCode("Rows from gains_table.csv and call_plans.csv", "rex", [
+                ["10,91,33,36.26,3.16,31.73,11950,11950", "gains_table.csv, D1: 91 calls, 33 buyers, 36.26% yes, lift 3.16, +₹11,950. The best decile converts at more than 3 times the average rate."],
+                ["40,90,9,10.0,0.87,68.27,0,17400", "gains_table.csv, D4: 9 × ₹500 = ₹4,500 and 90 × ₹50 = ₹4,500, so D4 exactly breaks even."],
+                ["Model top list,272,62.0,17400.0", "call_plans.csv: the top 272 find 62 buyers and earn ₹17,400, even though its accuracy is only 72.15%."],
+                ["Chance 50% or more,30,16.0,6500.0", "call_plans.csv: only 30 calls reach 16 buyers. That is 88.73% accurate, but it earns ₹10,900 less."],
               ]),
             ],
           },
@@ -843,7 +842,7 @@ profit  = revenue - cost          # ₹17,400, ROI 127.9%`,
         {
           id: "s2ml-u3-l3",
           title: "Test it live, and do not spam",
-          subtitle: "A 90/10 pilot, a call cap, consent rules and fairness checks",
+          subtitle: "A 50/50 A/B test, a call cap, consent rules and fairness checks",
           xp: 25,
           vizId: null,
           fromScratch: {
@@ -854,44 +853,46 @@ profit  = revenue - cost          # ₹17,400, ROI 127.9%`,
                 "Rohit's new Diwali offer",
                 "byte",
                 [
-                  "Rohit owns a sweet shop in Indore and has a new Diwali offer. Before printing 5,000 leaflets, he tests it for 2 weeks. He sends it to 90 customers from his list and 10 picked at random.",
-                  "If his list does not clearly beat the random 10, his list is not helping. He also catches a helper who messaged one customer 6 times, and that customer now ignores the shop.",
-                  "This is an **A/B test** with a control group, plus a cap on contacts. The project plans a 14-day pilot: 90% of calls go to the model's top 30%, and 10% to random customers. In the data, people called more than 5 times said yes only 7.2% of the time.",
+                  "Rohit owns a sweet shop in Indore and has a new Diwali offer. Before printing 5,000 leaflets, he tests it for 2 weeks. He sends it to 50 customers picked by his list and to 50 picked at random.",
+                  "If his list does not clearly beat the random 50, his list is not helping. He also catches a helper who messaged one customer 6 times, and that customer now ignores the shop.",
+                  "This is an **A/B test** with a control group, plus a cap on contacts. The project plans a 50/50 split with at least 174 calls per group, or 584 if the model is only 1.5 times better than random. In the data, people who needed 4 or more calls said yes only 8.9% of the time.",
                 ],
                 {
                   type: "compare",
-                  left: { label: "Treatment, 90%", value: "Model's top 30%", sub: "Picked by Logistic Regression" },
-                  right: { label: "Control, 10%", value: "Random customers", sub: "Picked by chance, same offer, same days" },
-                  caption: "Roll out only if the model group wins by 1.5× to 2× and opt-outs stay under 0.5%.",
+                  left: { label: "Arm A, 50%", value: "Model's top scores", sub: "Picked by Logistic Regression" },
+                  right: { label: "Arm B, 50%", value: "Random customers", sub: "Picked by chance, same offer, same days" },
+                  caption: "Roll out only if arm A wins and the gap is unlikely to be luck (95% confidence), with opt-outs under 0.5% of calls.",
                 }
               ),
               mkSteps(
-                "Three guardrails from Tab 4 of app.py",
+                "The guardrails in train_model.py and the report",
                 "nova",
                 [
-                  "A/B pilot: run both groups for 14 days, at the same time, with the same offer. Go live only if the model group converts 1.5× to 2× better.",
-                  "Fatigue cap: at most 3 calls per campaign, and a 90-day pause after 2 ignored offers. Customers called once said yes 13.8% of the time, against 7.2% after more than 5 calls.",
-                  "Consent: remove Do-Not-Disturb numbers before making the call list, and honour every opt-out within 24 hours.",
-                  "Fairness: check every quarter that age, job and marital groups are treated fairly. Do not push offers at customers already in credit default.",
+                  "A/B test: split consenting customers at random into two equal arms, before anyone is scored. The model's top scores go to arm A, random people to arm B. `ab_group_size` gives at least 174 calls per arm (22.8% against 11.5%), or 584 if the model is only 1.5 times better.",
+                  "The test needs 348 calls, which is ₹17,400. That is ₹3,800 more than one ₹13,600 budget, so spread it over two campaigns. A 90/10 split would need far more calls in total, because a tiny control group needs many calls to show a gap.",
+                  "Fatigue cap: `MAX_CALLS = 3`, so nobody gets more than 3 calls in a campaign. Customers called once said yes 13.8% of the time, against 8.9% for 4 or more calls.",
+                  "Care rules: `allowed` removes customers in default and anyone past 3 calls, which blocks 203 of the 905 test customers (7 in default, 196 over 3 calls). The top 272 of the rest reach 57 buyers and earn ₹14,900, which is ₹2,500 less than ₹17,400. The report accepts that cost.",
+                  "Consent: the public data has no do-not-disturb field, so the bank checks that list before scoring and acts on every opt-out within 24 hours.",
+                  "Fairness: `fairness.csv` puts each group's share of the call list next to its share that really said yes. Primary education gets 18.5% of the list but 10.8% say yes, while secondary gets 28.1% and 9.3% say yes. The group is small, so watch it.",
                 ],
                 {
-                  prompt: "Why keep a 10% random group during the pilot?",
-                  options: ["To see if the model really beats random calls this month", "Because the app can only score 90% of customers"],
+                  prompt: "Why keep a random group during the A/B test?",
+                  options: ["To see if the model really beats random calls this month", "Because the app can only score half of the customers"],
                   answer: "To see if the model really beats random calls this month",
                   explain: "Festivals and interest rates change response rates. A random group in the same weeks shows the model's real effect.",
                 }
               ),
-              mkCode("Guardrails in app.py", "rex", [
-                ["if campaign > 3: st.warning(...)", "The app warns when a customer has been called more than 3 times."],
-                ["Treatment Arm (90% of budget): the model's Top 30% list", "Most of the budget goes to the model's best customers."],
-                ["Control Arm (10% of budget): randomly sampled eligible customers", "A small random group gives a fair comparison in the same weeks."],
-                ["Vulnerability Guard: exclude default='yes' from credit pitches", "Customers already in credit trouble are left alone."],
+              mkCode("Guardrails in app.py and train_model.py", "rex", [
+                ['allowed = ranked[(ranked["default"] == "no") & (ranked["campaign"] <= MAX_CALLS)]', "train_model.py: the care rules. Customers in default and calls past the 3rd are removed before the top 272 are taken."],
+                ['if row["campaign"] > MAX_CALLS:', "app.py: a call number above 3 gives SKIP, with the reason shown in red."],
+                ['if row["default"] == "yes":', "app.py: a customer with credit in default gets SKIP, whatever the score says."],
+                ["return math.ceil(((a + b) / (p_model - p_random)) ** 2)", "train_model.py, ab_group_size: the calls needed in each A/B group, 174 here."],
               ]),
             ],
           },
           keyIdea: {
-            summary: "Before a full launch, run a 14-day 90/10 pilot. Cap calls at 3, respect Do-Not-Disturb, and check fairness every quarter.",
-            invariant: "Go live only if the model wins by 1.5× to 2× and opt-outs stay under 0.5%.",
+            summary: "Before a full launch, run a 50/50 A/B test with at least 174 calls per group. Cap calls at 3, skip customers in default, respect consent, and check fairness after each campaign.",
+            invariant: "Go live only if the model arm wins by more than luck and opt-outs stay under 0.5% of calls.",
             time: "5 min read",
             space: "Governance & A/B",
           },
@@ -910,32 +911,32 @@ profit  = revenue - cost          # ₹17,400, ROI 127.9%`,
             },
             {
               type: "truefalse",
-              prompt: "In the pilot, lift is 1.9× but opt-outs reach 3.2%. The team should pause and tighten the contact rules.",
+              prompt: "In the A/B test, the model arm clearly wins but opt-outs reach 3.2% of calls. The team should pause and tighten the contact rules.",
               answer: true,
-              explain: "Both gates must pass: lift of 1.5× to 2× and opt-outs under 0.5%. At 3.2%, the second gate fails.",
+              explain: "Both must hold: the model arm wins by more than luck, and opt-outs and complaints stay below 0.5% of calls. At 3.2%, the second one fails.",
             },
             {
               type: "matchpairs",
               prompt: "Match each guardrail to its rule.",
               pairs: [
-                ["Fatigue cap", "At most 3 calls, 90-day pause after 2 ignores"],
-                ["Consent", "Remove Do-Not-Disturb numbers, honour opt-outs in 24 hours"],
-                ["Fairness", "Quarterly check across age, job and marital groups"],
-                ["A/B pilot", "14 days, 90% model picks and 10% random"],
+                ["Fatigue cap", "At most 3 calls to a person in one campaign"],
+                ["Consent", "Check the do-not-disturb list before scoring, act on opt-outs in 24 hours"],
+                ["Fairness", "After each campaign, compare who was called with who said yes"],
+                ["A/B test", "50/50 random split, at least 174 calls per group"],
               ],
               explain: "These rules turn a good score into a safe and fair campaign.",
             },
             {
               type: "spotbug",
-              prompt: "Which filter breaks the project's contact rules?",
+              prompt: "Which line breaks the project's contact rules?",
               lines: [
-                'eligible = scored_leads[scored_leads["pred_prob"] >= 0.1224]',
-                'eligible = eligible[eligible["dnd_flag"] == 0]',
-                'eligible = eligible[eligible["campaign"] <= 8]',
-                'eligible = eligible[eligible["default"] == "no"]',
+                "MAX_CALLS = 3",
+                'allowed = ranked[(ranked["default"] == "no") & (ranked["campaign"] <= 8)]',
+                "target = allowed.head(calls)",
+                'target.to_csv("target_list.csv", index=False)',
               ],
-              bugLine: 2,
-              explain: "The fatigue cap is 3 calls, not 8. Customers called more than 5 times said yes only 7.2% of the time.",
+              bugLine: 1,
+              explain: "The fatigue cap is `MAX_CALLS = 3`, not 8. Customers who needed 4 or more calls said yes only 8.9% of the time, below the 10% break-even.",
             },
           ],
         },
@@ -948,47 +949,52 @@ profit  = revenue - cost          # ₹17,400, ROI 127.9%`,
       unitNum: 4,
       co: "Unit 4 · App & Viva",
       title: "Unit 4 · The Streamlit app and the viva",
-      subtitle: "How app.py stays fast, how the presets work, and the 20-mark defence",
+      subtitle: "How app.py works, how the sample buttons work, and the 20-mark defence",
       guidebook: {
         overview:
-          "The live demo is worth 5 of the 20 marks. `app.py` is a Streamlit app with 4 tabs that loads the saved model and scores any customer. Know why it caches the model, how the preset buttons work, and the key numbers for the viva.",
+          "The live demo is worth 5 of the 20 marks. `app.py` is a Streamlit app with 2 tabs that loads the saved model and scores any customer. Know why it never retrains, how the sample buttons work, and the key numbers for the viva.",
         keyPoints: [
           "Streamlit reruns the whole of `app.py`, top to bottom, every time someone moves a slider or clicks a button.",
-          "`@st.cache_resource` loads the model once and shares that one object, while `@st.cache_data` caches tables like `bank.csv`.",
-          "The preset buttons use `on_click=apply_preset`, so the inputs change before the widgets are drawn again.",
-          "`find_asset()` looks in `../assets/` and then `./assets/`, so the charts load both locally and on Streamlit Cloud.",
-          "The `AppTest` check in `README.md` runs `app.py` and prints `APP TEST PASSED` when nothing crashes.",
+          "`train_model.py` trains once and saves `model.pkl`, the CSV tables and the charts in `src/`. `app.py` only loads them and scores, so it never retrains.",
+          "The sample buttons use `on_click=load_sample`, so the inputs change before the boxes are drawn again.",
+          "The form has 13 boxes. The 14th clue, `was_previously_contacted`, is worked out as 1 if earlier calls are above 0.",
+          "The decision is SKIP if the chance is below 10%, the call number is above 3, or credit is in default. Otherwise it is TARGET.",
+          "The second tab shows the gains table, the gains and lift charts, and a budget slider that starts at ₹13,600.",
         ],
-        blueprintLabel: "Caching and presets in app.py",
-        blueprintCode: `@st.cache_resource
-def load_trained_pipeline():
-    return joblib.load(MODEL_PATH)      # cleaning steps + Logistic Regression
+        blueprintLabel: "Samples and the decision in app.py",
+        blueprintCode: `# copy one sample customer into the input boxes
+def load_sample(sample):
+    for key in sample:
+        st.session_state[key] = sample[key]
 
-@st.cache_data
-def load_dataset():
-    return pd.read_csv(DATA_PATH, sep=";")
+left.button("Sample: likely buyer", on_click=load_sample, args=(LIKELY,))
 
-st.button("Load High-Likelihood Profile",
-          on_click=apply_preset, args=(HIGH_PROFILE,))    # 86.2%, TARGET`,
+    reasons = []
+    if probability < COST / VALUE:
+        reasons.append("the chance is below the 10% break-even")
+    if row["campaign"] > MAX_CALLS:
+        reasons.append("this would be call number 4 or more (fatigue rule)")
+    if row["default"] == "yes":
+        reasons.append("the customer has credit in default")`,
         comparisonTable: {
           headers: ["Rubric part, 5 marks each", "What to open", "What to say"],
           rows: [
-            ["1. Problem definition", "solution-report.md and DATASET_SOURCE.md", "4,521 rows, 11.52% yes, duration dropped, 10% break-even"],
-            ["2. Model development", "train_model.py and campaign_model.pkl", "Stratified 80:20 split, one Pipeline, 3 models, odds 4.06×, 0.73× and 0.46×"],
-            ["3. Model evaluation", "model_comparison.csv and gains_table.csv", "F1 0.2388, AUC 0.7367, the 88.51% trap, and ₹17,400 from the top 30%"],
-            ["4. Demonstration", "streamlit run app.py", "4 tabs, the High 86.2% and Low 1.1% presets, and the live profit simulator"],
+            ["1. Problem definition", "report.docx, sections 1 and 2", "4,521 rows, 11.5% yes, call length left out, 10% break-even"],
+            ["2. Model development", "src/train_model.py and src/model.pkl", "Stratified 80:20 split, one Pipeline, logistic regression, odds 10.58×, 0.80× and 0.37×"],
+            ["3. Model evaluation", "src/model_scores.csv, gains_table.csv and call_plans.csv", "F1 0.2388, AUC 0.7367, the 88.51% trap, and ₹17,400 from the top 30%"],
+            ["4. Demonstration", "src/app.py, run with streamlit", "2 tabs, the likely 86.2% and unlikely 1.1% samples, and the budget slider"],
           ],
         },
         labProblems: [
           "Why does changing `st.session_state` inside an `on_click` callback work, while changing it after the widget is drawn fails?",
-          "`campaign_model.pkl` is only about 7 KB. What does it hold besides the model's weights?",
+          "`model.pkl` is only about 6 KB. What does it hold besides the classifier's weights?",
         ],
       },
       lessons: [
         {
           id: "s2ml-u4-l1",
-          title: "Inside app.py: caching, presets and tabs",
-          subtitle: "Why the model loads once, and how the High and Low buttons work",
+          title: "Inside app.py: samples, pushes and tabs",
+          subtitle: "Why the app never retrains, and how the two sample buttons work",
           xp: 25,
           vizId: null,
           fromScratch: {
@@ -1001,42 +1007,44 @@ st.button("Load High-Likelihood Profile",
                 [
                   "Sharma ji runs a busy dhaba on the highway. At first he cooked a fresh pot of dal for every single order. Each pot took 20 minutes, and hungry customers walked out.",
                   "Now he cooks one big pot in the morning and keeps it warm. Each order is just a ladle from that pot, ready in seconds.",
-                  "Keeping a ready result to reuse is **caching**. Streamlit reruns all of `app.py` on every click, so `@st.cache_resource` loads the 7 KB model only once. `@st.cache_data` does the same for the 4,521-row `bank.csv`.",
+                  "Cooking once and serving many times is how the project is built. `train_model.py` trains the model once and saves it as `model.pkl`, which is only about 6 KB. Streamlit reruns all of `app.py` on every click, but each rerun only loads that saved file and scores one customer.",
                 ],
                 {
                   type: "compare",
-                  left: { label: "@st.cache_resource", value: "The model", sub: "One shared object, loaded once" },
-                  right: { label: "@st.cache_data", value: "CSV tables", sub: "Loaded once, a fresh copy each time" },
-                  caption: "Checked with Streamlit's AppTest: the app runs without errors.",
+                  left: { label: "train_model.py", value: "Trains once", sub: "Saves model.pkl, the tables and the charts" },
+                  right: { label: "app.py", value: "Only scores", sub: "Loads model.pkl and never retrains" },
+                  caption: "Run train_model.py first, then the app. The app needs model.pkl, ranked_customers.csv and gains_table.csv.",
                 }
               ),
               mkSteps(
-                "The 4 tabs of app.py",
+                "The 2 tabs of app.py",
                 "nova",
                 [
-                  "Tab 1, Live Customer Predictor, has 14 inputs and two preset buttons. It says TARGET when the chance is at least the break-even rate, 10% by default.",
-                  'Tab 2, EDA, shows the 4,521 rows, the "unknown" counts, and why `duration` and `pdays = -1` were fixed.',
-                  "Tab 3, the Budget Simulator, has sliders for cost, value and top %. It recomputes break-even, profit and the lift over random calls.",
-                  "Tab 4, A/B Test and Responsible Marketing, lists the 90/10 pilot, the fatigue cap, and the consent and fairness rules.",
-                  "The 3-step Streamlit Community Cloud guide lives in `README.md`, not inside the app.",
+                  "To run it, go to the project folder and run `.venv/bin/python src/train_model.py`, then `.venv/bin/streamlit run src/app.py --server.showEmailPrompt false --browser.gatherUsageStats false`. The app opens at `http://localhost:8501`.",
+                  "Tab 1, \"Score a customer\", has 13 input boxes and two sample buttons. The 14th clue, `was_previously_contacted`, is worked out from the earlier-calls box.",
+                  "It shows four numbers: the chance of yes, the odds, the log-odds and the decision. The likely sample gives 86.2%, 6.26 : 1, 1.83 and TARGET. The unlikely sample gives 1.1% and SKIP.",
+                  "SKIP has three possible reasons: the chance is below the 10% break-even, this would be call number 4 or more, or the customer has credit in default.",
+                  "Below that, \"What pushed this score\" lists each input's push. Starting value -0.586 plus all the pushes equals the log-odds.",
+                  "Tab 2, \"Gains table and budget\", shows the gains table, the gains chart and the lift chart. The budget slider starts at ₹13,600: 272 of 905 calls, 62 of 104 buyers, ₹17,400 with the model against ₹2,029 at random.",
                 ],
                 {
-                  prompt: 'What happens if you set `st.session_state["inp_age"] = 36` after the age slider is drawn?',
-                  options: ["Streamlit raises a StreamlitAPIException", "Streamlit quietly turns it into text"],
-                  answer: "Streamlit raises a StreamlitAPIException",
-                  explain: "A widget's value can only change before the widget is drawn. That is why the presets use an `on_click` callback.",
+                  prompt: 'What happens if you set `st.session_state["age"] = 36` after the age box with `key="age"` is drawn?',
+                  options: ["Streamlit raises an error (StreamlitWidgetAlreadyInstantiatedError)", "Streamlit quietly turns it into text"],
+                  answer: "Streamlit raises an error (StreamlitWidgetAlreadyInstantiatedError)",
+                  explain: "A widget's value can only change before the widget is drawn. That is why the sample buttons use an `on_click` callback.",
                 }
               ),
               mkCode("Real lines from app.py", "rex", [
-                ["@st.cache_resource", "Sits above `load_trained_pipeline()`, so the model loads once and is shared."],
-                ['st.button("Load High-Likelihood Profile", on_click=apply_preset, args=(HIGH_PROFILE,))', "The callback fills all 14 inputs before the page is drawn again."],
-                ["is_target = pred_pct >= live_break_even_pct", "Shows TARGET if the chance beats the break-even rate, 10% by default."],
-                ['for folder in (BASE_DIR.parent / "assets", BASE_DIR / "assets"):', "`find_asset()` checks two folders, so the charts load locally and on the cloud."],
+                ['model = joblib.load("model.pkl")', "Loads the saved pipeline that train_model.py made. The app never retrains."],
+                ['left.button("Sample: likely buyer", on_click=load_sample, args=(LIKELY,))', "The callback fills the input boxes before the page is drawn again."],
+                ['row["was_previously_contacted"] = 1 if row["previous"] > 0 else 0', "Works out the 14th clue from the earlier-calls box."],
+                ['m4.metric("Decision", "SKIP" if reasons else "TARGET")', "Shows SKIP if any of the three reasons applies, else TARGET."],
+                ['budget = st.slider("Campaign budget (₹)", 0, len(ranked) * COST, BUDGET, step=COST)', "The budget slider on tab 2. It starts at BUDGET, ₹13,600."],
               ]),
             ],
           },
           keyIdea: {
-            summary: "`app.py` stays fast by caching the model and the data. Preset buttons change the inputs safely through an `on_click` callback.",
+            summary: "`train_model.py` trains once and saves `model.pkl`, so `app.py` only loads it and scores. The sample buttons change the inputs safely through an `on_click` callback.",
             invariant: "Change a widget's value only in a callback or before the widget is drawn.",
             time: "5 min read",
             space: "Streamlit app.py",
@@ -1044,18 +1052,19 @@ st.button("Load High-Likelihood Profile",
           challenges: [
             {
               type: "spotbug",
-              prompt: "Which line breaks the charts when the app folder is deployed on its own?",
+              prompt: "Which line makes the budget slider show the wrong profit for the model?",
               lines: [
-                "def find_asset(filename):",
-                '    folder = BASE_DIR.parent / "assets"',
-                "    return folder / filename",
+                "calls = budget // COST",
+                'buyers = ranked["bought"].head(calls).sum()',
+                'random_buyers = calls * ranked["bought"].mean()',
+                'm3.metric("Profit using the model", f"₹{random_buyers * VALUE - calls * COST:,.0f}")',
               ],
-              bugLine: 1,
-              explain: "It only looks in `../assets/`. The real code also checks `./assets/`, so the charts work on Streamlit Cloud too.",
+              bugLine: 3,
+              explain: "The model's profit must use `buyers`, the real buyers found in the top of the ranked list. With `random_buyers`, ₹17,400 would show as ₹2,029.",
             },
             {
               type: "mcq",
-              prompt: "How does `explain_single_customer()` work out each clue's effect?",
+              prompt: "How does `score_pushes()` work out each input's effect?",
               options: [
                 "It cleans the row, then multiplies each value by its weight",
                 "It asks an online chatbot",
@@ -1063,20 +1072,20 @@ st.button("Load High-Likelihood Profile",
                 "It picks random numbers based on age",
               ],
               answer: "It cleans the row, then multiplies each value by its weight",
-              explain: "Each clue's points are its value times its weight. Add them all to the intercept and you get z exactly.",
+              explain: "Each input's push is its cleaned value times its weight. Add them all to the starting value, the intercept -0.586, and you get the log-odds exactly.",
             },
             {
               type: "truefalse",
-              prompt: "Streamlit's `AppTest` loaded `app.py` and ran it with no errors.",
+              prompt: "On the first run, `app.py` fills the boxes with the likely sample, which shows 86.2%, odds 6.26 : 1, log-odds 1.83 and TARGET.",
               answer: true,
-              explain: "The check in `README.md` prints `APP TEST PASSED` only when the app runs without an exception.",
+              explain: "`load_sample(LIKELY)` runs when `age` is not yet in `st.session_state`. The unlikely sample shows 1.1%, log-odds -4.49 and SKIP.",
             },
             {
               type: "predict",
-              prompt: "Why does `load_trained_pipeline()` use `@st.cache_resource` rather than `@st.cache_data`?",
-              options: ["It keeps one shared model object instead of copying it", "`@st.cache_data` deletes files after 5 seconds"],
-              answer: "It keeps one shared model object instead of copying it",
-              explain: "Use `cache_resource` for models and database connections. Use `cache_data` for tables and other data that can be copied.",
+              prompt: "Why does `app.py` load `model.pkl` instead of training the model again on each click?",
+              options: ["Training happens once in train_model.py, so the app only needs to score one customer", "Because scikit-learn cannot train inside Streamlit"],
+              answer: "Training happens once in train_model.py, so the app only needs to score one customer",
+              explain: "Streamlit reruns the whole script on every click. Loading a saved 6 KB pipeline is quick, and retraining each time would be wasted work.",
             },
           ],
         },
@@ -1111,7 +1120,7 @@ st.button("Load High-Likelihood Profile",
               type: "fillblank",
               prompt: "Fill in Logistic Regression's ROC AUC on the 905 test customers.",
               codeBefore: "const LOGREG_TEST_AUC = ",
-              codeAfter: "; // KNN 0.6840, tree 0.6832",
+              codeAfter: "; // decision tree 0.6832",
               options: ["0.7367", "0.5000", "0.8851", "0.2388"],
               answer: "0.7367",
               explain: "0.7367 is the AUC. 0.2388 is its F1, and 0.8851 is the accuracy of always saying no.",
@@ -1120,18 +1129,18 @@ st.button("Load High-Likelihood Profile",
               type: "truefalse",
               prompt: "Adding `duration` to the app's form would be a leakage bug.",
               answer: true,
-              explain: "Nobody knows the call length before dialling. All 14 inputs in the app are known before the call.",
+              explain: "Nobody knows the call length before dialling. Every box in the app, and the contacted-before flag worked out from them, is known before the call.",
             },
             {
               type: "matchpairs",
               prompt: "Match each fact to its number.",
               pairs: [
                 ["Dataset size", "4,521 rows, and 521 said yes"],
-                ["Strongest positive clue", "poutcome_success, ×4.06"],
+                ["Last success against failure", "Odds ×10.58"],
                 ["Top 30% against random", "₹17,400 against ₹2,029"],
                 ["Break-even rate", "10%, from ₹50 ÷ ₹500"],
               ],
-              explain: "These numbers come straight from `metrics.json` and `gains_table.csv`.",
+              explain: "These numbers come straight from the `train_model.py` output, `gains_table.csv` and `call_plans.csv`.",
             },
           ],
         },
@@ -1146,21 +1155,21 @@ export const S2_ML_QUIZ = [
   { q: "How many clue columns does the final model use?", o: ["17, every raw column", "16, every column except y", "14: 5 number columns and 9 word columns", "3: age, job and balance"], c: "C" },
   { q: "Why use one-hot encoding for job instead of numbering jobs 1, 2, 3?", o: ["Numbers take more memory", "One-hot deletes rare jobs", "Numbering is slower to train", "Numbering invents a fake order between jobs"], c: "D" },
   { q: "Why must the scaler be fitted on the training rows only?", o: ["Otherwise the test rows leak into training", "The test rows have different column names", "The scaler cannot handle 905 rows", "It makes F1 drop to zero"], c: "A" },
-  { q: "Which model won on test F1, cross-validation F1 and ROC AUC?", o: ["Always predict no", "Logistic Regression", "KNN with k = 11", "Decision tree with depth 5"], c: "B" },
+  { q: "Which model won on test F1, cross-validation F1 and ROC AUC?", o: ["Always say no", "Logistic Regression", "A neural network", "Decision tree with depth 5"], c: "B" },
   { q: "What turns the score z into a chance between 0% and 100%?", o: ["The median", "One-hot encoding", "The sigmoid, 1 / (1 + e^-z)", "The confusion matrix"], c: "C" },
-  { q: "The weight for poutcome_success is +1.4017. What is its odds ratio?", o: ["0.46", "1.00", "-4.06", "4.06"], c: "D" },
-  { q: "housing_yes has an odds ratio of 0.73. What does that mean?", o: ["With that flag on, the odds of yes are multiplied by 0.73", "73% of housing loan customers said yes", "The flag adds 0.73 percentage points", "It is a leakage column"], c: "A" },
+  { q: "poutcome_success has weight +1.4017 and poutcome_failure has -0.9573. What is the odds ratio of last success against last failure?", o: ["4.06, which is e^1.4017", "1.40, the weight itself", "0.38, which is e^-0.9573", "10.58, which is e^(1.4017 - (-0.9573))"], c: "D" },
+  { q: "A housing loan against no housing loan has an odds ratio of 0.80. What does that mean?", o: ["With a housing loan, the odds of yes are about a fifth lower, everything else equal", "80% of housing loan customers said yes", "The flag adds 0.80 percentage points", "It is a leakage column"], c: "A" },
   { q: "How often did customers with an unknown contact channel say yes?", o: ["14.4% of the time", "4.6% of the time", "11.5% of the time", "64.3% of the time"], c: "B" },
   { q: "Why is always predicting no called the accuracy trap?", o: ["Its accuracy is above 100%", "It finds every buyer", "It is 88.51% accurate but finds 0 buyers and earns ₹0", "It only calls the best decile"], c: "C" },
   { q: "With ₹50 per call and ₹500 per yes, what is the break-even rate?", o: ["50%", "25%", "1%", "10%"], c: "D" },
   { q: "What does the model do at the default 50% cutoff?", o: ["It calls 30 people and finds only 16 of 104 buyers", "It calls all 905 customers", "It finds 62 of 104 buyers", "It calls nobody at all"], c: "A" },
   { q: "What does calling the top 30%, which is 272 calls, earn on the test set?", o: ["₹2,029 profit", "₹17,400 profit from 62 buyers", "₹6,750 profit from 104 buyers", "₹0 profit"], c: "B" },
   { q: "What happens if the bank calls all 905 test customers?", o: ["Profit rises to ₹50,000", "Profit stays at ₹17,400", "Profit falls to ₹6,750, because D5 to D10 lose ₹10,650", "The calls become free"], c: "C" },
-  { q: "Why did KNN with k = 11 rank customers worse than Logistic Regression?", o: ["It cannot use number columns", "It used the duration column", "It only outputs -1 or +1", "It gives only a few distinct scores, so many customers tie"], c: "D" },
-  { q: "What do the High and Low preset buttons in app.py show?", o: ["High: 86.2%, TARGET. Low: 1.1%, SKIP", "High: 51%. Low: 49%", "High: 10%. Low: 90%", "Both show 11.5%"], c: "A" },
-  { q: "Why does app.py use @st.cache_resource to load the model?", o: ["It retrains the model on every click", "It loads the model once and shares one object across reruns", "It deletes old CSV files", "Streamlit needs it on every function"], c: "B" },
+  { q: "Why did the depth-5 decision tree rank customers worse than Logistic Regression?", o: ["It cannot use number columns", "It used the duration column", "It only outputs -1 or +1", "It gives only a few distinct scores, so many customers tie"], c: "D" },
+  { q: "What do the two sample buttons in app.py show?", o: ["Likely buyer: 86.2%, TARGET. Unlikely buyer: 1.1%, SKIP", "Likely buyer: 51%. Unlikely buyer: 49%", "Likely buyer: 10%. Unlikely buyer: 90%", "Both show 11.5%"], c: "A" },
+  { q: "Why does app.py load model.pkl instead of training a model on every click?", o: ["It retrains the model on every click", "train_model.py trains once and saves the pipeline, so the app only scores a customer", "It deletes old CSV files", "Streamlit cannot train models"], c: "B" },
   { q: "In bank.csv, how does the yes rate change as calls per customer rise?", o: ["It rises to 50%", "It never changes", "It falls from 13.8% at 1 call to 7.2% above 5 calls", "It doubles after 3 calls"], c: "C" },
-  { q: "When should the 90/10 pilot lead to a full rollout?", o: ["When one user clicks the High preset", "After 3 days, whatever the result", "When the random group wins", "When the model group wins by 1.5× to 2× and opt-outs stay under 0.5%"], c: "D" },
+  { q: "How does the report plan the A/B test?", o: ["A 90/10 split with a tiny control group", "A 50/50 split with exactly 10 calls per group", "No split: call everyone twice", "A 50/50 random split with at least 174 calls per group (584 if the model is only 1.5 times better)"], c: "D" },
 ];
 
 export const S2_ML_MODULE_CARDS = [
@@ -1174,16 +1183,16 @@ export const S2_ML_MODULE_CARDS = [
   ["S2ML · Unit 2 UCI Data", "Key facts about bank.csv?", "4,521 rows and 17 columns, split by semicolons, with no empty cells. 521 said yes, which is 11.52%."],
   ["S2ML · Unit 2 UCI Data", "Which columns were dropped, and why?", "duration, because it is only known after the call. day, because it is noise. Raw pdays, because it became a 0 or 1 flag."],
   ["S2ML · Unit 2 UCI Data", "Why take column 1 of predict_proba?", "Column 1 is the chance of yes. Column 0 is the chance of no, and would rank the worst leads first."],
-  ["S2ML · Unit 3 LogReg", "Logistic Regression vs KNN vs decision tree in the project?", "Logistic Regression won: F1 0.2388, CV F1 0.2397 and AUC 0.7367. It also gives smooth scores and readable odds ratios."],
-  ["S2ML · Unit 3 LogReg", "The three odds ratios the project explains?", "poutcome_success 4.06×, housing_yes 0.73× and contact_unknown 0.46×. Each one is e raised to the weight."],
-  ["S2ML · Unit 3 LogReg", "The two presets in app.py?", "High: z = +1.83, a chance of 86.2%, TARGET. Low: z = -4.49, a chance of 1.1%, SKIP."],
+  ["S2ML · Unit 3 LogReg", "Logistic Regression vs the decision tree in the project?", "Logistic Regression won: F1 0.2388, CV F1 0.2397 and AUC 0.7367, against 0.1714, 0.2194 and 0.6832 for the tree. It also gives smooth scores and readable odds ratios."],
+  ["S2ML · Unit 3 LogReg", "The three odds ratios the project explains?", "Last success against failure 10.58×, housing loan against none 0.80×, unknown contact against mobile 0.37×. Each one is e raised to (weight A minus weight B), because every category has its own weight. Quoting e^weight alone (4.06 for poutcome_success) only compares with a weight of zero, not with failure."],
+  ["S2ML · Unit 3 LogReg", "The two sample buttons in app.py?", "Likely buyer: z = +1.83, a chance of 86.2%, TARGET. Unlikely buyer: z = -4.49, a chance of 1.1%, SKIP."],
   ["S2ML · Unit 3 Gains", "Why is always predicting no a trap?", "It is 88.51% accurate but finds 0 buyers and earns ₹0. The top 30% list is only 72.15% accurate but earns ₹17,400."],
   ["S2ML · Unit 3 Gains", "How do you work out the break-even rate?", "Cost per call ÷ value per yes = ₹50 ÷ ₹500 = 10%. D4 sits exactly on it, with 9 buyers in 90 calls."],
   ["S2ML · Unit 3 Gains", "Top 30% vs random 30% vs calling everyone?", "Top 30%: 62 of 104 buyers and ₹17,400. Random 30%: ₹2,029. Calling everyone: ₹6,750."],
   ["S2ML · Unit 3 Gains", "Why stop calling after D3?", "D4 only breaks even at 10%. D5 to D10 are below 10% and lose ₹10,650 together."],
-  ["S2ML · Unit 3 Pilot", "What does the 90/10 pilot check?", "Over 14 days, the model's picks must beat a random group by 1.5× to 2×, with opt-outs under 0.5%."],
-  ["S2ML · Unit 3 Pilot", "The three guardrails?", "Fatigue: at most 3 calls. Consent: remove Do-Not-Disturb numbers and honour opt-outs in 24 hours. Fairness: quarterly checks, and no hard selling to customers in default."],
-  ["S2ML · Unit 4 App", "cache_resource vs cache_data in app.py?", "cache_resource keeps one shared model object. cache_data caches tables like bank.csv and hands back a copy each time."],
+  ["S2ML · Unit 3 Pilot", "How big is the A/B test, and why 50/50?", "At least 174 calls per group (584 if the model is only 1.5 times better than random), so 348 calls and ₹17,400 in all. A 90/10 split needs far more calls in total."],
+  ["S2ML · Unit 3 Pilot", "The guardrails?", "Fatigue: at most 3 calls. Care rules: no customers in default, which with the call cap removes 203 of 905 and leaves 57 buyers and ₹14,900. Consent: check the do-not-disturb list and honour opt-outs in 24 hours. Fairness: compare who was called with who said yes."],
+  ["S2ML · Unit 4 App", "Why does app.py never retrain?", "train_model.py trains once and saves model.pkl. app.py loads that file and only scores a customer, even though Streamlit reruns the whole script on every click."],
 ];
 
 export const S2_ML_MIXED_BLITZ = {

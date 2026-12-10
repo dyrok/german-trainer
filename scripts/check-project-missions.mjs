@@ -26,16 +26,18 @@ const RAW_DIR = path.join(ROOT, "src/data/projects/dsa2-string-transform");
 const MODULE_PATH = path.join(ROOT, "src/data/projects/dsa2StringTransformProject.js");
 const SOURCE_DIR =
   process.env.DSA2_SOURCE_DIR ||
-  "/Users/ns/code/final-sem3-sprint2/dsa-ii-min-cost-string-transform/project-deliverables/src";
+  "/Users/ns/code/final-sem3-sprint2/dsa-ii-min-cost-string-transform/src";
 const EXPECTED_FILES = [
-  "README.md",
-  "edit_distance.hpp",
+  "edit_distance.h",
   "edit_distance.cpp",
-  "test_suite.cpp",
-  "cli_demo.cpp",
+  "tests.cpp",
+  "main.cpp",
   "benchmark.cpp",
-  "build_and_run.sh",
+  "plot.py",
+  "results.csv",
 ];
+// The public app copies drop the header line with the student's name and roll number.
+const appCopy = (text) => text.split("\n").filter((line) => !line.includes("Roll No:")).join("\n");
 const FLAGS = ["-std=c++17", "-O1", "-Wall"];
 const RUN_TIMEOUT_MS = 30000;
 const MAX_WORDS = 22;
@@ -206,7 +208,7 @@ function checkShape(project) {
   const bench = project.files.find((f) => f.path === "benchmark.cpp");
   row(scope, "benchmark not runnable", bench && bench.runnable === false && Boolean(bench.note), "");
   const ro = project.files.filter((f) => f.readOnly).map((f) => f.path).sort();
-  row(scope, "readOnly files", JSON.stringify(ro) === JSON.stringify(["README.md", "build_and_run.sh"]), ro.join(", "));
+  row(scope, "readOnly files", JSON.stringify(ro) === JSON.stringify(["plot.py", "results.csv"]), ro.join(", "));
 
   const targetIds = project.targets.map((t) => t.id);
   const targetProblems = [];
@@ -219,7 +221,7 @@ function checkShape(project) {
 
   const ids = project.missions.map((m) => m.id);
   row(scope, "mission ids", new Set(ids).size === ids.length && ids.every((id) => /^m\d+(-[a-z0-9]+)+$/.test(id)), ids.join(", "));
-  row(scope, "mission count", project.missions.length >= 6 && project.missions.length <= 7, String(project.missions.length));
+  row(scope, "mission count", project.missions.length >= 6 && project.missions.length <= 8, String(project.missions.length));
   row(
     scope,
     "mission levels order",
@@ -370,16 +372,16 @@ function checkMissionBuild(m, project, originals, label) {
   if (m.id === "m2-read-the-demo") {
     const b = build(originals, target.sources);
     const r = run(b.exe, ["cat", "cut", "1", "1", "1"]);
-    row(scope, "args 1 1 1 drop cost to 1", r.stdout.includes("Weighted 2D DP -> minCost=1"), "Weighted 2D DP -> minCost=1");
+    row(scope, "args 1 1 1 drop cost to 1", r.stdout.includes("Your costs (1,1,1): cost 1"), "Your costs (1,1,1): cost 1");
   }
 }
 
-// Mission 7: the goal needs one extra test that the learner writes. Prove it with the example from the hints.
+// Last mission: the goal needs one extra test that the learner writes. Prove it with the example from the hints.
 function checkExtraTest(m, project, originals, scope, target) {
-  const hintCall = (m.hints.join(" ").match(/verifyAllMethods\([^;]*\);/) || [])[0];
-  row(scope, "hint has a ready example call", Boolean(hintCall), hintCall ? short(hintCall, 90) : "no verifyAllMethods(...); in the hints");
-  const call = hintCall || 'verifyAllMethods("Mine: flaw -> lawn (1,1,1)", "flaw", "lawn", 1, 1, 1, 2);';
-  const marker = 'cout << "\\n=== Test Summary: "';
+  const hintCall = (m.hints.join(" ").match(/testPair\([^;]*\);/) || [])[0];
+  row(scope, "hint has a ready example call", Boolean(hintCall), hintCall ? short(hintCall, 90) : "no testPair(...); in the hints");
+  const call = hintCall || 'testPair("flaw", "lawn", 1, 1, 1, 2, "");';
+  const marker = 'cout << passed << " passed, "';
   const text = originals.get(m.focus.file);
   if (count(text, marker) !== 1) {
     row(scope, "extra test insertion point", false, `marker occurs ${count(text, marker)}x in ${m.focus.file}`);
@@ -400,7 +402,7 @@ function checkExtraTest(m, project, originals, scope, target) {
   row(scope, "original + your call meets goal", gg.met, gg.why);
 
   // A wrong hand-worked cost must NOT count, otherwise the goal can be gamed.
-  const wrongCall = call.replace(/,\s*(\d+)\s*\);$/, (_, n) => `, ${Number(n) + 1});`);
+  const wrongCall = call.replace(/,\s*(\d+)\s*,\s*("[^"]*")\s*\);$/, (_, n, path) => `, ${Number(n) + 1}, ${path});`);
   const bad = build(insert(wrongCall), target.sources);
   if (bad.ok) {
     const br = run(bad.exe, target.args, target.stdin);
@@ -425,7 +427,7 @@ function readDir(dir) {
   const map = new Map();
   for (const f of EXPECTED_FILES) {
     const p = path.join(dir, f);
-    if (fs.existsSync(p)) map.set(f, fs.readFileSync(p, "utf8"));
+    if (fs.existsSync(p)) map.set(f, appCopy(fs.readFileSync(p, "utf8")));
   }
   return map;
 }
@@ -443,7 +445,7 @@ async function main() {
     project = mod.DSA2_PROJECT;
     row("module", "imports cleanly", true, `${imported.length} raw imports`);
     row("module", "exports DSA2_PROJECT + default", Boolean(project) && mod.default === project, "");
-    row("module", "all 7 raw files imported", EXPECTED_FILES.every((f) => imported.includes(f)), imported.join(", "));
+    row("module", `all ${EXPECTED_FILES.length} raw files imported`, EXPECTED_FILES.every((f) => imported.includes(f)), imported.join(", "));
   } catch (err) {
     row("module", "imports cleanly", false, short(String(err && err.message ? err.message : err), 240));
     return finish();
@@ -463,7 +465,7 @@ async function main() {
         row("sync", f, false, `missing in source folder ${SOURCE_DIR}`);
         drifted = true;
       } else if (source.get(f) !== originals.get(f)) {
-        row("sync", f, false, `differs from source; re-copy: cp "${path.join(SOURCE_DIR, f)}" "${path.join(RAW_DIR, f)}"`);
+        row("sync", f, false, `differs from source; re-copy without the Roll No line: sed '/Roll No:/d' "${path.join(SOURCE_DIR, f)}" > "${path.join(RAW_DIR, f)}"`);
         drifted = true;
       } else {
         row("sync", f, true, "identical to source");
@@ -479,8 +481,8 @@ async function main() {
   // Non-runnable and script files still have to be sane.
   const syntax = spawnSync(CXX, [...FLAGS, "-fsyntax-only", "benchmark.cpp"], { cwd: prepDir(originals), encoding: "utf8" });
   row("module", "benchmark.cpp compiles (syntax only)", syntax.status === 0, syntax.status === 0 ? "" : short(`${syntax.stderr}`, 200));
-  const sh = spawnSync("bash", ["-n", path.join(prepDir(originals), "build_and_run.sh")], { encoding: "utf8" });
-  row("module", "build_and_run.sh parses", sh.status === 0, sh.status === 0 ? "" : short(sh.stderr, 200));
+  const py = spawnSync("python3", ["-c", "import ast,sys; ast.parse(open(sys.argv[1]).read())", path.join(prepDir(originals), "plot.py")], { encoding: "utf8" });
+  row("module", "plot.py parses", py.status === 0, py.status === 0 ? "" : short(py.stderr, 200));
 
   checkMissions(project, originals, "");
 

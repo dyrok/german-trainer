@@ -405,39 +405,38 @@ function AnimLeakyPredictor() {
 /* ── s2ml-u2-l2 · The opener trials at Shivaji Park ────────────────── */
 const TRIAL_ROWS = [
   { player: "Batsman A", model: "LogReg", auc: 0.7367, tone: "green" },
-  { player: "Batsman B", model: "KNN", auc: 0.684, tone: "blue" },
-  { player: "Batsman C", model: "Decision tree", auc: 0.6832, tone: "blue" },
+  { player: "Batsman B", model: "Decision tree", auc: 0.6832, tone: "blue" },
   { player: "Dummy", model: "Always no", auc: 0.5, tone: "muted" },
 ];
-const laneY = (i) => 50 + i * 36;
+const laneY = (i) => 58 + i * 44;
 
 function AnimFairTrial() {
   const step = useStoryPhase(5, 1700, 4);
   const beats = [
-    "1. Three batsmen face the same bowler, same pitch, same 30 balls",
+    "1. Two batsmen face the same bowler, same pitch, same 30 balls",
     "2. A dummy who blocks every ball joins. Real players must beat it",
-    "3. The project: three models face the same 905 test customers",
+    "3. The project: two models face the same 905 test customers",
     "4. Plus an always-no dummy. Same pipeline and same split for all",
-    "5. Logistic Regression ranks best: AUC 0.7367, KNN 0.6840, tree 0.6832",
+    "5. Logistic Regression ranks best: AUC 0.7367, tree 0.6832, dummy 0.50",
   ];
   const project = step >= 2;
   return (
-    <AnimStage label="Looping animation of a fair cricket trial that turns into a fair contest between three machine learning models and a dummy" step={step} total={5} beatText={beats[step]}>
+    <AnimStage label="Looping animation of a fair cricket trial that turns into a fair contest between two machine learning models and a dummy" step={step} total={5} beatText={beats[step]}>
       <text x="236" y="22" textAnchor="middle" fill={SC.ink} fontSize="10" fontFamily={MONO} fontWeight="600">
         {project ? "Same pipeline · same split · 905 test customers" : "Same bowler · same pitch · 30 balls each"}
       </text>
       {/* Bowler */}
-      <Person x={28} y={88} color={project ? SC.muted : SC.ink} />
-      <text x="28" y="148" textAnchor="middle" fill={SC.muted} fontSize="9.5" fontFamily={FONT}>{project ? "test set" : "bowler"}</text>
+      <Person x={28} y={92} color={project ? SC.muted : SC.ink} />
+      <text x="28" y="152" textAnchor="middle" fill={SC.muted} fontSize="9.5" fontFamily={FONT}>{project ? "test set" : "bowler"}</text>
       {TRIAL_ROWS.map((r, i) => {
         const y = laneY(i);
-        const isDummy = i === 3;
+        const isDummy = i === 2;
         const on = !isDummy || step >= 1;
         const done = step === 4;
         const barW = r.auc * 250;
         return (
           <motion.g key={r.player} initial={false} animate={{ opacity: on ? 1 : 0 }} transition={STORY_TRANS}>
-            <line x1="44" y1="104" x2="70" y2={y} stroke={SC.line} strokeWidth="1.2" strokeDasharray="3 3" />
+            <line x1="44" y1="108" x2="70" y2={y} stroke={SC.line} strokeWidth="1.2" strokeDasharray="3 3" />
             <Chip x={70} y={y - 12} w={118} h={24} text={project ? r.model : r.player} tone={done ? r.tone : isDummy ? "muted" : "ink"} size={10} />
             <Show on={!done}>
               <text x="200" y={y + 4} fill={SC.muted} fontSize="9.5" fontFamily={FONT}>
@@ -474,12 +473,12 @@ function AnimSigmoidRain() {
     "2. Dark clouds add 2 points, so her total is 1 point",
     "3. A curve bends any total into a chance. 1 point becomes about 73%",
     "4. That curve is the sigmoid. The model starts everyone at -0.5857",
-    "5. The High preset totals +1.83 points, which becomes an 86.2% chance",
+    "5. The likely-buyer sample totals +1.83 points, an 86.2% chance",
   ];
   const model = step >= 3;
   const dot = step === 4 ? { x: 350.3, y: 56.6, t: "86.2%" } : step === 3 ? { x: 297.1, y: 117.1, t: "start" } : { x: 332, y: 72.3, t: "73%" };
   const rows = model
-    ? [["Model start", "-0.5857", "muted"], ["Clue points", "added", "blue"], ["High preset", step === 4 ? "+1.83" : "", "green"]]
+    ? [["Model start", "-0.5857", "muted"], ["Clue points", "added", "blue"], ["Likely sample", step === 4 ? "+1.83" : "", "green"]]
     : [["Start (May)", "-1", "muted"], ["Dark clouds", step >= 1 ? "+2" : "", "blue"], ["Total", step >= 1 ? "1" : "", "green"]];
   return (
     <AnimStage label="Looping animation of a grandmother adding rain points and a sigmoid curve turning the total into a chance" step={step} total={5} beatText={beats[step]}>
@@ -604,10 +603,10 @@ function AnimPilotGuardrails() {
   const step = useStoryPhase(5, 1700, 4);
   const beats = [
     "1. Before printing 5,000 leaflets, Rohit tests his offer for 2 weeks",
-    "2. He sends it to 90 customers from his list and 10 picked at random",
-    "3. His list must clearly beat the random 10, or it is not helping",
+    "2. He sends it to 50 customers from his list and 50 picked at random",
+    "3. His list must clearly beat the random 50, or it is not helping",
     "4. A helper messaged one customer 6 times. Now she ignores the shop",
-    "5. Pilot: 14 days, 90% to the top 30%, 10% random. Over 5 calls: 7.2% yes",
+    "5. A/B test: 50/50, at least 174 calls per group. 4+ calls: 8.9% yes",
   ];
   const groups = step === 1 || step === 2;
   return (
@@ -632,16 +631,16 @@ function AnimPilotGuardrails() {
 
       {/* Steps 2 and 3: list group versus random group */}
       <Show on={groups}>
-        <rect x="120" y="46" width="186" height="66" rx="8" fill={SC.blueSoft} stroke={SC.blue} strokeWidth="1.4" />
-        {Array.from({ length: 18 }, (_, i) => (
-          <circle key={i} cx={138 + (i % 9) * 19} cy={i < 9 ? 66 : 90} r="6" fill={SC.paper} stroke={SC.blue} strokeWidth="1.3" />
+        <rect x="120" y="46" width="136" height="66" rx="8" fill={SC.blueSoft} stroke={SC.blue} strokeWidth="1.4" />
+        {Array.from({ length: 8 }, (_, i) => (
+          <circle key={i} cx={140 + (i % 4) * 32} cy={i < 4 ? 66 : 90} r="6" fill={SC.paper} stroke={SC.blue} strokeWidth="1.3" />
         ))}
-        <text x="213" y="128" textAnchor="middle" fill={SC.blue} fontSize="10.5" fontFamily={FONT} fontWeight="700">His list: 90</text>
-        <rect x="324" y="46" width="64" height="66" rx="8" fill={SC.fill} stroke={SC.muted} strokeWidth="1.4" />
-        {[66, 90].map((y) => (
-          <circle key={y} cx="356" cy={y} r="6" fill={SC.paper} stroke={SC.muted} strokeWidth="1.3" />
+        <text x="188" y="128" textAnchor="middle" fill={SC.blue} fontSize="10.5" fontFamily={FONT} fontWeight="700">His list: 50</text>
+        <rect x="268" y="46" width="136" height="66" rx="8" fill={SC.fill} stroke={SC.muted} strokeWidth="1.4" />
+        {Array.from({ length: 8 }, (_, i) => (
+          <circle key={i} cx={288 + (i % 4) * 32} cy={i < 4 ? 66 : 90} r="6" fill={SC.paper} stroke={SC.muted} strokeWidth="1.3" />
         ))}
-        <text x="356" y="128" textAnchor="middle" fill={SC.muted} fontSize="10.5" fontFamily={FONT} fontWeight="700">Random: 10</text>
+        <text x="336" y="128" textAnchor="middle" fill={SC.muted} fontSize="10.5" fontFamily={FONT} fontWeight="700">Random: 50</text>
       </Show>
       <Show on={step === 2}>
         <Chip x={150} y={146} w={208} h={26} text="List must clearly beat random" tone="blue" size={10} />
@@ -659,15 +658,15 @@ function AnimPilotGuardrails() {
         <text x="358" y="128" textAnchor="middle" fill={SC.accent} fontSize="10" fontFamily={FONT} fontWeight="600">now ignores the shop</text>
       </Show>
 
-      {/* Step 5: the project's pilot plan */}
+      {/* Step 5: the project's A/B test plan */}
       <Show on={step === 4}>
         <rect x="116" y="12" width="312" height="170" rx="10" fill={SC.paper} stroke={SC.ink} strokeWidth="1.4" />
-        <text x="272" y="34" textAnchor="middle" fill={SC.ink} fontSize="11" fontFamily={FONT} fontWeight="700">14-day pilot</text>
-        <Chip x={130} y={46} w={284} h={26} text="90%: the model's top 30%" tone="blue" size={10.5} />
-        <Chip x={130} y={80} w={284} h={26} text="10%: random customers" tone="muted" size={10.5} />
-        <line x1="130" y1="118" x2="414" y2="118" stroke={SC.line} strokeWidth="1.2" />
-        <Chip x={130} y={130} w={284} h={26} text="Called more than 5 times: 7.2% yes" tone="amber" size={10.5} />
-        <text x="272" y="174" textAnchor="middle" fill={SC.muted} fontSize="9.5" fontFamily={FONT}>so calls get a cap</text>
+        <text x="272" y="32" textAnchor="middle" fill={SC.ink} fontSize="11" fontFamily={FONT} fontWeight="700">A/B test, 50/50</text>
+        <Chip x={130} y={40} w={284} h={24} text="Arm A: the model's top scores" tone="blue" size={10.5} />
+        <Chip x={130} y={70} w={284} h={24} text="Arm B: random customers" tone="muted" size={10.5} />
+        <line x1="130" y1="104" x2="414" y2="104" stroke={SC.line} strokeWidth="1.2" />
+        <Chip x={130} y={112} w={284} h={24} text="At least 174 calls per group" tone="green" size={10.5} />
+        <Chip x={130} y={142} w={284} h={24} text="4 or more calls: 8.9% yes, so cap at 3" tone="amber" size={10.5} />
       </Show>
     </AnimStage>
   );
@@ -681,12 +680,12 @@ function AnimDhabaCache() {
     "2. Hungry customers got tired of waiting and walked out",
     "3. Now one big pot stays warm. Each order is a ladle, ready in seconds",
     "4. Streamlit reruns all of app.py on every click, like a fresh pot",
-    "5. Caching loads the 7 KB model once and the 4,521-row bank.csv once",
+    "5. train_model.py cooks once and saves model.pkl. app.py only ladles",
   ];
   const big = step >= 2;
   const app = step >= 3;
   return (
-    <AnimStage label="Looping animation of a dhaba cook who switches to one big pot of dal, compared with Streamlit caching the model and data" step={step} total={5} beatText={beats[step]}>
+    <AnimStage label="Looping animation of a dhaba cook who switches to one big pot of dal, compared with train_model.py saving a trained model that app.py only loads and scores" step={step} total={5} beatText={beats[step]}>
       {/* Dhaba */}
       <motion.g initial={false} animate={{ opacity: app ? 0.45 : 1 }} transition={STORY_TRANS}>
         <Person x={34} y={30} />
@@ -759,15 +758,15 @@ function AnimDhabaCache() {
         <text x="332" y="98" textAnchor="middle" fill={SC.muted} fontSize="9.5" fontFamily={FONT}>top to bottom</text>
       </Show>
       <Show on={step === 3}>
-        <Chip x={74} y={136} w={300} h={26} text="Without a cache: reload everything each click" tone="amber" size={10} />
+        <Chip x={74} y={136} w={300} h={26} text="Retrain on every click? Far too slow" tone="amber" size={10} />
       </Show>
       <Show on={step === 4}>
         <rect x="12" y="122" width="202" height="60" rx="8" fill={SC.greenSoft} stroke={SC.green} strokeWidth="1.4" />
-        <text x="113" y="144" textAnchor="middle" fill={SC.green} fontSize="10" fontFamily={MONO} fontWeight="700">@st.cache_resource</text>
-        <text x="113" y="164" textAnchor="middle" fill={SC.ink} fontSize="10" fontFamily={FONT}>7 KB model, loaded once</text>
+        <text x="113" y="144" textAnchor="middle" fill={SC.green} fontSize="10" fontFamily={MONO} fontWeight="700">train_model.py</text>
+        <text x="113" y="164" textAnchor="middle" fill={SC.ink} fontSize="10" fontFamily={FONT}>cooks once, saves model.pkl</text>
         <rect x="226" y="122" width="202" height="60" rx="8" fill={SC.greenSoft} stroke={SC.green} strokeWidth="1.4" />
-        <text x="327" y="144" textAnchor="middle" fill={SC.green} fontSize="10" fontFamily={MONO} fontWeight="700">@st.cache_data</text>
-        <text x="327" y="164" textAnchor="middle" fill={SC.ink} fontSize="10" fontFamily={FONT}>bank.csv: 4,521 rows</text>
+        <text x="327" y="144" textAnchor="middle" fill={SC.green} fontSize="10" fontFamily={MONO} fontWeight="700">app.py</text>
+        <text x="327" y="164" textAnchor="middle" fill={SC.ink} fontSize="10" fontFamily={FONT}>loads it, only scores</text>
       </Show>
     </AnimStage>
   );

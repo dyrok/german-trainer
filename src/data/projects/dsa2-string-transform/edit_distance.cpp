@@ -1,328 +1,135 @@
-/*
- * ============================================================================
- * File:        edit_distance.cpp
- * Case Study:  #148 — Minimum-Cost String Transformation with Operation Weights
- * Course:      Data Structures and Algorithms II (Semester III : Sprint II)
- *
- * Student:     Neel Prabir Singh
- * Roll Number: 150096725058
- * Cohort:      Jeff Bezos
- * Program:     B.Tech CSE (2025-2029) · Semester III
- * Institution: ITM Skills University — School of Future Tech
- *
- * Purpose:     Implements all core weighted edit distance algorithms and the
- *              independent replay verifier with zero console or file I/O.
- * ============================================================================
- */
-
-#include "edit_distance.hpp"
-
+// edit_distance.cpp : the algorithms only, nothing is printed from this file
+// DSA II Case Study #148: minimum-cost string transformation with operation weights
+// Compile it together with one of the other .cpp files, for example:
+//   g++ -std=c++17 -O2 edit_distance.cpp main.cpp -o main
+#include "edit_distance.h"
 #include <algorithm>
-#include <stdexcept>
+#include <cctype>
 
-using namespace std;
+long long opCount = 0;
 
-// Maximum allowed single operation weight so (m + n) * maxWeight stays well
-// inside 32-bit signed int range without needing overflow tricks.
-const int MAX_SAFE_COST = 100000;
-
-// ----------------------------------------------------------------------------
-// Input Validation Helper
-// ----------------------------------------------------------------------------
-void validateCosts(int insCost, int delCost, int subCost, int lenA, int lenB) {
-    // Negative costs make "free cycle" bugs possible and violate edit semantics
-    if (insCost < 0 || delCost < 0 || subCost < 0) {
-        throw invalid_argument("Operation costs cannot be negative.");
-    }
-
-    // Reject weights above MAX_SAFE_COST to keep DP sums safely within 32-bit int
-    if (insCost > MAX_SAFE_COST || delCost > MAX_SAFE_COST || subCost > MAX_SAFE_COST) {
-        throw invalid_argument("Operation cost exceeds safe limit (100000).");
-    }
-
-    // Check worst-case total cost using 64-bit multiplication before allocating DP
-    int maxWeight = max(insCost, max(delCost, subCost));
-    long long worstCaseTotal = (long long)(lenA + lenB) * (long long)maxWeight;
-    if (worstCaseTotal > 2000000000LL) {
-        throw invalid_argument("Combined string length and weights risk integer overflow.");
-    }
+// true if both strings are short enough and every cost is from 0 to MAX_COST
+bool validInput(const string &a, const string &b, int ins, int del, int sub) {
+    if ((int)a.size() > MAX_LEN || (int)b.size() > MAX_LEN) return false;
+    if (ins < 0 || del < 0 || sub < 0) return false;
+    return ins <= MAX_COST && del <= MAX_COST && sub <= MAX_COST;
 }
 
-// ----------------------------------------------------------------------------
-// Recursive Helper for Method 1 (Naive Recursion)
-// ----------------------------------------------------------------------------
-int naiveHelper(const string& a, const string& b, int i, int j,
-                int insCost, int delCost, int subCost,
-                long long& recursiveCalls) {
-    recursiveCalls++;
-
-    // Base case 1: first i=0 characters of A -> must insert all j characters of B
-    if (i == 0) {
-        return j * insCost;
-    }
-
-    // Base case 2: first j=0 characters of B -> must delete all i characters of A
-    if (j == 0) {
-        return i * delCost;
-    }
-
-    // If the ending characters match, matching them costs 0 (optimal for weights >= 0)
-    if (a[i - 1] == b[j - 1]) {
-        return naiveHelper(a, b, i - 1, j - 1, insCost, delCost, subCost, recursiveCalls);
-    }
-
-    // Otherwise, recursively evaluate all three edit options and pick the cheapest
-    int costSub = naiveHelper(a, b, i - 1, j - 1, insCost, delCost, subCost, recursiveCalls) + subCost;
-    int costDel = naiveHelper(a, b, i - 1, j,     insCost, delCost, subCost, recursiveCalls) + delCost;
-    int costIns = naiveHelper(a, b, i,     j - 1, insCost, delCost, subCost, recursiveCalls) + insCost;
-
-    return min(costSub, min(costDel, costIns));
+// turns text like "5" or "-2" into a number, false for things like "abc" or "1.5"
+bool readCost(const string &text, int &value) {
+    if (text.empty() || text.size() > 7) return false;  // 7 letters can never overflow an int
+    int start = (text.size() > 1 && text[0] == '-') ? 1 : 0;
+    for (int i = start; i < (int)text.size(); i++)
+        if (!isdigit(text[i])) return false;
+    value = stoi(text);
+    return true;
 }
 
-// ----------------------------------------------------------------------------
-// 1. Baseline / Direct Method: Naive Recursion
-// ----------------------------------------------------------------------------
-int naiveEditDistance(const string& a, const string& b,
-                      int insCost, int delCost, int subCost,
-                      long long& recursiveCalls) {
-    int m = (int)a.size();
-    int n = (int)b.size();
-    validateCosts(insCost, delCost, subCost, m, n);
-
-    recursiveCalls = 0;
-    return naiveHelper(a, b, m, n, insCost, delCost, subCost, recursiveCalls);
+// cost of turning the first i letters of a into the first j letters of b.
+// Plain recursion: it never stores an answer, so the same (i, j) is solved again and again
+int solve(const string &a, const string &b, int i, int j, int ins, int del, int sub) {
+    opCount++;
+    if (i == 0) return j * ins;  // a is used up, insert what is left of b
+    if (j == 0) return i * del;  // b is used up, delete what is left of a
+    if (a[i - 1] == b[j - 1])    // same letter: keeping it is free and never worse
+        return solve(a, b, i - 1, j - 1, ins, del, sub);
+    int change = solve(a, b, i - 1, j - 1, ins, del, sub) + sub;
+    int drop = solve(a, b, i - 1, j, ins, del, sub) + del;
+    int add = solve(a, b, i, j - 1, ins, del, sub) + ins;
+    return min(change, min(drop, add));
 }
 
-// ----------------------------------------------------------------------------
-// 2. Primary Algorithm: 2D Weighted DP + Backtracking
-// ----------------------------------------------------------------------------
-EditResult weightedEditDP(const string& a, const string& b,
-                          int insCost, int delCost, int subCost) {
-    int m = (int)a.size();
-    int n = (int)b.size();
-    validateCosts(insCost, delCost, subCost, m, n);
+// baseline: only usable on small strings, used as the answer key for the DP
+int naiveCost(const string &a, const string &b, int ins, int del, int sub) {
+    if (!validInput(a, b, ins, del, sub)) return -1;
+    return solve(a, b, a.size(), b.size(), ins, del, sub);
+}
 
-    // dp[i][j] stores the minimum cost to convert first i chars of A into first j chars of B
-    vector<vector<int>> dp(m + 1, vector<int>(n + 1, 0));
-
-    // Base cases: first column (delete i chars from A) and first row (insert j chars into A)
-    for (int i = 1; i <= m; i++) {
-        dp[i][0] = i * delCost;
-    }
-    for (int j = 1; j <= n; j++) {
-        dp[0][j] = j * insCost;
-    }
-
-    long long opsCount = m + n; // Count base-case cells filled
-
-    // Fill the DP table bottom-up from smaller prefixes to full strings
+// main method: fill the whole table, then walk back from the last cell to get the edits
+int fullDP(const string &a, const string &b, int ins, int del, int sub, vector<Edit> &edits) {
+    edits.clear();
+    if (!validInput(a, b, ins, del, sub)) return -1;
+    int m = a.size(), n = b.size();
+    vector<vector<int>> dp(m + 1, vector<int>(n + 1, 0));  // dp[i][j] = best cost for prefixes
+    for (int i = 1; i <= m; i++) dp[i][0] = i * del;
+    for (int j = 1; j <= n; j++) dp[0][j] = j * ins;
     for (int i = 1; i <= m; i++) {
         for (int j = 1; j <= n; j++) {
-            // Diagonal move costs 0 if chars match, or subCost if they differ
-            int diagStep = (a[i - 1] == b[j - 1]) ? 0 : subCost;
-
-            int costDiag = dp[i - 1][j - 1] + diagStep; // MATCH or SUBSTITUTE
-            int costDel  = dp[i - 1][j]     + delCost;  // DELETE a[i - 1]
-            int costIns  = dp[i][j - 1]     + insCost;  // INSERT b[j - 1]
-
-            dp[i][j] = min(costDiag, min(costDel, costIns));
-            opsCount++;
+            int diag = dp[i - 1][j - 1] + (a[i - 1] == b[j - 1] ? 0 : sub);
+            // the left cell was only just filled, comparing it last ran faster on my Mac
+            dp[i][j] = min(min(diag, dp[i - 1][j] + del), dp[i][j - 1] + ins);
         }
+        opCount += n;
     }
-
-    // Backtrack from bottom-right dp[m][n] to top-left dp[0][0] to recover the edit steps.
-    // Note: Checking INSERT before DELETE in reverse order makes forward order prefer:
-    //       MATCH / SUBSTITUTE -> DELETE -> INSERT
-    vector<EditStep> steps;
-    steps.reserve(m + n);
-    int i = m;
-    int j = n;
-
+    // walk back. On a tie: keep or substitute first, then insert, then delete.
+    // The list is built backwards, so after reversing, a delete comes before its insert.
+    int i = m, j = n;
     while (i > 0 || j > 0) {
-        opsCount++;
-
-        // First check diagonal (MATCH or SUBSTITUTE)
-        if (i > 0 && j > 0) {
-            bool isMatch = (a[i - 1] == b[j - 1]);
-            int stepCost = isMatch ? 0 : subCost;
-
-            if (dp[i][j] == dp[i - 1][j - 1] + stepCost) {
-                EditStep step;
-                step.op = isMatch ? "MATCH" : "SUBSTITUTE";
-                step.posA = i - 1;
-                step.posB = j - 1;
-                step.fromChar = a[i - 1];
-                step.toChar = b[j - 1];
-                step.cost = stepCost;
-                steps.push_back(step);
-
-                i--;
-                j--;
-                continue;
-            }
-        }
-
-        // Next check left cell (INSERT b[j - 1])
-        if (j > 0 && dp[i][j] == dp[i][j - 1] + insCost) {
-            EditStep step;
-            step.op = "INSERT";
-            step.posA = i;
-            step.posB = j - 1;
-            step.fromChar = '-';
-            step.toChar = b[j - 1];
-            step.cost = insCost;
-            steps.push_back(step);
-
-            j--;
-        } else {
-            // Otherwise we came from top cell (DELETE a[i - 1])
-            EditStep step;
-            step.op = "DELETE";
-            step.posA = i - 1;
-            step.posB = j;
-            step.fromChar = a[i - 1];
-            step.toChar = '-';
-            step.cost = delCost;
-            steps.push_back(step);
-
-            i--;
-        }
+        char type = 'D';
+        if (i > 0 && j > 0 && a[i - 1] == b[j - 1]) type = 'M';  // same letter: always keep it
+        else if (i > 0 && j > 0 && dp[i][j] == dp[i - 1][j - 1] + sub) type = 'S';
+        else if (j > 0 && dp[i][j] == dp[i][j - 1] + ins) type = 'I';
+        edits.push_back({type, type == 'I' ? '-' : a[i - 1], type == 'D' ? '-' : b[j - 1]});
+        if (type != 'I') i--;  // every step except insert used a letter of a
+        if (type != 'D') j--;  // every step except delete produced a letter of b
     }
-
-    // Steps were pushed from end to start, so reverse them into left-to-right order
-    reverse(steps.begin(), steps.end());
-
-    // Measure approximate heap memory used by the 2D vector and the step vector
-    long long memoryBytes = (long long)dp.capacity() * (long long)sizeof(vector<int>);
-    for (int row = 0; row <= m; row++) {
-        memoryBytes += (long long)dp[row].capacity() * (long long)sizeof(int);
-    }
-    memoryBytes += (long long)steps.capacity() * (long long)sizeof(EditStep);
-
-    EditResult result;
-    result.minCost = dp[m][n];
-    result.steps = steps;
-    result.opsCount = opsCount;
-    result.memoryBytes = memoryBytes;
-    return result;
+    reverse(edits.begin(), edits.end());
+    return dp[m][n];
 }
 
-// ----------------------------------------------------------------------------
-// 3. Standard Unit-Cost Levenshtein (ins = 1, del = 1, sub = 1)
-// ----------------------------------------------------------------------------
-EditResult unitCostLevenshtein(const string& a, const string& b) {
-    return weightedEditDP(a, b, 1, 1, 1);
-}
-
-// ----------------------------------------------------------------------------
-// 4. Space-Optimized Two-Row DP (Score Only, O(min(m, n)) Space)
-// ----------------------------------------------------------------------------
-int spaceOptimizedDP(const string& a, const string& b,
-                     int insCost, int delCost, int subCost,
-                     long long& memoryBytes, long long& opsCount) {
-    int m = (int)a.size();
-    int n = (int)b.size();
-    validateCosts(insCost, delCost, subCost, m, n);
-
-    // Always make the second string shorter so row size is min(m, n).
-    // Important: Turning A -> B with (ins, del) costs the exact same as
-    // turning B -> A with (del, ins), so we swap BOTH strings and ins/del weights!
-    if (m < n) {
-        return spaceOptimizedDP(b, a, delCost, insCost, subCost, memoryBytes, opsCount);
-    }
-
-    // Keep only two rows of length (n + 1): previous row and current row
-    vector<int> prevRow(n + 1, 0);
-    vector<int> currRow(n + 1, 0);
-
-    // Initialize row 0 (transforming "" into first j chars of B)
-    for (int j = 0; j <= n; j++) {
-        prevRow[j] = j * insCost;
-    }
-
-    opsCount = n;
-
-    // Compute row i using only prevRow and currRow
+// score only: keep two rows of the table, so there is no edit list
+int twoRowDP(const string &a, const string &b, int ins, int del, int sub) {
+    if (!validInput(a, b, ins, del, sub)) return -1;
+    // keep the shorter string along the row. Turning b into a is the reverse job,
+    // so the insert and delete costs must change places as well.
+    if (b.size() > a.size()) return twoRowDP(b, a, del, ins, sub);
+    int m = a.size(), n = b.size();
+    vector<int> prev(n + 1, 0), cur(n + 1, 0);
+    for (int j = 0; j <= n; j++) prev[j] = j * ins;
     for (int i = 1; i <= m; i++) {
-        currRow[0] = i * delCost;
-        opsCount++;
-
+        cur[0] = i * del;
         for (int j = 1; j <= n; j++) {
-            int diagStep = (a[i - 1] == b[j - 1]) ? 0 : subCost;
-
-            int costDiag = prevRow[j - 1] + diagStep; // MATCH or SUBSTITUTE
-            int costDel  = prevRow[j]     + delCost;  // DELETE a[i - 1]
-            int costIns  = currRow[j - 1] + insCost;  // INSERT b[j - 1]
-
-            currRow[j] = min(costDiag, min(costDel, costIns));
-            opsCount++;
+            int diag = prev[j - 1] + (a[i - 1] == b[j - 1] ? 0 : sub);
+            cur[j] = min(min(diag, prev[j] + del), cur[j - 1] + ins);
         }
-
-        // Swap vector internals in O(1) so currRow becomes prevRow for the next i
-        prevRow.swap(currRow);
+        opCount += n;
+        swap(prev, cur);  // this row becomes the old row, nothing is copied
     }
-
-    memoryBytes = (long long)(prevRow.capacity() + currRow.capacity()) * (long long)sizeof(int);
-    return prevRow[n];
+    return prev[n];
 }
 
-// ----------------------------------------------------------------------------
-// 5. Independent Edit-Script Replay Verifier
-// ----------------------------------------------------------------------------
-ReplayResult replayAndCheck(const string& a, const string& b,
-                            const vector<EditStep>& steps,
-                            int insCost, int delCost, int subCost) {
-    validateCosts(insCost, delCost, subCost, (int)a.size(), (int)b.size());
+// what an edit list costs under the given weights (a match is free)
+int priceOf(const vector<Edit> &edits, int ins, int del, int sub) {
+    int total = 0;
+    for (int k = 0; k < (int)edits.size(); k++) {
+        if (edits[k].type == 'I') total += ins;
+        if (edits[k].type == 'D') total += del;
+        if (edits[k].type == 'S') total += sub;
+    }
+    return total;
+}
 
-    // Start with a fresh copy of source string A and edit it step by step
-    string working = a;
-    int cursor = 0;
-    int totalCost = 0;
-
-    for (int k = 0; k < (int)steps.size(); k++) {
-        EditStep step = steps[k];
-
-        if (step.op == "MATCH") {
-            if (cursor >= (int)working.size() || working[cursor] != step.fromChar ||
-                step.fromChar != step.toChar || step.cost != 0) {
-                return ReplayResult{false, working, totalCost, "Invalid MATCH step or cost."};
-            }
-            cursor++;
-        } else if (step.op == "SUBSTITUTE") {
-            if (cursor >= (int)working.size() || working[cursor] != step.fromChar ||
-                step.cost != subCost) {
-                return ReplayResult{false, working, totalCost, "Invalid SUBSTITUTE step or cost."};
-            }
-            working[cursor] = step.toChar;
-            totalCost += step.cost;
-            cursor++;
-        } else if (step.op == "DELETE") {
-            if (cursor >= (int)working.size() || working[cursor] != step.fromChar ||
-                step.cost != delCost) {
-                return ReplayResult{false, working, totalCost, "Invalid DELETE step or cost."};
-            }
-            working.erase(cursor, 1);
-            totalCost += step.cost;
-            // Cursor stays at the same position because remaining chars shift left
-        } else if (step.op == "INSERT") {
-            if (cursor > (int)working.size() || step.cost != insCost) {
-                return ReplayResult{false, working, totalCost, "Invalid INSERT step position or cost."};
-            }
-            working.insert(cursor, 1, step.toChar);
-            totalCost += step.cost;
-            cursor++;
-        } else {
-            return ReplayResult{false, working, totalCost, "Unknown edit operation."};
+// separate checker: apply the edits to a, and see that we get b at the claimed cost
+bool replayOk(const string &a, const string &b, const vector<Edit> &edits,
+              int ins, int del, int sub, int cost) {
+    string result = "";
+    int pos = 0;  // next unused letter of a
+    for (int k = 0; k < (int)edits.size(); k++) {
+        Edit e = edits[k];
+        if (e.type != 'M' && e.type != 'S' && e.type != 'D' && e.type != 'I') return false;
+        if (e.type != 'I') {  // match, substitute and delete each use one letter of a
+            if (pos >= (int)a.size() || a[pos] != e.from) return false;
+            pos++;
         }
+        if (e.type == 'M' && e.from != e.to) return false;
+        if (e.type != 'D') result += e.to;
     }
+    return pos == (int)a.size() && result == b && priceOf(edits, ins, del, sub) == cost;
+}
 
-    // Confirm we consumed all of working string and produced exact target B
-    if (cursor != (int)working.size()) {
-        return ReplayResult{false, working, totalCost, "Edit steps stopped before end of string."};
-    }
-    if (working != b) {
-        return ReplayResult{false, working, totalCost, "Final string does not match target B."};
-    }
-
-    return ReplayResult{true, working, totalCost, ""};
+// short form of an edit list, for example "MDIM"
+string pathOf(const vector<Edit> &edits) {
+    string path = "";
+    for (int k = 0; k < (int)edits.size(); k++) path += edits[k].type;
+    return path;
 }

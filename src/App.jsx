@@ -4152,7 +4152,7 @@ function AppInner() {
                     {subject === "s2_dsa2" && (
                       <Tile
                         label="Project workspace"
-                        sub="Whole C++ codebase · run the real tests · 7 missions"
+                        sub="Whole C++ codebase · run the real tests · 8 missions"
                         icon={Code}
                         onClick={() => {
                           const unit = sem3Course?.units?.find((u) => u.lessons?.some((l) => l.workspaceId));
