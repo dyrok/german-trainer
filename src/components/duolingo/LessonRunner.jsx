@@ -839,9 +839,9 @@ export function LessonRunner({
                       </p>
                     ))}
                   </div>
-                  {hasStoryIllustration(lesson.id, lesson.vizId, true) ? (
+                  {hasStoryIllustration(currentCard.sceneKey || lesson.id, lesson.vizId, true) ? (
                     <StoryIllustration
-                      lessonId={lesson.id}
+                      lessonId={currentCard.sceneKey || lesson.id}
                       vizId={lesson.vizId}
                     />
                   ) : (
@@ -1223,7 +1223,7 @@ export function LessonRunner({
             </div>
 
             {cur.stateBox && (
-              <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-4 py-3 font-mono text-xs sm:text-sm font-medium text-[var(--text-main)]">
+              <div className="rounded-xl border border-[var(--border-soft)] bg-[var(--bg-subtle)] px-4 py-3 font-mono text-xs sm:text-sm font-medium text-[var(--text-main)] whitespace-pre-wrap">
                 {cur.stateBox}
               </div>
             )}

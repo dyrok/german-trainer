@@ -6,12 +6,15 @@ use axum::{
 };
 use crate::auth::{resolve_session, AuthState};
 use crate::mentor_chat::{
-    attach_image, classify_text, keep_paired_tools, normalize_content, strip_tool_history,
-    validate_image, InputError, Route, BOLT, MAX_IMAGE_BYTES, TEXT_BODY_LIMIT, ULTRA, VISION,
+    attach_images, classify_text, claims_completed_action, keep_paired_tools, normalize_content, strip_tool_history,
+    validate_images, InputError, Route, BOLT, MAX_ATTACHMENTS, MAX_ATTACHMENT_CHARS, MAX_IMAGES,
+    MAX_IMAGE_BYTES, MAX_TOTAL_ATTACHMENT_CHARS, MAX_TOTAL_IMAGE_BYTES, TEXT_BODY_LIMIT, ULTRA,
+    VISION,
 };
 use crate::mentor_questions::{MentorQuestion, MentorQuestionStore};
 use crate::prompt_guard::{
-    build_hardened_messages, filter_allowed_tools, sanitize_assistant_message,
+    append_attachments, build_hardened_messages, filter_allowed_tools, prepare_attachments,
+    sanitize_assistant_message, AttachmentError,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -172,10 +175,17 @@ impl AiState {
     }
 
     pub fn chat_capabilities(&self, authorized: bool) -> Value {
+        let enabled = authorized && !self.cfg.nim_api_key.is_empty();
         json!({
             "autoRouting": true,
-            "imageInput": authorized && !self.cfg.nim_api_key.is_empty(),
+            "imageInput": enabled,
             "maxImageBytes": MAX_IMAGE_BYTES,
+            "maxImages": MAX_IMAGES,
+            "maxTotalImageBytes": MAX_TOTAL_IMAGE_BYTES,
+            "textAttachments": enabled,
+            "maxAttachments": MAX_ATTACHMENTS,
+            "maxAttachmentChars": MAX_ATTACHMENT_CHARS,
+            "maxTotalAttachmentChars": MAX_TOTAL_ATTACHMENT_CHARS,
         })
     }
 }
@@ -394,6 +404,9 @@ pub struct AiChatRequest {
     pub mode: Option<String>,
     #[serde(rename = "appContext", alias = "app_context", default)]
     pub app_context: Option<Value>,
+    /// Text files shown to the model with the latest user turn.
+    #[serde(default)]
+    pub attachments: Option<Value>,
 }
 
 async fn call_nim_upstream(
@@ -404,6 +417,7 @@ async fn call_nim_upstream(
     temperature: f32,
     max_tokens: u32,
     tools: Option<&Value>,
+    tool_choice: &str,
 ) -> Result<Value, (StatusCode, String)> {
     let mut body = json!({
         "model": model,
@@ -421,7 +435,7 @@ async fn call_nim_upstream(
     if let Some(t) = tools {
         if !t.is_null() {
             body["tools"] = t.clone();
-            body["tool_choice"] = json!("auto");
+            body["tool_choice"] = json!(tool_choice);
         }
     }
 
@@ -465,9 +479,27 @@ fn chat_failure(status: StatusCode, code: &str, error: &str) -> ChatResponse {
 
 fn body_failure(status: StatusCode) -> ChatResponse {
     if status == StatusCode::PAYLOAD_TOO_LARGE {
-        return chat_failure(status, "BODY_TOO_LARGE", "Shorten this message or resize its image.");
+        return chat_failure(
+            status,
+            "BODY_TOO_LARGE",
+            "This message is too large. Shorten it or remove some files or images.",
+        );
     }
     chat_failure(status, "BAD_MESSAGES", "Send a valid JSON chat request.")
+}
+
+fn guard_failure(block: crate::prompt_guard::GuardBlock) -> ChatResponse {
+    (
+        StatusCode::BAD_REQUEST,
+        Json(json!({
+            "ok": false,
+            "code": "PROMPT_INJECTION_BLOCKED",
+            "guarded": true,
+            "category": block.category,
+            "error": block.reason,
+            "safeReply": block.safe_reply,
+        })),
+    )
 }
 
 async fn authorize_chat(
@@ -554,13 +586,26 @@ async fn process_ai_chat(
         .and_then(|message| message.pointer("/content/0/text"))
         .and_then(Value::as_str)
         .is_some_and(|caption| caption.trim().is_empty());
-    let image = match normalize_content(&mut req.messages, mentor, req.json) {
-        Ok(image) => image,
+    let images = match normalize_content(&mut req.messages, mentor, req.json) {
+        Ok(images) => images,
         Err(InputError(status, code, error)) => return chat_failure(status, code, error),
     };
-    if body_length.saturating_sub(image.as_ref().map_or(0, String::len)) > TEXT_BODY_LIMIT {
+    let image_bytes: usize = images.iter().map(String::len).sum();
+    if body_length.saturating_sub(image_bytes) > TEXT_BODY_LIMIT {
         return body_failure(StatusCode::PAYLOAD_TOO_LARGE);
     }
+    let attachments = match prepare_attachments(
+        req.attachments.as_ref(),
+        mentor,
+        req.json,
+        MAX_ATTACHMENTS,
+        MAX_ATTACHMENT_CHARS,
+        MAX_TOTAL_ATTACHMENT_CHARS,
+    ) {
+        Ok(files) => files,
+        Err(AttachmentError::Input(status, code, error)) => return chat_failure(status, code, error),
+        Err(AttachmentError::Blocked(block)) => return guard_failure(block),
+    };
 
     let mut hardened_messages = match build_hardened_messages(
         req.mode.as_deref(),
@@ -568,38 +613,44 @@ async fn process_ai_chat(
         &req.messages,
     ) {
         Ok(m) => m,
-        Err(block) => {
-            return (
-                StatusCode::BAD_REQUEST,
-                Json(json!({
-                    "ok": false,
-                    "code": "PROMPT_INJECTION_BLOCKED",
-                    "guarded": true,
-                    "category": block.category,
-                    "error": block.reason,
-                    "safeReply": block.safe_reply,
-                })),
-            );
-        }
+        Err(block) => return guard_failure(block),
     };
+    append_attachments(&mut hardened_messages, &attachments);
     let offers_tools = filter_allowed_tools(req.tools.as_ref());
     let latest_text = req.messages.iter().rev()
         .find(|m| m["role"] == "user")
         .and_then(|m| m["content"].as_str())
         .unwrap_or_default();
     let requested_model = req.model.as_deref().map(str::trim);
-    let (route, mut model) = if let Some(image) = image {
-        let image = match validate_image(image).await {
-            Ok(image) => image,
+    let viva_active = mentor
+        && !req.json
+        && req
+            .app_context
+            .as_ref()
+            .and_then(|context| context.get("activeViva"))
+            .is_some_and(Value::is_object);
+    let mut continuation = false;
+    let mut expects_tool = false;
+    let (route, mut model) = if !images.is_empty() {
+        let images = match validate_images(images).await {
+            Ok(images) => images,
             Err(InputError(status, code, error)) => return chat_failure(status, code, error),
         };
         strip_tool_history(&mut hardened_messages);
-        attach_image(&mut hardened_messages, image);
+        attach_images(&mut hardened_messages, images);
         (Route::Vision, VISION)
     } else {
-        let continuation = mentor && keep_paired_tools(&mut hardened_messages);
+        continuation = mentor && keep_paired_tools(&mut hardened_messages);
         if mentor && !req.json {
-            let route = classify_text(latest_text, offers_tools.is_some(), continuation);
+            let mut route = classify_text(latest_text, offers_tools.is_some(), continuation);
+            // The learner's own words asked for an app action or app data, so a reply without
+            // any tool call cannot be right.
+            expects_tool = route == Route::Action && offers_tools.is_some() && !continuation;
+            // A mock viva answer is free-form text, but the model still needs the viva action.
+            // With no tools offered, the app is driving the viva and only needs the answer graded.
+            if viva_active {
+                route = if offers_tools.is_some() { Route::Action } else { Route::Fast };
+            }
             let explicit = requested_model.filter(|model| is_admin && is_allowed_model(model));
             match (route, explicit) {
                 (Route::Action, _) => (Route::Action, BOLT),
@@ -653,10 +704,15 @@ async fn process_ai_chat(
     let mut fallback_used = false;
     let started = Instant::now();
     let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(60);
+    // The model sometimes says it did an app action (or states app data) without calling the
+    // matching tool. Such a reply gets one retry that must call a tool, then an honest line.
+    let guard_claims = mentor && route == Route::Action && tools.is_some() && !continuation;
+    let mut tool_choice = "auto";
+    let mut action_retried = false;
     let message = loop {
         let resp = tokio::time::timeout_at(
             deadline,
-            call_nim_upstream(state, model, &hardened_messages, json_mode, temperature, max_tokens, tools),
+            call_nim_upstream(state, model, &hardened_messages, json_mode, temperature, max_tokens, tools, tool_choice),
         ).await;
         tracing::debug!(
             route = route.label(), model, fallback_used,
@@ -666,7 +722,20 @@ async fn process_ai_chat(
         );
         match resp {
             Ok(Ok(resp)) => {
-                if let Some(message) = usable_chat_message(state, &resp, tools) {
+                if let Some(mut message) = usable_chat_message(state, &resp, tools) {
+                    let unbacked = guard_claims
+                        && message.get("tool_calls").is_none()
+                        && (expects_tool
+                            || claims_completed_action(message["content"].as_str().unwrap_or_default()));
+                    if unbacked {
+                        if !action_retried {
+                            action_retried = true;
+                            tool_choice = "required";
+                            continue;
+                        }
+                        message = honest_action_message();
+                        fallback_used = true;
+                    }
                     break message;
                 }
                 // Preserve the existing text reasoning retry after sanitization.
@@ -675,6 +744,10 @@ async fn process_ai_chat(
                     max_tokens = max_tokens.min(1536);
                     fallback_used = true;
                     continue;
+                }
+                if action_retried {
+                    fallback_used = true;
+                    break honest_action_message();
                 }
                 if route != Route::Vision {
                     return chat_failure(StatusCode::BAD_GATEWAY, "NIM_EMPTY_RESPONSE",
@@ -690,6 +763,10 @@ async fn process_ai_chat(
             }
             _ => {}
         };
+        if action_retried {
+            fallback_used = true;
+            break honest_action_message();
+        }
         if route == Route::Vision {
             return chat_failure(StatusCode::BAD_GATEWAY, "VISION_UNAVAILABLE",
                 "Mentor couldn't read the image. Try again, or remove it and send a text question.");
@@ -710,6 +787,12 @@ async fn process_ai_chat(
             "message": message,
         })),
     )
+}
+
+const UNBACKED_ACTION_REPLY: &str = "I couldn't do that from here just now. Say it another way, for example: Open the Two Pointers visual lab.";
+
+fn honest_action_message() -> Value {
+    json!({"role": "assistant", "content": UNBACKED_ACTION_REPLY})
 }
 
 fn usable_chat_message(state: &AiState, response: &Value, tools: Option<&Value>) -> Option<Value> {
@@ -1012,7 +1095,7 @@ pub async fn admin_nim_test_handler(
         "role": "user",
         "content": "Reply in one short friendly sentence confirming AlgoLingo AI Mentor is ready."
     })];
-    match call_nim_upstream(&state, model, &msgs, false, 0.2, max_tok, None).await {
+    match call_nim_upstream(&state, model, &msgs, false, 0.2, max_tok, None, "auto").await {
         Ok(v) => {
             let reply = v
                 .pointer("/choices/0/message/content")

@@ -12,6 +12,7 @@
   "dependencies": {
     "@codemirror/commands": "^6.11.2",
     "@codemirror/lang-cpp": "^6.0.3",
+    "@codemirror/lang-python": "^6.2.1",
     "@codemirror/language": "^6.13.1",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.2",
@@ -20,6 +21,7 @@
     "framer-motion": "^11.15.0",
     "katex": "^0.17.0",
     "lucide-react": "^0.383.0",
+    "pdfjs-dist": "^6.5.438",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

@@ -74,10 +74,11 @@ export const MentorStudio = React.memo(function MentorStudio({
         actions={actions}
         renderMarkdown={renderMarkdown}
         suggestions={suggestions}
+        subject={subject}
         onOpenAuth={onOpenAuth}
         onOpenAdmin={onOpenAdmin}
       />
-      <div ref={composer} className="mentor-composer-slot"><MentorComposer key={engine.composerKey} engine={engine} disabled={access.disabled} /></div>
+      <div ref={composer} className="mentor-composer-slot"><MentorComposer key={engine.composerKey} engine={engine} disabled={access.disabled} subject={subject} /></div>
     </section>
   );
 });

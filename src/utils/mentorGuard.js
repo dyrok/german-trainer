@@ -24,9 +24,15 @@ export const ALLOWED_MENTOR_TOOLS = new Set([
   "point_to_element",
   "control_animation",
   "click_ui_control",
+  "mock_viva",
+  "trace_edit_distance",
+  "make_study_plan",
+  "open_prep_notes",
+  "open_project_workspace",
 ]);
 
 export const ALLOWED_TABS = ["learn", "practice", "review", "tutor", "profile", "manage"];
+export const PREP_SUBJECT_IDS = ["s2_sepm", "s2_ml", "s2_ai", "s2_dsa2"];
 export const ALLOWED_PRACTICE_TABS = ["labs", "cpplab", "code100", "quizzes", "flashcards", "glossary"];
 export const ALLOWED_SUBJECTS = [
   "dsa",
@@ -96,6 +102,8 @@ const NAVIGATION_TOOLS = new Set([
   "open_cpp_sandbox",
   "start_study",
   "create_quiz",
+  "open_prep_notes",
+  "open_project_workspace",
 ]);
 
 export function sanitizeText(value, maxLen = 280) {
@@ -330,6 +338,56 @@ export function validateToolCall(name, rawArgs, budget) {
       const note = sanitizeText(rawArgs.note || "", 100);
       return { ok: true, args: { target, note } };
     }
+
+    case "mock_viva": {
+      const action = ["start", "next", "stop"].includes(rawArgs.action) ? rawArgs.action : "start";
+      const count = Math.min(10, Math.max(3, Math.round(Number(rawArgs.count)) || 6));
+      return { ok: true, args: { action, count } };
+    }
+
+    case "trace_edit_distance": {
+      const a = typeof rawArgs.a === "string" ? rawArgs.a : typeof rawArgs.from === "string" ? rawArgs.from : null;
+      const b = typeof rawArgs.b === "string" ? rawArgs.b : typeof rawArgs.to === "string" ? rawArgs.to : null;
+      if (a === null || b === null) return { ok: false, error: "Provide the two strings to compare (a and b)." };
+      if (Array.from(a).length > 40 || Array.from(b).length > 40) {
+        return { ok: false, error: "Use strings of at most 40 characters." };
+      }
+      const cost = (value, fallback) => {
+        if (value === undefined || value === null || value === "") return fallback;
+        const n = Number(value);
+        return Number.isInteger(n) && n >= 0 && n <= 100000 ? n : NaN;
+      };
+      const insertCost = cost(rawArgs.insertCost, 1);
+      const deleteCost = cost(rawArgs.deleteCost, 1);
+      const substituteCost = cost(rawArgs.substituteCost, 1);
+      if ([insertCost, deleteCost, substituteCost].some(Number.isNaN)) {
+        return { ok: false, error: "Costs must be whole numbers from 0 to 100000." };
+      }
+      return { ok: true, args: { a: a.replace(/[\u0000-\u001F\u007F]/g, " "), b: b.replace(/[\u0000-\u001F\u007F]/g, " "), insertCost, deleteCost, substituteCost } };
+    }
+
+    case "make_study_plan": {
+      const hoursLeft = Number(rawArgs.hoursLeft);
+      const examAt = sanitizeText(rawArgs.examAt || "", 40);
+      if (!(hoursLeft > 0) && !examAt) {
+        return { ok: false, error: "Provide hoursLeft or examAt (local time, like 2026-12-12T09:00)." };
+      }
+      const subjects = Array.isArray(rawArgs.subjects)
+        ? rawArgs.subjects.map((s) => String(s).trim().toLowerCase()).filter((s) => ALLOWED_SUBJECTS.includes(s)).slice(0, 4)
+        : [];
+      return { ok: true, args: { hoursLeft: hoursLeft > 0 ? Math.min(hoursLeft, 24 * 14) : undefined, examAt, subjects } };
+    }
+
+    case "open_prep_notes": {
+      const subject = String(rawArgs.subject || "").trim().toLowerCase();
+      if (subject && !PREP_SUBJECT_IDS.includes(subject)) {
+        return { ok: false, error: `Prep notes exist for: ${PREP_SUBJECT_IDS.join(", ")}.` };
+      }
+      return { ok: true, args: { subject } };
+    }
+
+    case "open_project_workspace":
+      return { ok: true, args: {} };
 
     default:
       return { ok: false, error: "Unsupported action." };

@@ -94,6 +94,7 @@ export async function aiMentorChat({
   tools,
   mode,
   appContext,
+  attachments,
   signal,
 } = {}) {
   const tok = getAuthToken();
@@ -114,6 +115,7 @@ export async function aiMentorChat({
       tools,
       ...(mode ? { mode } : {}),
       ...(appContext ? { appContext } : {}),
+      ...(attachments?.length ? { attachments } : {}),
     }),
   });
 
@@ -123,7 +125,10 @@ export async function aiMentorChat({
   } catch {}
 
   if (!res.ok || !data?.ok) {
-    const err = new Error(data?.error || `AI Mentor request failed (HTTP ${res.status})`);
+    const tooBig = res.status === 413 && !data?.error;
+    const err = new Error(tooBig
+      ? "That message is too large to send. Remove a file or image, or use smaller ones."
+      : data?.error || `AI Mentor request failed (HTTP ${res.status})`);
     err.code = data?.code || `HTTP_${res.status}`;
     err.status = res.status;
     err.guarded = !!data?.guarded;

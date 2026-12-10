@@ -13,8 +13,14 @@ import { getMentorPersona } from "../components/mentor/MentorAvatarFigure.jsx";
 const PERSONA_KEY = "algolingo_mentor_persona_v1";
 const HISTORY_KEY_PREFIX = "algolingo_mentor_hist_v3_";
 const QUESTION_NOTES_PREFIX = "algolingo_mentor_question_notes_v1_";
-const EMPTY_DRAFT = { text: "", image: null };
-const IMAGE_PROMPT = "Help me understand this image.";
+const EMPTY_DRAFT = { text: "", attachments: [] };
+const DEFAULT_PROMPTS = {
+  image: "Help me understand this image.",
+  images: "Help me understand these images.",
+  file: "Help me with the attached file.",
+  mixed: "Help me with the attached images and files.",
+};
+const MAX_TURNS = 24;
 const ALLOWED_UI_SET = new Set(ALLOWED_UI_TARGETS);
 const ALLOWED_CLICK_SET = new Set(ALLOWED_CLICK_TARGETS);
 
@@ -38,7 +44,43 @@ const FRIENDLY_TOOL_STATUS = {
   add_flashcards: "Saving flashcards...",
   start_study: "Starting review session...",
   create_quiz: "Building practice quiz...",
+  mock_viva: "Picking a viva question...",
+  trace_edit_distance: "Filling the table...",
+  make_study_plan: "Planning your time...",
+  open_prep_notes: "Opening prep notes...",
+  open_project_workspace: "Opening the project...",
 };
+
+const VIVA_STOP = /^\s*(stop|end|quit|exit|cancel)(\s+(the\s+)?(mock\s+)?viva)?\s*[.!]?\s*$/i;
+const VIVA_SKIP = /^\s*(skip|pass|next(\s+question)?|i\s+don'?t\s+know|dunno)\s*[.!]?\s*$/i;
+
+function shortAnswer(text, max = 260) {
+  const clean = String(text || "").replace(/\s+/g, " ").trim();
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max);
+  const stop = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("; "));
+  return `${stop > 80 ? cut.slice(0, stop + 1) : cut.replace(/\s+\S*$/, "")}...`;
+}
+
+export const isEmptyDraft = (draft) => !draft || (!draft.text?.trim() && !(draft.attachments?.length));
+
+function localTimeLabel() {
+  try {
+    const now = new Date();
+    const offset = -now.getTimezoneOffset();
+    const sign = offset >= 0 ? "+" : "-";
+    const hh = String(Math.floor(Math.abs(offset) / 60)).padStart(2, "0");
+    const mm = String(Math.abs(offset) % 60).padStart(2, "0");
+    const text = now.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+    return `${text} (UTC${sign}${hh}:${mm})`;
+  } catch {
+    return "";
+  }
+}
+
+function safeImageName(name) {
+  return String(name || "image").replace(/[^\w .()\-]/g, "_").slice(0, 40);
+}
 
 function loadPersona() {
   try {
@@ -54,10 +96,10 @@ function loadHistory(sessionKey) {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        return parsed.slice(-24).map((item) => item?.role === "assistant"
+        return parsed.slice(-MAX_TURNS).map((item) => item?.role === "assistant"
           ? { ...item, content: cleanDisplayText(item.content) }
           : item
-        ).filter((item) => item && (item.content || item.actions?.length || item.references?.length));
+        ).filter((item) => item && (item.content || item.actions?.length || item.references?.length || item.blocks?.length));
       }
     }
   } catch {}
@@ -66,10 +108,12 @@ function loadHistory(sessionKey) {
 
 function saveHistory(sessionKey, history) {
   try {
-    window.localStorage.setItem(
-      HISTORY_KEY_PREFIX + sessionKey,
-      JSON.stringify((history || []).slice(-24))
-    );
+    const light = (history || []).slice(-MAX_TURNS).map((turn) => (
+      turn?.attachments?.some((item) => item.thumb)
+        ? { ...turn, attachments: turn.attachments.map(({ thumb, ...rest }) => rest) }
+        : turn
+    ));
+    window.localStorage.setItem(HISTORY_KEY_PREFIX + sessionKey, JSON.stringify(light));
   } catch {}
 }
 
@@ -90,7 +134,7 @@ function stripForSpeech(text) {
 export function cleanDisplayText(raw) {
   const source = String(raw || "");
   // Models echo the wrapper with underscores, and Markdown can turn them into *, ** or \_ (e.g. [tool*data* ...]).
-  const tags = /\\?(?:<|\[|&lt;)\s*(\/?)\s*(tool[\s_*\\-]*data|student[\s_*\\-]*message|app[\s_*\\-]*context|tool[\s_*\\-]*call)\b[^\r\n]*?(?:>|\]|&gt;)/gi;
+  const tags = /\\?(?:<|\[|&lt;)\s*(\/?)\s*(tool[\s_*\\-]*data|student[\s_*\\-]*message|app[\s_*\\-]*context|tool[\s_*\\-]*call|attached[\s_*\\-]*file)\b[^\r\n]*?(?:>|\]|&gt;)/gi;
   const blocks = [];
   let cursor = 0;
   let s = "";
@@ -142,6 +186,9 @@ export function useMentorEngine({
   const [savedThread, setSavedThread] = useState(() => ({ key: sessionKey, turns: loadHistory(sessionKey) }));
   const [pendingTurn, setPendingTurn] = useState(null);
   const [failedDraft, setFailedDraft] = useState(null);
+  const [info, setInfo] = useState("");
+  const [viva, setVivaState] = useState(null); // { number, of, label } while a mock viva is running
+  const vivaRef = useRef(null);
   const [drafts, setDrafts] = useState({});
   const [notesPreference, setNotesPreference] = useState(null);
   const shareQuestionNotes = accountKey !== "guest" && (notesPreference?.account === accountKey
@@ -151,6 +198,13 @@ export function useMentorEngine({
   const history = savedThread.key === sessionKey ? savedThread.turns : [];
   const [guidance, setGuidance] = useState(null);
   const requestRef = useRef(null);
+  const vivaAccess = useRef({
+    get: () => vivaRef.current,
+    set: (next) => {
+      vivaRef.current = next;
+      setVivaState(next ? { number: next.index + 1, of: next.items.length, label: next.label } : null);
+    },
+  });
   const toolContinuation = useRef(null);
   const auditSubmission = useRef(null);
   const sessionRef = useRef(sessionKey);
@@ -168,6 +222,8 @@ export function useMentorEngine({
   useEffect(() => {
     toolContinuation.current = null;
     auditSubmission.current = null;
+    vivaAccess.current.set(null);
+    setInfo("");
     setSavedThread({ key: sessionKey, turns: loadHistory(sessionKey) });
     setPendingTurn(null);
     setFailedDraft(null);
@@ -335,6 +391,8 @@ export function useMentorEngine({
     auditSubmission.current = null;
     stopSpeech();
     commitHistory([]);
+    vivaAccess.current.set(null);
+    setInfo("");
     setPendingTurn(null);
     setFailedDraft(null);
     setDraft(EMPTY_DRAFT);
@@ -347,9 +405,49 @@ export function useMentorEngine({
   }, [commitHistory, setDraft, stopSpeech]);
 
   const ask = useCallback(
-    async (rawText, image, auditId) => {
-      const q = String(rawText || "").trim() || (image ? IMAGE_PROMPT : "");
+    async (rawText, attachmentList, auditId) => {
+      const ready = (Array.isArray(attachmentList) ? attachmentList : []).filter((item) => item?.status === "ready" || item?.status === undefined);
+      const images = ready.filter((item) => item.kind === "image" && item.dataUrl);
+      const files = ready.filter((item) => item.kind === "text" && typeof item.text === "string");
+      const image = images.length > 0;
+      const fallbackPrompt = images.length && files.length ? DEFAULT_PROMPTS.mixed
+        : images.length > 1 ? DEFAULT_PROMPTS.images
+        : images.length ? DEFAULT_PROMPTS.image
+        : files.length ? DEFAULT_PROMPTS.file : "";
+      const q = String(rawText || "").trim() || fallbackPrompt;
       if (!q || requestRef.current || sessionRef.current !== sessionKey) return false;
+
+      // During a mock viva, "stop" and "skip" are handled here; they do not need the model.
+      if (vivaRef.current && !ready.length && (VIVA_STOP.test(q) || VIVA_SKIP.test(q))) {
+        stopSpeech();
+        setError("");
+        setInfo("");
+        const current = vivaRef.current;
+        const turn = { role: "user", content: q, ts: Date.now() };
+        let text = "";
+        let actions = [];
+        let blocks = [];
+        if (VIVA_STOP.test(q)) {
+          vivaAccess.current.set(null);
+          text = "Viva ended. Ask for a study plan to practise what you missed.";
+          actions = [{ id: `viva-stop-${Date.now()}`, label: "Ended the mock viva", kind: "viva" }];
+        } else {
+          text = `Skipped. Short answer: ${shortAnswer(current.items[current.index].a)}`;
+          const exec = await executeMentorTool("mock_viva", { action: "next" }, {
+            actions: actionsRef.current, budget: createTurnBudget(), subject, subjectLabel, viva: vivaAccess.current, userText: q,
+          });
+          if (sessionRef.current !== sessionKey) return false;
+          if (exec.block) blocks = [exec.block];
+          if (exec.actionChip) actions = [exec.actionChip];
+          if (exec.result?.finished) text += " That was the last question.";
+        }
+        const entry = { role: "assistant", content: text, actions, references: [], blocks, ts: Date.now() };
+        commitHistory([...(historyRef.current || []), turn, entry].slice(-MAX_TURNS));
+        setGuidance({ text, actions, references: [], blocks, guarded: false, category: "", ts: Date.now() });
+        setMood("explaining");
+        setStatusLabel(actions.length ? actions[actions.length - 1].label : "Guiding you");
+        return true;
+      }
 
       const controller = new AbortController();
       requestRef.current = controller;
@@ -357,6 +455,7 @@ export function useMentorEngine({
 
       stopSpeech();
       setError("");
+      setInfo("");
       setNeedAuth(false);
       setSpotlight(null);
       setLoading(true);
@@ -367,13 +466,18 @@ export function useMentorEngine({
       const curCtx = contextRef.current || {};
       const focused = activeCtxRef.current;
 
-      const userTurn = { role: "user", content: q, imageName: image?.name, ts: Date.now() };
+      const userTurn = {
+        role: "user",
+        content: q,
+        attachments: ready.map((item) => ({ kind: item.kind, name: item.name, thumb: item.thumb, chars: item.chars })),
+        ts: Date.now(),
+      };
       const prevHist = historyRef.current || [];
       const nextHistBase = [...prevHist, userTurn].slice(-24);
       setPendingTurn({ key: sessionKey, turn: userTurn });
 
       const previous = toolContinuation.current;
-      const retry = !image && previous?.prompt === q && previous.history === prevHist ? previous : null;
+      const retry = !ready.length && previous?.prompt === q && previous.history === prevHist ? previous : null;
       toolContinuation.current = retry;
       // Build clean LLM history (last 10 visible turns)
       const apiWork = retry?.messages.slice() || nextHistBase.filter((m) => !m.guarded).slice(-10).map((m) => ({
@@ -381,18 +485,27 @@ export function useMentorEngine({
         content: m.content,
       }));
       if (image) {
+        const labels = images.map((item, i) => `${i + 1}) ${safeImageName(item.name)}`).join(" ");
         apiWork[apiWork.length - 1].content = [
-          { type: "text", text: q },
-          { type: "image_url", image_url: { url: image.dataUrl } },
+          { type: "text", text: `${q}\n\n[Attached images, in order: ${labels}]` },
+          ...images.map((item) => ({ type: "image_url", image_url: { url: item.dataUrl } })),
         ];
       }
+      const fileParts = files.length ? files.map((item) => ({ name: item.name, text: item.text })) : undefined;
 
       const turnActions = retry?.actions || [];
       const turnRefs = retry?.references || [];
+      const turnBlocks = retry?.blocks || [];
       let pendingNav = retry?.navigate || null;
+      let carryTo = retry?.carryTo || null;
       let completed = false;
       const postNavActions = retry?.afterNavigation || [];
       const budget = retry?.budget || createTurnBudget();
+      // The viva question the learner is answering stays fixed for the whole turn, even after the viva action
+      // moves on, so Mentor grades the answer against the right reference.
+      const vivaSnapshot = retry ? retry.viva || null : vivaRef.current;
+      // A viva answer is graded by the model without tools; the app then moves to the next question itself.
+      const vivaAnswer = Boolean(vivaSnapshot) && !image && !retry;
 
       try {
         for (let step = 0; step < 4; step++) {
@@ -409,9 +522,19 @@ export function useMentorEngine({
               visibleTargets: liveTargets,
               ...(auditId && step === 0 && !retry ? { studyAudit: { id: auditId } } : {}),
               ...(liveAnim ? { activeAnimation: liveAnim } : {}),
+              localTime: localTimeLabel(),
+              ...(vivaSnapshot ? {
+                activeViva: {
+                  question: vivaSnapshot.items[vivaSnapshot.index].q,
+                  reference: vivaSnapshot.items[vivaSnapshot.index].a,
+                  index: vivaSnapshot.index + 1,
+                  total: vivaSnapshot.items.length,
+                },
+              } : {}),
             },
             messages: apiWork,
-            tools: image ? undefined : MENTOR_TOOLS,
+            attachments: fileParts,
+            tools: image || vivaAnswer ? undefined : MENTOR_TOOLS,
             temperature: 0.35,
             maxTokens: 1200,
             signal: controller.signal,
@@ -441,16 +564,21 @@ export function useMentorEngine({
                 pointToElement,
                 clickUiControl,
                 hasPendingNavigation: Boolean(pendingNav),
+                subject,
+                viva: vivaAccess.current,
+                userText: q,
               });
               if (sessionRef.current !== sessionKey) return false;
 
               if (exec.actionChip) turnActions.push(exec.actionChip);
+              if (exec.block) turnBlocks.push(exec.block);
               if (exec.referenceCards?.length) {
                 for (const rc of exec.referenceCards) turnRefs.push(rc);
               } else if (exec.referenceCard) {
                 turnRefs.push(exec.referenceCard);
               }
               if (isCurrent() && exec.navigateFn) pendingNav = exec.navigateFn;
+              if (exec.carryTo) carryTo = exec.carryTo;
               if (isCurrent() && exec.postNavAction) postNavActions.push(exec.postNavAction);
 
               apiWork.push({
@@ -463,29 +591,46 @@ export function useMentorEngine({
             // A failed provider continuation can resume after the tool results without repeating the actions.
             toolContinuation.current = {
               prompt: q, history: prevHist, messages: apiWork.slice(), actions: turnActions,
-              references: turnRefs, navigate: pendingNav, afterNavigation: postNavActions, budget,
+              references: turnRefs, blocks: turnBlocks, navigate: pendingNav, afterNavigation: postNavActions, budget, carryTo, viva: vivaSnapshot,
             };
             setStatusLabel("Preparing explanation...");
             continue;
           }
 
-          const finalText = cleanDisplayText(msg.content || res.content || "");
-          if (!finalText && !turnActions.length && !turnRefs.length) {
+          let finalText = cleanDisplayText(msg.content || res.content || "");
+          if (!finalText && !turnActions.length && !turnRefs.length && !turnBlocks.length) {
             throw new Error("Mentor returned an empty reply. Try sending again.");
+          }
+          if (vivaAnswer && vivaRef.current === vivaSnapshot) {
+            const exec = await executeMentorTool("mock_viva", { action: "next" }, {
+              actions: actionsRef.current, budget, subject, subjectLabel, viva: vivaAccess.current, userText: q,
+            });
+            if (!isCurrent()) return false;
+            if (exec.block) turnBlocks.push(exec.block);
+            if (exec.actionChip) turnActions.push(exec.actionChip);
+            if (exec.result?.finished) finalText = `${finalText}\n\nThat was the last question. Ask for a study plan to practise what you missed.`.trim();
           }
           const finalEntry = {
             role: "assistant",
             content: finalText,
             actions: turnActions,
             references: turnRefs.slice(0, 4),
+            blocks: turnBlocks.slice(0, 3),
             model: res.model,
             ts: Date.now(),
           };
-          commitHistory([...nextHistBase, finalEntry].slice(-24));
+          commitHistory([...nextHistBase, finalEntry].slice(-MAX_TURNS));
+          // Opening something in another course switches the chat to that course. Copy this exchange there
+          // so the learner still sees what they asked and what Mentor did.
+          if (carryTo && carryTo !== subject && accountKey !== "guest") {
+            const targetKey = JSON.stringify([accountKey, carryTo]);
+            saveHistory(targetKey, [...loadHistory(targetKey), userTurn, finalEntry].slice(-MAX_TURNS));
+          }
           setGuidance({
             text: finalText,
             actions: turnActions,
             references: turnRefs.slice(0, 4),
+            blocks: turnBlocks.slice(0, 3),
             guarded: false,
             category: "",
             ts: Date.now(),
@@ -538,6 +683,7 @@ export function useMentorEngine({
           if (controller.signal.aborted) {
             setMood("idle");
             setStatusLabel("Ready beside you");
+            if (!completed) setInfo("Stopped.");
           }
         }
         if (completed && pendingNav) {
@@ -577,6 +723,7 @@ export function useMentorEngine({
       persona,
       model,
       subjectLabel,
+      subject,
       sem3Course,
       callAIQuiz,
       callAICourseQuiz,
@@ -590,22 +737,48 @@ export function useMentorEngine({
 
   async function submitDraft() {
     if (requestRef.current) return;
+    const sending = draft;
+    if (isEmptyDraft(sending)) return;
+    if ((sending.attachments || []).some((item) => item.status === "preparing")) return;
     setFailedDraft(null);
     let auditId;
-    if (shareQuestionNotes && !draft.skipQuestionNote && draft.text.trim()) {
-      if (auditSubmission.current?.draft !== draft) {
-        auditSubmission.current = { draft, id: globalThis.crypto?.randomUUID?.() };
+    if (shareQuestionNotes && !sending.skipQuestionNote && sending.text.trim()) {
+      if (auditSubmission.current?.draft !== sending) {
+        auditSubmission.current = { draft: sending, id: globalThis.crypto?.randomUUID?.() };
       }
       auditId = auditSubmission.current.id;
     }
-    const sent = await ask(draft.text, draft.image, auditId);
+    // Clear the box right away so the message is not shown twice; it comes back if sending fails.
+    setDraft(EMPTY_DRAFT);
+    const sent = await ask(sending.text, sending.attachments, auditId);
     if (sessionRef.current !== sessionKey) return;
     if (sent) {
       auditSubmission.current = null;
-      setDraft((current) => current === draft ? EMPTY_DRAFT : current);
+      return;
     }
-    else setFailedDraft(draft);
+    setDraft((current) => {
+      if (isEmptyDraft(current)) return sending;
+      // The learner already started typing something new. Keep both so nothing is lost.
+      const text = [sending.text, current.text].filter((part) => part && part.trim()).join("\n\n");
+      return { ...current, text: text.slice(0, 8000), attachments: [...(sending.attachments || []), ...(current.attachments || [])].slice(0, 8) };
+    });
+    setFailedDraft(sending);
   }
+
+  const regenerate = useCallback(async () => {
+    if (requestRef.current) return false;
+    const before = historyRef.current || [];
+    const at = before.map((turn) => turn.role).lastIndexOf("user");
+    if (at < 0 || before[at].guarded || before[at].attachments?.length) return false;
+    const trimmed = before.slice(0, at);
+    commitHistory(trimmed);
+    setGuidance(null);
+    const ok = await ask(before[at].content, []);
+    if (!ok && historyRef.current === trimmed) commitHistory(before);
+    return ok;
+  }, [ask, commitHistory]);
+
+  const endViva = useCallback(() => vivaAccess.current.set(null), []);
 
   return {
     persona,
@@ -633,12 +806,17 @@ export function useMentorEngine({
     pointToElement,
     history: pendingTurn?.key === sessionKey ? [...history, pendingTurn.turn] : history,
     imageInputEnabled: aiAccess?.capabilities?.imageInput === true,
+    capabilities: aiAccess?.capabilities || {},
+    info,
+    viva,
+    endViva,
+    regenerate,
     guidance,
     ask,
     draft,
     shareQuestionNotes,
     setShareQuestionNotes,
-    retryDraft: !!error && failedDraft === draft,
+    retryDraft: !!error && failedDraft === draft && !isEmptyDraft(draft),
     setDraft,
     submitDraft,
     cancelResponse,

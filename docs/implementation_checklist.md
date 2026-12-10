@@ -557,3 +557,11 @@
 - [x] Update the lab animations in `StoryIllustrations.jsx`: two-row swap uses `prev`/`cur`/`twoRowDP`, replay uses the new `pos` + `result` model.
 - [x] Rebuild the Case #148 workspace on the 7 final files (header line with the student's roll number removed), 8 missions (`storageVersion: 2` so old edits never load), and update `scripts/check-project-missions.mjs` (100 checks pass; the sandbox runs the suite 30/30 in 39 ms).
 - [x] Keep the faculty's 20-mark rubric framing (4 parts × 5 marks) from the original evaluation rubric.
+
+## Phase 85 — v10.4.0 DSA II in Python, Python workspace, Mentor media/voice/skills
+
+**Owner** `Orchestrator` and `3 Sonnet agents (course, workspace, Mentor)`
+
+- [x] The student rewrote Case #148 in Python (`main.py`: `naive`, `full_dp`, `two_row`, `replay`, `test`, `benchmark`). Rebuild the S2 DSA II course from their viva roadmap: 11 units / 28 lessons (new `s2-dsa2py-` ids), 22-question quiz, 23 cards, 10 blitz challenges, 23 new story scenes (`StoryAnimS2Dsa2*.jsx`). Stories are sourced (Damerau 1964, Levenshtein 1965, Needleman–Wunsch 1970, Bellman 1984, Norvig 2007, Wagner–Fischer 1974, Hirschberg 1975); every code line is verbatim from `main.py` and every number from a scratch run or `results.csv`. The three C++ labs and C++ lab animations are removed. Prep notes rewritten for Python.
+- [x] Workspace runs Python in the browser: Pyodide 314.0.8 in a module Web Worker (`pyodideRunner.js`, `pyodideWorker.js`), loaded on first run only, Stop terminates the worker, timeouts per target, tracebacks link to the line, benchmark draws `runtime.png` with matplotlib. 8 Python missions; `scripts/check-project-missions.mjs` rewritten for Python (113 checks pass).
+- [x] Mentor: up to 4 images + 4 text/PDF files per message (client resize, `pdfjs-dist` lazy), camera/paste/drag-drop, `/api/ai/chat` body cap 4 MiB and nginx `location /api/ai/` 8m; Web Speech dictation with interim text, pause restart, language choice and auto-send; 5 new tools (`mock_viva`, `trace_edit_distance`, `make_study_plan`, `open_prep_notes`, `open_project_workspace`) with chat cards and a `/` quick menu; scroll, retry, copy, stop and draft-restore fixes. `cargo test --release` 44/44.

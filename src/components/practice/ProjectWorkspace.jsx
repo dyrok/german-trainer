@@ -18,17 +18,28 @@ import {
   MessageCircle,
   Eye,
   EyeOff,
+  Square,
+  Image as ImageIcon,
 } from "lucide-react";
 import CppCodeEditor from "./CppCodeEditor.jsx";
 import { AppleSegmentedControl } from "../duolingo/ApplePrimitives.jsx";
 import { runCppProject } from "../../utils/cppLabApi.js";
+import {
+  runPythonProject,
+  stopPython,
+  disposePython,
+  PYODIDE_CORE_MB,
+  PACKAGE_MB,
+} from "../../utils/pyodideRunner.js";
 import { PROJECT_LOADERS } from "../../data/projects/index.js";
 
 /* ──────────────────────────────────────────────────────────────────────────
    Project workspace: the whole case-study codebase in one window.
-   Learners browse every file, edit any of them, build a target (separate
-   translation units on the judge via POST /api/cpp/project), read the real
+   Learners browse every file, edit any of them, run a target, read the real
    test output, and clear missions that blank or break parts of the code.
+   Two runtimes: "cpp" projects compile on the judge (POST /api/cpp/project);
+   "python" projects run in the browser with Pyodide inside a Web Worker, so
+   the Stop button can end even an endless loop.
    ────────────────────────────────────────────────────────────────────────── */
 
 const LEVEL_TONE = {
@@ -87,10 +98,11 @@ export function parseTestOutput(stdout = "") {
   return { pass, fail };
 }
 
-/** Same rule as scripts/check-project-missions.mjs: exit 0, no [FAIL], enough [PASS]. */
+/** Same rule as scripts/check-project-missions.mjs: exit 0 plus the goal's output (C++: no [FAIL], enough [PASS]). */
 export function evaluateGoal(goal, result) {
   if (!result) return { met: false, reason: "Not run yet" };
-  if (result.networkError) return { met: false, reason: "Judge unreachable" };
+  if (result.networkError) return { met: false, reason: result.runtime === "python" ? "Python did not load" : "Judge unreachable" };
+  if (result.stopped) return { met: false, reason: "Stopped" };
   if (!result.compileOk) return { met: false, reason: "Build failed" };
   if (result.timedOut) return { met: false, reason: "Time limit exceeded" };
   const { pass, fail } = parseTestOutput(result.stdout);
@@ -108,7 +120,14 @@ export function evaluateGoal(goal, result) {
     case "output": {
       const missing = (goal.includes || []).filter((t) => !String(result.stdout).includes(t));
       const met = result.exitCode === 0 && missing.length === 0;
-      return { met, reason: met ? "" : missing.length ? `Output is missing "${missing[0]}"` : `Exit code ${result.exitCode}` };
+      // A Python run that crashed names the error and the line, which beats "output is missing".
+      const crash = result.runtime === "python" ? (result.diagnostics || []).find((d) => d.severity === "error") : null;
+      const reason = crash
+        ? `${crash.message} in ${crash.file} line ${crash.line}`
+        : missing.length
+          ? `Output is missing "${missing[0]}"`
+          : `Exit code ${result.exitCode}`;
+      return { met, reason: met ? "" : reason };
     }
     default:
       return { met: false, reason: "Unknown goal" };
@@ -196,9 +215,11 @@ export default function ProjectWorkspace({
 
 function WorkspaceShell({ project, lesson, onExit, onComplete, onRecordComplete, onAskAI, playSfx }) {
   const isDesktop = useIsDesktop();
+  const isPython = project.runtime === "python";
   const missions = project.missions || [];
   const targets = project.targets || [];
   const fileMeta = useMemo(() => Object.fromEntries(project.files.map((f) => [f.path, f])), [project]);
+  const defaultFile = (project.files.find((f) => f.kind === "source") || project.files[0])?.path;
 
   const [missionId, setMissionId] = useState(() => {
     const last = readJson(storageKey(project, "last"), null);
@@ -209,7 +230,7 @@ function WorkspaceShell({ project, lesson, onExit, onComplete, onRecordComplete,
 
   const [solved, setSolved] = useState(() => new Set(readJson(storageKey(project, "solved"), [])));
   const [files, setFiles] = useState(starter);
-  const [openPath, setOpenPath] = useState(mission?.focus?.file || "edit_distance.cpp");
+  const [openPath, setOpenPath] = useState(mission?.focus?.file || defaultFile);
   const [focusLine, setFocusLine] = useState(null);
   const [results, setResults] = useState({});
   const [runningTarget, setRunningTarget] = useState(null);
@@ -218,6 +239,7 @@ function WorkspaceShell({ project, lesson, onExit, onComplete, onRecordComplete,
   const [justSolved, setJustSolved] = useState(false);
   const [showOriginal, setShowOriginal] = useState(false);
   const [pane, setPane] = useState("mission");
+  const [runStatus, setRunStatus] = useState(null); // Python only: { phase, detail } while a run is in flight
   const abortRef = useRef(null);
   const recordedRef = useRef(false);
   const asideRef = useRef(null);
@@ -234,12 +256,12 @@ function WorkspaceShell({ project, lesson, onExit, onComplete, onRecordComplete,
     setHintTier(0);
     setJustSolved(false);
     setShowOriginal(false);
-    const focusFile = mission.focus?.file || "edit_distance.cpp";
+    const focusFile = mission.focus?.file || defaultFile;
     setOpenPath(focusFile);
     setFocusLine(lineOf(next[focusFile], mission.focus?.find));
     writeJson(storageKey(project, "last"), mission.id);
     asideRef.current?.scrollTo?.({ top: 0 });
-  }, [project.id, mission, starter, fileMeta]);
+  }, [project.id, mission, starter, fileMeta, defaultFile]);
 
   // Save only the files that differ from the mission starter.
   useEffect(() => {
@@ -253,7 +275,13 @@ function WorkspaceShell({ project, lesson, onExit, onComplete, onRecordComplete,
     return () => clearTimeout(timer);
   }, [files, starter, project.id, mission.id]);
 
-  useEffect(() => () => abortRef.current?.abort(), []);
+  useEffect(
+    () => () => {
+      abortRef.current?.abort();
+      if (isPython) disposePython(); // closing the workspace frees the Python worker
+    },
+    [isPython]
+  );
 
   const target = targets.find((t) => t.id === mission.target) || targets[0];
   const goalState = evaluateGoal(mission.goal, results[mission.target]);
@@ -291,21 +319,38 @@ function WorkspaceShell({ project, lesson, onExit, onComplete, onRecordComplete,
       const ctrl = new AbortController();
       abortRef.current = ctrl;
       setRunningTarget(t.id);
+      setRunStatus(isPython ? { phase: "starting" } : null);
       playSfx && playSfx("tap");
-      // Send the headers plus this target's sources only, like the real g++ command.
-      const payload = project.files
-        .filter((f) => f.kind === "header" || t.sources.includes(f.path))
-        .map((f) => ({ path: f.path, content: files[f.path] ?? f.content }));
-      const program = t.command.split(" ")[0];
       try {
-        const res = await runCppProject({
-          files: payload,
-          sources: t.sources,
-          args: argsFor(t),
-          stdin: t.stdin || "",
-          program,
-          signal: ctrl.signal,
-        });
+        let res;
+        if (isPython) {
+          // Every text file goes into Python's virtual folder, like running `python3 main.py` in the project.
+          const payload = project.files
+            .filter((f) => f.kind !== "image")
+            .map((f) => ({ path: f.path, content: files[f.path] ?? f.content }));
+          res = await runPythonProject({
+            files: payload,
+            entry: t.entry || "main.py",
+            args: argsFor(t),
+            packages: t.packages || [],
+            timeoutMs: t.timeoutMs || 20000,
+            onStatus: setRunStatus,
+          });
+        } else {
+          // Send the headers plus this target's sources only, like the real g++ command.
+          const payload = project.files
+            .filter((f) => f.kind === "header" || t.sources.includes(f.path))
+            .map((f) => ({ path: f.path, content: files[f.path] ?? f.content }));
+          const program = t.command.split(" ")[0];
+          res = await runCppProject({
+            files: payload,
+            sources: t.sources,
+            args: argsFor(t),
+            stdin: t.stdin || "",
+            program,
+            signal: ctrl.signal,
+          });
+        }
         setResults((prev) => ({ ...prev, [t.id]: { ...res, at: Date.now() } }));
         if (t.id === mission.target) {
           const verdict = evaluateGoal(mission.goal, res);
@@ -318,11 +363,14 @@ function WorkspaceShell({ project, lesson, onExit, onComplete, onRecordComplete,
               recordedRef.current = true;
               onRecordComplete(lesson, lesson.xp || 40, 100);
             }
-          } else if (!res.networkError) {
+          } else if (!res.networkError && !res.stopped) {
             playSfx && playSfx("wrong");
           }
         }
-        if (!res.compileOk) {
+        // C++ build errors and Python syntax errors jump to the line. A Python crash only marks it,
+        // so the editor does not pull you away from the code you are writing.
+        const syntaxError = isPython && /^\w*(Syntax|Indentation|Tab)Error/.test(res.diagnostics?.[0]?.message || "");
+        if (!res.compileOk || syntaxError) {
           const first = (res.diagnostics || []).find((d) => d.file && d.line);
           if (first) {
             setOpenPath(first.file);
@@ -339,10 +387,16 @@ function WorkspaceShell({ project, lesson, onExit, onComplete, onRecordComplete,
         }
       } finally {
         setRunningTarget(null);
+        setRunStatus(null);
       }
     },
-    [runningTarget, playSfx, project.files, files, argsFor, mission, solved, markSolved, lesson, onRecordComplete, isDesktop]
+    [runningTarget, playSfx, project.files, files, argsFor, mission, solved, markSolved, lesson, onRecordComplete, isDesktop, isPython]
   );
+
+  const stopRun = useCallback(() => {
+    if (isPython) stopPython();
+    else abortRef.current?.abort();
+  }, [isPython]);
 
   const resetFile = () => {
     setFiles((prev) => ({ ...prev, [openPath]: starter[openPath] }));
@@ -368,7 +422,7 @@ function WorkspaceShell({ project, lesson, onExit, onComplete, onRecordComplete,
     const status = !res
       ? "I have not run it yet."
       : firstError
-        ? `My build fails in ${firstError.file || "a file"} line ${firstError.line || "?"}: ${firstError.message}`
+        ? `My ${isPython ? "run stops" : "build fails"} in ${firstError.file || "a file"} line ${firstError.line || "?"}: ${firstError.message}`
         : failing.length
           ? `These checks still fail: ${failing.join("; ")}.`
           : goalState.reason;
@@ -450,7 +504,11 @@ function WorkspaceShell({ project, lesson, onExit, onComplete, onRecordComplete,
           {currentMeta.note}
         </p>
       )}
-      {currentMeta.kind === "doc" || currentMeta.kind === "script" ? (
+      {currentMeta.kind === "image" ? (
+        <div className="rounded-xl border border-white/[0.12] bg-[#141415] p-3 overflow-auto" style={{ maxHeight: editorHeight }}>
+          <img src={currentMeta.src} alt={`${currentMeta.path} from the benchmark`} className="mx-auto max-w-full h-auto rounded-md bg-white" />
+        </div>
+      ) : currentMeta.kind === "doc" || currentMeta.kind === "script" ? (
         <pre
           className={`rounded-xl border border-white/[0.12] bg-[#141415] p-4 text-[12.5px] leading-relaxed text-[#ededed] font-mono overflow-auto ${
             openPath.endsWith(".csv") ? "whitespace-pre" : "whitespace-pre-wrap"
@@ -471,6 +529,8 @@ function WorkspaceShell({ project, lesson, onExit, onComplete, onRecordComplete,
           readOnly={showOriginal || !!currentMeta.readOnly}
           label={showOriginal ? `${openPath} (submitted version)` : openPath}
           focusLine={focusLine}
+          language={isPython ? "python" : "cpp"}
+          languageLabel={isPython ? "Python 3 · runs in your browser" : ""}
         />
       )}
     </div>
@@ -488,6 +548,9 @@ function WorkspaceShell({ project, lesson, onExit, onComplete, onRecordComplete,
       onRun={run}
       onOpenDiagnostic={(d) => d.file && openFile(d.file, d.line)}
       lastResult={lastResult}
+      isPython={isPython}
+      runStatus={runStatus}
+      onStop={stopRun}
     />
   );
 
@@ -576,15 +639,28 @@ function WorkspaceShell({ project, lesson, onExit, onComplete, onRecordComplete,
             {pane === "code" && (
               <>
                 {editorPanel}
-                <button
-                  type="button"
-                  onClick={() => run(target)}
-                  disabled={!!runningTarget}
-                  className="w-full studio-keycap studio-keycap-accent h-11 text-sm font-medium inline-flex items-center justify-center gap-2 disabled:opacity-60"
-                >
-                  {runningTarget ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} />}
-                  {target.label}
-                </button>
+                {isPython && runningTarget ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={stopRun}
+                      className="w-full studio-keycap h-11 text-sm font-medium inline-flex items-center justify-center gap-2 border-[#e5484d]/50 text-[#e5484d]"
+                    >
+                      <Square size={14} fill="currentColor" /> Stop
+                    </button>
+                    <RunStatusLine status={runStatus} target={targets.find((x) => x.id === runningTarget) || target} light />
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => run(target)}
+                    disabled={!!runningTarget}
+                    className="w-full studio-keycap studio-keycap-accent h-11 text-sm font-medium inline-flex items-center justify-center gap-2 disabled:opacity-60"
+                  >
+                    {runningTarget ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} />}
+                    {target.label}
+                  </button>
+                )}
               </>
             )}
             {pane === "run" && (
@@ -633,7 +709,7 @@ function MissionPanel({
     mission.goal?.type === "all-pass"
       ? `${target?.label}: at least ${mission.goal.minPass} checks pass and none fail`
       : mission.goal?.type === "output"
-        ? `${target?.label}: output shows ${mission.goal.includes.map((t) => `“${t}”`).join(" and ")}`
+        ? `${target?.label}: output shows ${mission.goal.includes.map((t) => `“${t}”`).join(" and ")}, and the run ends without an error`
         : `${target?.label}: named checks pass`;
   return (
     <div className="space-y-3">
@@ -747,7 +823,7 @@ function FileTree({ project, openPath, dirtyPaths, diagnostics, onOpen }) {
       </div>
       <ul className="space-y-0.5">
         {project.files.map((f) => {
-          const Icon = f.kind === "doc" || f.kind === "script" ? FileText : FileCode2;
+          const Icon = f.kind === "image" ? ImageIcon : f.kind === "doc" || f.kind === "script" ? FileText : FileCode2;
           return (
             <li key={f.path}>
               <button
@@ -775,7 +851,58 @@ function FileTree({ project, openPath, dirtyPaths, diagnostics, onOpen }) {
   );
 }
 
-function RunPanel({ targets, missionTarget, results, runningTarget, argsFor, argsText, setArgsText, onRun, onOpenDiagnostic, lastResult }) {
+function useElapsedSeconds(since) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!since) return undefined;
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(id);
+  }, [since]);
+  return since ? Math.max(0, Math.floor((now - since) / 1000)) : 0;
+}
+
+/** What the Python runtime is doing: downloading, loading a package, or running (with a timer). */
+function RunStatusLine({ status, target, light = false }) {
+  const elapsed = useElapsedSeconds(status?.phase === "running" ? status.startedAt : null);
+  let text = "Starting Python…";
+  if (status?.phase === "core") text = `Loading Python (first run downloads about ${PYODIDE_CORE_MB} MB, then it is cached)…`;
+  else if (status?.phase === "packages") {
+    const names = String(status.detail || "").split(", ").filter(Boolean);
+    const mb = names.reduce((sum, n) => sum + (PACKAGE_MB[n] || 0), 0);
+    text = `Loading ${names.join(", ") || "packages"}${mb ? ` (about ${mb} MB more, first time only)` : ""}…`;
+  } else if (status?.phase === "running") {
+    text = `Running ${[target?.command, ...(target?.args || [])].join(" ")} · ${elapsed} s`;
+  }
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className={`flex items-start gap-2 text-xs leading-snug ${light ? "text-[var(--text-secondary)]" : "text-[#a1a1a6]"}`}
+    >
+      <Loader2 size={13} className="animate-spin shrink-0 mt-0.5" />
+      <span>
+        {text} <span className={light ? "text-[var(--text-muted)]" : "text-[#85858b]"}>Stop ends it at any time.</span>
+      </span>
+    </div>
+  );
+}
+
+function RunPanel({
+  targets,
+  missionTarget,
+  results,
+  runningTarget,
+  argsFor,
+  argsText,
+  setArgsText,
+  onRun,
+  onOpenDiagnostic,
+  lastResult,
+  isPython = false,
+  runStatus = null,
+  onStop,
+}) {
   const [activeTab, setActiveTab] = useState(missionTarget);
   useEffect(() => setActiveTab(missionTarget), [missionTarget]);
   useEffect(() => {
@@ -789,7 +916,11 @@ function RunPanel({ targets, missionTarget, results, runningTarget, argsFor, arg
   const res = results[t.id];
   const { pass, fail } = parseTestOutput(res?.stdout);
   const args = argsFor(t);
-  const compileLine = `g++ -std=c++17 -O1 -Wall ${t.sources.join(" ")} -o ${t.command.replace(/^\.\//, "")}`;
+  const compileLine = isPython ? "" : `g++ -std=c++17 -O1 -Wall ${t.sources.join(" ")} -o ${t.command.replace(/^\.\//, "")}`;
+  const failedPython = isPython && res && (res.diagnostics || []).find((d) => d.severity === "error");
+  const passedPython = isPython && res && res.exitCode === 0 && /^PASS\b/m.test(res.stdout || "");
+  const images = (res?.outputs || []).filter((o) => o.dataUrl);
+  const otherOutputs = (res?.outputs || []).filter((o) => !o.dataUrl).map((o) => o.path);
 
   return (
     <div className="rounded-2xl border border-white/[0.12] bg-[#0f0f10] text-[#ededed] overflow-hidden">
@@ -805,20 +936,30 @@ function RunPanel({ targets, missionTarget, results, runningTarget, argsFor, arg
               onClick={() => setActiveTab(x.id)}
               className={`rounded-md px-2 py-1 text-xs font-mono ${x.id === t.id ? "bg-white/[0.1] text-white" : "text-[#a1a1a6] hover:text-white"}`}
             >
-              {x.command.replace(/^\.\/build\//, "")}
+              {x.tab || x.command.replace(/^\.\/build\//, "")}
               {x.id === missionTarget && <span className="ml-1 text-[#f06438]">•</span>}
             </button>
           ))}
         </div>
-        <button
-          type="button"
-          onClick={() => onRun(t)}
-          disabled={!!runningTarget}
-          className="ml-auto inline-flex items-center gap-1.5 rounded-md bg-[#f06438] hover:bg-[#ff7a50] disabled:opacity-60 px-3 h-8 text-xs font-medium text-white"
-        >
-          {runningTarget === t.id ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
-          {t.label}
-        </button>
+        {isPython && runningTarget === t.id ? (
+          <button
+            type="button"
+            onClick={onStop}
+            className="ml-auto inline-flex items-center gap-1.5 rounded-md bg-[#e5484d] hover:bg-[#f0585d] px-3 h-8 text-xs font-medium text-white"
+          >
+            <Square size={12} fill="currentColor" /> Stop
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => onRun(t)}
+            disabled={!!runningTarget}
+            className="ml-auto inline-flex items-center gap-1.5 rounded-md bg-[#f06438] hover:bg-[#ff7a50] disabled:opacity-60 px-3 h-8 text-xs font-medium text-white"
+          >
+            {runningTarget === t.id ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
+            {t.label}
+          </button>
+        )}
       </div>
 
       {t.editableArgs && (
@@ -835,23 +976,39 @@ function RunPanel({ targets, missionTarget, results, runningTarget, argsFor, arg
         </label>
       )}
 
-      <div className="px-3 py-3 font-mono text-[12.5px] leading-relaxed max-h-[46vh] overflow-auto space-y-1">
-        <div className="text-[#85858b] break-all">$ {compileLine}</div>
+      {t.note && <p className="px-3 py-2 border-b border-white/[0.06] text-[11px] leading-snug text-[#85858b]">{t.note}</p>}
+
+      <div className="px-3 py-3 font-mono [font-variant-ligatures:none] text-[12.5px] leading-relaxed max-h-[46vh] overflow-auto space-y-1">
+        {compileLine && <div className="text-[#85858b] break-all">$ {compileLine}</div>}
         <div className="text-[#85858b] break-all">$ {[t.command, ...args].join(" ")}</div>
-        {!res && !runningTarget && <div className="text-[#a1a1a6] pt-1">Press {t.label} (or ⌘/Ctrl + Enter in the editor) to build and run.</div>}
-        {runningTarget === t.id && <div className="text-[#a1a1a6] pt-1">Compiling {t.sources.length} files…</div>}
+        {!res && !runningTarget && (
+          <div className="text-[#a1a1a6] pt-1">
+            {isPython
+              ? `Press ${t.label} (or ⌘/Ctrl + Enter in the editor). Python runs in your browser. The first run downloads about ${PYODIDE_CORE_MB} MB, then it is cached.`
+              : `Press ${t.label} (or ⌘/Ctrl + Enter in the editor) to build and run.`}
+          </div>
+        )}
+        {runningTarget === t.id && (
+          <div className="pt-1 font-sans">
+            {isPython ? <RunStatusLine status={runStatus} target={{ ...t, args }} /> : <span className="text-[#a1a1a6] font-mono">Compiling {t.sources.length} files…</span>}
+          </div>
+        )}
         {res && runningTarget !== t.id && (
           <div className="pt-1 space-y-1">
             {res.networkError && (
               <div className="text-[#fca5a5]">
-                Could not reach the C++ judge ({res.stderr}). Check your connection and try again.
+                {isPython
+                  ? `${res.stderr} Check your connection and try again.`
+                  : `Could not reach the C++ judge (${res.stderr}). Check your connection and try again.`}
               </div>
             )}
             {!res.networkError && (
               <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[#85858b]">
-                <span>{res.compileOk ? `built in ${res.compileMs} ms` : "build failed"}</span>
-                {res.compileOk && <span>ran in {res.runtimeMs} ms</span>}
-                {res.compileOk && <span>exit {res.exitCode ?? "—"}</span>}
+                {!isPython && <span>{res.compileOk ? `built in ${res.compileMs} ms` : "build failed"}</span>}
+                {res.compileOk && res.runtimeMs != null && <span>ran in {res.runtimeMs} ms</span>}
+                {res.compileOk && !res.stopped && !res.timedOut && <span>exit {res.exitCode ?? "—"}</span>}
+                {passedPython && <span className="text-[#86efac]">PASS</span>}
+                {failedPython && <span className="text-[#fca5a5]">{failedPython.message.split(":")[0]}</span>}
                 {(pass.length > 0 || fail.length > 0) && (
                   <span>
                     <span className="text-[#86efac]">{pass.length} passed</span> ·{" "}
@@ -884,7 +1041,11 @@ function RunPanel({ targets, missionTarget, results, runningTarget, argsFor, arg
                   <div
                     key={i}
                     className={`whitespace-pre-wrap break-words ${
-                      line.startsWith("[PASS]") ? "text-[#86efac]" : line.startsWith("[FAIL]") ? "text-[#fca5a5]" : "text-[#ededed]"
+                      line.startsWith("[PASS]") || (isPython && line.startsWith("PASS"))
+                        ? "text-[#86efac]"
+                        : line.startsWith("[FAIL]") || (isPython && /^FAIL/.test(line))
+                          ? "text-[#fca5a5]"
+                          : "text-[#ededed]"
                     }`}
                   >
                     {line || " "}
@@ -892,7 +1053,21 @@ function RunPanel({ targets, missionTarget, results, runningTarget, argsFor, arg
                 ))}
               </div>
             )}
-            {res.stderr && !res.networkError && <pre className="whitespace-pre-wrap text-[#fca5a5] pt-1">{res.stderr}</pre>}
+            {res.stderr && !res.networkError && (
+              // A traceback lines up its ^^^^ markers under the code, so keep its spacing and scroll sideways.
+              <pre className={`text-[#fca5a5] pt-1 ${failedPython ? "whitespace-pre overflow-x-auto" : "whitespace-pre-wrap break-words"}`}>{res.stderr}</pre>
+            )}
+            {images.map((img) => (
+              <figure key={img.path} className="pt-2 font-sans">
+                <img src={img.dataUrl} alt={`${img.path} drawn by this run`} className="max-w-full h-auto rounded-md bg-white" />
+                <figcaption className="pt-1 text-[11px] text-[#85858b]">{img.path} drawn by this run, in the browser's memory.</figcaption>
+              </figure>
+            ))}
+            {otherOutputs.length > 0 && (
+              <div className="pt-1 font-sans text-[11px] text-[#85858b]">
+                Also wrote {otherOutputs.join(", ")} in the browser's memory. Your files above are unchanged.
+              </div>
+            )}
           </div>
         )}
       </div>

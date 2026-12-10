@@ -191,7 +191,9 @@ export const MentorCompanion = React.memo(function MentorCompanion({
   useLayoutEffect(() => {
     if (!open) return;
     opener.current = document.activeElement;
-    heading.current?.focus({ preventScroll: true });
+    const desktopPointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+    const field = desktopPointer ? panel.current?.querySelector("textarea[aria-label='Message Mentor']:not([disabled])") : null;
+    (field || heading.current)?.focus({ preventScroll: true });
     return () => {
       requestAnimationFrame(() => {
         const currentFocus = document.activeElement;
@@ -215,9 +217,12 @@ export const MentorCompanion = React.memo(function MentorCompanion({
         event.preventDefault();
         event.stopImmediatePropagation();
         const menu = panel.current?.querySelector("details[open].mentor-settings");
+        const composerMenu = panel.current?.querySelector("[data-composer-menu]");
         if (menu) {
           menu.open = false;
           menu.querySelector("summary").focus();
+        } else if (composerMenu) {
+          composerMenu.dispatchEvent(new CustomEvent("mentor:close-menu"));
         } else {
           setExpanded(false);
           setDockOpen(false);
@@ -422,10 +427,11 @@ export const MentorCompanion = React.memo(function MentorCompanion({
               actions={actions}
               renderMarkdown={renderMarkdown}
               suggestions={suggestionsFor(subject, subjectLabel, Boolean(getActiveAnimationState()))}
+              subject={subject}
               onOpenAuth={onOpenAuth}
               onOpenAdmin={onOpenAdmin}
             />
-            <div className="mentor-composer-slot"><MentorComposer key={engine.composerKey} engine={engine} disabled={access.disabled} /></div>
+            <div className="mentor-composer-slot"><MentorComposer key={engine.composerKey} engine={engine} disabled={access.disabled} subject={subject} /></div>
           </section>
         </>
       )}

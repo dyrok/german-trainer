@@ -281,7 +281,7 @@ export const AnimStage = React.memo(function AnimStage({ label, step, total, bea
         <div className="flex flex-wrap items-center justify-between gap-2 px-1 pt-0.5">
           <span
             key={beatText}
-            className="text-[11px] font-mono text-[var(--text-secondary)] leading-snug line-clamp-2 flex-1 min-w-[140px] animate-duo-pop"
+            className="text-[11px] font-mono text-[var(--text-secondary)] leading-snug line-clamp-3 flex-1 min-w-[140px] animate-duo-pop"
           >
             {beatText || ""}
           </span>

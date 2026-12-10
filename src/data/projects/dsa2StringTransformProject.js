@@ -1,17 +1,14 @@
-// Case #148 project workspace data: the real C++17 codebase plus the missions built on it.
-// The raw files in ./dsa2-string-transform/ are a 2026-12-10 copy of the final, beginner-style
-// final-sem3-sprint2/dsa-ii-min-cost-string-transform/src/, without the name/roll-number header line.
+// Case #148 project workspace data: the real Python codebase plus the missions built on it.
+// The raw files in ./dsa2-string-transform/ are a 2026-12-11 copy of the final
+// final-sem3-sprint2/dsa-ii-min-cost-string-transform/src/ (main.py, results.csv, runtime.png),
+// without any "Roll No:" line. The code runs in the browser with Pyodide (see utils/pyodideRunner.js).
 // Check everything with:  bun scripts/check-project-missions.mjs
-import EDIT_H from "./dsa2-string-transform/edit_distance.h?raw";
-import EDIT_CPP from "./dsa2-string-transform/edit_distance.cpp?raw";
-import TESTS_CPP from "./dsa2-string-transform/tests.cpp?raw";
-import MAIN_CPP from "./dsa2-string-transform/main.cpp?raw";
-import BENCH_CPP from "./dsa2-string-transform/benchmark.cpp?raw";
-import PLOT_PY from "./dsa2-string-transform/plot.py?raw";
+import MAIN_PY from "./dsa2-string-transform/main.py?raw";
 import RESULTS_CSV from "./dsa2-string-transform/results.csv?raw";
+import RUNTIME_PNG from "./dsa2-string-transform/runtime.png?url";
 
-// Mission patches are cut straight out of the original files, so a `find` is always an exact
-// substring. Both markers must occur exactly once; otherwise this throws and the validator
+// Mission patches are cut straight out of the original file, so a `find` is always an exact
+// substring. The start marker must occur exactly once; otherwise this throws and the validator
 // (scripts/check-project-missions.mjs) names the mission that no longer fits the source.
 function span(src, from, to = from) {
   const start = src.indexOf(from);
@@ -26,88 +23,84 @@ function span(src, from, to = from) {
 }
 
 // Starter text goes where the first character of `find` was, so the first line carries no indent.
-const BASE_CASES_FIND = span(
-  EDIT_CPP,
-  "for (int i = 1; i <= m; i++) dp[i][0] = i * del;",
-  "for (int j = 1; j <= n; j++) dp[0][j] = j * ins;",
+const TABLE_FILL_FIND = span(
+  MAIN_PY,
+  "for i in range(m + 1):",
+  "dp[i - 1][j] + delete, dp[i][j - 1] + ins, dp[i - 1][j - 1] + change\n            )",
 );
-const FILL_CELL_FIND = span(
-  EDIT_CPP,
-  "int diag = dp[i - 1][j - 1]",
-  "dp[i][j] = min(min(diag, dp[i - 1][j] + del), dp[i][j - 1] + ins);",
+const TRACEBACK_FIND = span(
+  MAIN_PY,
+  "i, j = m, n",
+  "edits.reverse()  # Traceback starts at the end, so put the steps in order.",
 );
-const WALK_FIND = span(EDIT_CPP, "int i = m, j = n;\n    while (i > 0 || j > 0) {", "reverse(edits.begin(), edits.end());");
-const ROW_LOOP_FIND = span(
-  EDIT_CPP,
-  "cur[0] = i * del;",
-  "swap(prev, cur);  // this row becomes the old row, nothing is copied",
-);
+const ROW_LOOP_FIND = span(MAIN_PY, "for i in range(1, len(a) + 1):", "prev = cur");
 const REPLAY_FIND = span(
-  EDIT_CPP,
-  'string result = "";',
-  "return pos == (int)a.size() && result == b && priceOf(edits, ins, del, sub) == cost;",
+  MAIN_PY,
+  'pos, result, cost = 0, "", 0',
+  "return (result, cost) if pos == len(a) else (None, None)",
 );
-const PRICE_SWAP_FIND = span(
-  EDIT_CPP,
-  "// keep the shorter string along the row. Turning b into a is the reverse job,",
-  "if (b.size() > a.size()) return twoRowDP(b, a, del, ins, sub);",
-);
+// The whole line, with the newline and indent before it, so removing it leaves no blank gap.
+const COST_SWAP_FIND = "\n        ins, delete = delete, ins  # Reversing direction also reverses these costs.";
+// Used by the table-fill starter so a blank table fails with a clean assert, not an IndexError.
+const TRACEBACK_DELETE_FIND = 'edits.append(("delete", a[i - 1], ""))';
 
 export const DSA2_PROJECT = {
   id: "dsa2-string-transform",
+  runtime: "python",
   // Bump when the files change, so edits saved against older code never load.
-  storageVersion: 2,
+  storageVersion: 3,
   subject: "s2_dsa2",
   title: "Case #148 · Project workspace",
-  subtitle: "The real C++17 codebase: read it, run it, break it, fix it.",
+  subtitle: "The real Python code: read it, run it in your browser, break it, fix it.",
   rootLabel: "dsa-ii-min-cost-string-transform/src",
   files: [
-    // kind: "doc" | "header" | "source" | "script". runnable:false means it can be read/edited but never compiled here.
-    { path: "edit_distance.h", kind: "header", content: EDIT_H },
-    { path: "edit_distance.cpp", kind: "source", content: EDIT_CPP },
-    { path: "tests.cpp", kind: "source", content: TESTS_CPP },
-    { path: "main.cpp", kind: "source", content: MAIN_CPP },
-    {
-      path: "benchmark.cpp",
-      kind: "source",
-      content: BENCH_CPP,
-      runnable: false,
-      note: "Times all three methods up to 4096 × 4096 and writes results.csv with <fstream>, so it runs on the Mac (./benchmark), not in the browser sandbox.",
-    },
-    {
-      path: "plot.py",
-      kind: "script",
-      content: PLOT_PY,
-      readOnly: true,
-      runnable: false,
-      note: "Python with matplotlib: draws the three graphs from results.csv. Run it on the Mac with python3 plot.py.",
-    },
+    // kind: "doc" | "source" | "image". Images are shown, never edited or sent to Python.
+    { path: "main.py", kind: "source", content: MAIN_PY },
     {
       path: "results.csv",
       kind: "doc",
       content: RESULTS_CSV,
       readOnly: true,
-      note: "The benchmark output used in the report: 87 rows, every row PASS. Medians are in microseconds.",
+      note: "The benchmark output used in the report: 20 rows, every row PASS. Times are medians in milliseconds.",
+    },
+    {
+      path: "runtime.png",
+      kind: "image",
+      src: RUNTIME_PNG,
+      readOnly: true,
+      note: "The graph the benchmark drew: median time against string length for full_dp and two_row.",
     },
   ],
   targets: [
     {
       id: "tests",
       label: "Run tests",
-      command: "./tests",
-      sources: ["edit_distance.cpp", "tests.cpp"],
-      args: [],
-      stdin: "",
-      report: "pass-fail",
+      tab: "tests",
+      command: "python3 main.py",
+      entry: "main.py",
+      args: ["--test"],
+      timeoutMs: 30000,
     },
     {
       id: "demo",
       label: "Run demo",
-      command: "./main",
-      sources: ["edit_distance.cpp", "main.cpp"],
+      tab: "demo",
+      command: "python3 main.py",
+      entry: "main.py",
       args: ["cat", "cut", "1", "1", "5"],
       editableArgs: true,
-      stdin: "",
+      timeoutMs: 20000,
+    },
+    {
+      id: "benchmark",
+      label: "Run benchmark",
+      tab: "benchmark",
+      command: "python3 main.py",
+      entry: "main.py",
+      args: ["--benchmark"],
+      packages: ["matplotlib"],
+      timeoutMs: 90000,
+      note: "Times all three methods and draws the graph with matplotlib. The first benchmark downloads matplotlib (about 13 MB more).",
     },
   ],
   missions: [
@@ -115,23 +108,23 @@ export const DSA2_PROJECT = {
       id: "m1-tour",
       title: "Tour the project",
       level: "Warm-up",
-      brief: "Nothing is broken here. Run the tests and check that all 30 pass. Then run the demo on cat and cut.",
+      brief: "Nothing is broken here. Run the tests and check that they pass. Then run the demo on cat and cut.",
       steps: [
-        "Open tests.cpp and find main(). Every test group starts there.",
-        "Click Run tests and read the last line. It should say 30 passed, 0 failed.",
-        "Open main.cpp and see how it reads its five arguments.",
-        "Click Run demo with the default args: cat cut 1 1 5.",
+        "Open main.py and find test(). Its cases are tuples: A, B, insert, delete, substitute, expected cost.",
+        "Click Run tests. The first run loads Python into your browser, which takes a few seconds.",
+        "Read the last line. It should start with PASS: and say 12 test cases.",
+        "Scan main.py for the four workers: naive, full_dp, two_row and replay.",
       ],
       target: "tests",
       patches: [],
-      focus: { file: "tests.cpp", find: "int main() {" },
-      goal: { type: "all-pass", minPass: 30 },
+      focus: { file: "main.py", find: "def test():" },
+      goal: { type: "output", includes: ["PASS: 12 test cases"] },
       hints: [
-        "Each test prints one [PASS] or [FAIL] line. The last line counts them.",
-        "One test fills a 3000 by 3000 table, so give the run a second or two.",
+        "A failing check stops the run with a traceback that ends in AssertionError. A pass prints one PASS: line.",
+        "The 1125 small comparisons are every pair of short a and b strings, under five cost settings.",
       ],
       explain:
-        "tests.cpp checks normal, boundary, invariant, adversarial and invalid inputs. Each pair goes through the full DP, the two-row DP and the replay check. Short pairs also go through naive recursion.",
+        "test() checks 12 hand-worked cases, 3 invalid costs and 1125 small pairs. For each pair the table DP, the two-row DP, naive recursion and the replay check must agree. The first check that disagrees stops the run with an AssertionError.",
     },
     {
       id: "m2-read-the-demo",
@@ -141,239 +134,230 @@ export const DSA2_PROJECT = {
         "Run the demo on cat and cut with insert 1, delete 1 and substitute 5. Read both edit lists, then change the costs.",
       steps: [
         "Run the demo with the default args: cat cut 1 1 5.",
-        "Find the line Your costs (1,1,5): cost 2 and read the four steps under it.",
+        "Find the line Weighted costs : 2 and read the four steps under it.",
         "Change the last three args to 1 1 1 and run again.",
-        "The cost drops to 1, because one substitute is now cheap.",
+        "The weighted cost drops to 1, because one substitute is now cheap.",
       ],
       target: "demo",
       patches: [],
-      focus: { file: "main.cpp", find: "int cost = fullDP(a, b, ins, del, sub, weighted);" },
-      goal: { type: "output", includes: ["Your costs (1,1,5): cost 2", "Replay check: PASS"] },
+      focus: { file: "main.py", find: "for label, costs in [" },
+      goal: { type: "output", includes: ["Unit costs : 1", "Weighted costs : 2", "Replay: PASS"] },
       hints: [
         "The args are A, B, then the insert, delete and substitute costs, in that order.",
         "With substitute at 5, delete a then insert u costs 2. That beats one substitute at 5.",
+        "Each step line shows the action, the old letter and the new letter. An insert has an empty old letter.",
       ],
       explain:
-        "main.cpp runs fullDP twice: once with every cost 1, which is plain Levenshtein, and once with your costs. It also prices the unit-cost path with your costs, to show why the cheapest list changes.",
+        "main() runs full_dp twice: once with every cost 1, which is plain Levenshtein, and once with your costs. It replays each edit list to check it, and two_row must report the same weighted cost.",
     },
     {
       id: "m3-fill-table",
       title: "Write the table fill",
       level: "Core",
       brief:
-        "The table fill in fullDP is blank. Write the first column, the first row and the cell rule. Passing means all 30 tests pass.",
+        "The table fill in full_dp is blank. Write the first column, the first row and the cell rule. Passing means the PASS: line appears.",
       steps: [
-        "Open edit_distance.cpp and find fullDP. Read the two TODO blocks.",
+        "Open main.py and find full_dp. Read the TODO block.",
         "Write the first column and the first row of dp.",
         "Write the rule that fills every other dp[i][j] from its three neighbours.",
-        "Run the tests until they show 30 passed.",
+        "Run the tests until the PASS: line appears.",
       ],
       target: "tests",
       patches: [
         {
-          file: "edit_distance.cpp",
-          find: BASE_CASES_FIND,
+          file: "main.py",
+          find: TABLE_FILL_FIND,
           replace: [
-            "// TODO (mission 3, part 1): fill the first column and the first row of dp.",
-            "    //   dp[i][0] is the cost of deleting the first i letters of a.",
-            "    //   dp[0][j] is the cost of inserting the first j letters of b.",
-            "    //   You need one short loop for each.",
+            "# TODO (mission 3): fill the table dp, which holds only zeros for now.",
+            "    #   First column: dp[i][0] is the cost of deleting the first i letters of a.",
+            "    #   First row: dp[0][j] is the cost of inserting the first j letters of b.",
+            "    #   Every other cell dp[i][j] is the cheapest of three moves:",
+            "    #     delete a[i - 1]: dp[i - 1][j] + delete",
+            "    #     insert b[j - 1]: dp[i][j - 1] + ins",
+            "    #     keep or change: dp[i - 1][j - 1] + change, where change is 0 for equal letters, else sub",
+            "    pass",
           ].join("\n"),
         },
         {
-          file: "edit_distance.cpp",
-          find: FILL_CELL_FIND,
+          // With a blank table the traceback could step off the top edge. This keeps the run alive,
+          // so the learner sees a clean AssertionError. It is harmless once the table is right.
+          file: "main.py",
+          find: TRACEBACK_DELETE_FIND,
           replace: [
-            "// TODO (mission 3, part 2): fill dp[i][j] from the three cells next to it.",
-            "            //   Diagonal: dp[i - 1][j - 1], plus 0 if the letters match or sub if they differ.",
-            "            //   Up (delete a[i - 1]): dp[i - 1][j] + del.",
-            "            //   Left (insert b[j - 1]): dp[i][j - 1] + ins.",
-            "            //   Store the smallest of the three in dp[i][j].",
+            "if i == 0:  # starter safety net (not in the real code), you can leave it",
+            '                edits.append(("insert", "", b[j - 1]))',
+            "                j -= 1",
+            "                continue",
+            '            edits.append(("delete", a[i - 1], ""))',
           ].join("\n"),
-        },
-        {
-          // Without the table, the walk back could step off the top edge. This keeps the run alive,
-          // so the learner sees clean [FAIL] lines instead of a crash. It is harmless once solved.
-          file: "edit_distance.cpp",
-          find: "char type = 'D';",
-          replace: "char type = 'D';\n        if (i == 0) type = 'I';  // starter safety net (not in the real code), you can leave it",
         },
       ],
-      focus: {
-        file: "edit_distance.cpp",
-        find: "int fullDP(const string &a, const string &b, int ins, int del, int sub, vector<Edit> &edits) {",
-      },
-      goal: { type: "all-pass", minPass: 30 },
+      focus: { file: "main.py", find: "# TODO (mission 3): fill the table dp, which holds only zeros for now." },
+      goal: { type: "output", includes: ["PASS: 12 test cases"] },
       hints: [
-        "Turning the first i letters of a into nothing takes i deletes, so dp[i][0] = i * del.",
+        "Turning the first i letters of a into nothing takes i deletes, so dp[i][0] = i * delete.",
         "Making the first j letters of b from nothing takes j inserts, so dp[0][j] = j * ins.",
-        "For the cell rule, work out the three options and keep the smallest with min.",
+        "For the cell rule, work out the three options and keep the smallest with min(...).",
       ],
       explain:
         "dp[i][j] is the cheapest way to turn the first i letters of a into the first j letters of b. The edges are pure deletes or pure inserts. Every other cell picks the cheapest of three moves.",
     },
     {
-      id: "m4-walk-back",
-      title: "Write the walk back",
+      id: "m4-traceback",
+      title: "Write the traceback",
       level: "Core",
       brief:
-        "fullDP gets the right cost, but its edit list is a dear placeholder. Write the walk back from the last cell.",
+        "full_dp gets the right cost, but its edit list is a dear placeholder. Write the traceback from the last cell.",
       steps: [
-        "Find the walk-back TODO in fullDP and delete the two placeholder loops.",
-        "Start at i = m and j = n, and loop while i > 0 or j > 0.",
-        "At each cell choose match, substitute, insert or delete, push the edit and step back.",
-        "Reverse the list at the end, then run the tests until 30 pass.",
+        "Find the traceback TODO in full_dp.",
+        "Start at i, j = m, n and loop while i > 0 or j > 0.",
+        "At each cell choose match, substitute, insert or delete, append the step and move back.",
+        "Delete the placeholder line and reverse the list at the end. Run the tests until PASS: appears.",
       ],
       target: "tests",
       patches: [
         {
-          file: "edit_distance.cpp",
-          find: WALK_FIND,
+          file: "main.py",
+          find: TRACEBACK_FIND,
           replace: [
-            "// TODO (mission 4): walk back from dp[m][n] to dp[0][0] and fill edits.",
-            "    //   Same letters: 'M'. Else if dp[i][j] == dp[i - 1][j - 1] + sub: 'S'.",
-            "    //   Else if dp[i][j] == dp[i][j - 1] + ins: 'I'. Otherwise: 'D'.",
-            "    //   Push {type, from, to} with '-' for the missing letter, then move i and/or j.",
-            "    //   The list comes out backwards, so reverse it at the end.",
-            "    // Starter placeholder (replace it): a valid but dear list, delete all of a then insert all of b.",
-            "    for (int k = 0; k < m; k++) edits.push_back({'D', a[k], '-'});",
-            "    for (int k = 0; k < n; k++) edits.push_back({'I', '-', b[k]});",
+            "# TODO (mission 4): trace back from dp[m][n] to dp[0][0] and fill edits.",
+            "    #   Start with i, j = m, n and loop while i > 0 or j > 0.",
+            '    #   Same letters: ("match", a[i - 1], b[j - 1]), then i and j both go down.',
+            '    #   Else if dp[i][j] == dp[i - 1][j - 1] + sub: ("substitute", a[i - 1], b[j - 1]), both go down.',
+            '    #   Else if dp[i][j] == dp[i][j - 1] + ins: ("insert", "", b[j - 1]), only j goes down.',
+            '    #   Otherwise: ("delete", a[i - 1], ""), only i goes down.',
+            "    #   The steps come out backwards, so reverse the list at the end.",
+            "    # Starter placeholder (delete it): a valid but dear list, delete all of a, then insert all of b.",
+            '    edits = [("delete", ch, "") for ch in a] + [("insert", "", ch) for ch in b]',
           ].join("\n"),
         },
       ],
-      focus: { file: "edit_distance.cpp", find: "// walk back. On a tie: keep or substitute first, then insert, then delete." },
-      goal: { type: "all-pass", minPass: 30 },
+      focus: { file: "main.py", find: "# TODO (mission 4): trace back from dp[m][n] to dp[0][0] and fill edits." },
+      goal: { type: "output", includes: ["PASS: 12 test cases"] },
       hints: [
-        "Check i > 0 && j > 0 before you read a[i - 1] or b[j - 1].",
+        "Check that i and j are both non-zero before you read a[i - 1] or b[j - 1].",
         "An insert uses no letter of a, so only j goes down. A delete uses no letter of b, so only i goes down.",
-        "Example push: edits.push_back({'I', '-', b[j - 1]}); then j--.",
+        'Example step: edits.append(("insert", "", b[j - 1])) and then j -= 1.',
       ],
       explain:
-        "The table stores costs, not moves. Walking back asks which neighbour each cost came from. A fixed tie order gives the same edit list every time, and the path tests check it.",
+        "The table stores costs, not moves. The traceback asks which neighbour each cost came from. A fixed tie order gives the same edit list every time.",
     },
     {
       id: "m5-two-rows",
       title: "Fill the two-row DP",
       level: "Core",
-      brief: "twoRowDP keeps only two rows of the table, but its row loop is blank. Fill it so its score matches fullDP.",
+      brief: "two_row keeps only two rows of the table, but its row loop is blank. Fill it so its cost matches full_dp.",
       steps: [
-        "Find twoRowDP in edit_distance.cpp. prev holds the row above and cur the row you fill.",
-        "Set cur[0] for row i, then fill each cur[j] like a cell of the full table.",
-        "Swap prev and cur at the end of each row.",
-        "Run the tests until 30 pass.",
+        "Find two_row in main.py. prev holds the row above and cur is the row you fill.",
+        "For each row i, start cur with i * delete, then fill each cur[j] like a cell of the full table.",
+        "Set prev = cur at the end of each row.",
+        "Run the tests until the PASS: line appears.",
       ],
       target: "tests",
       patches: [
         {
-          file: "edit_distance.cpp",
+          file: "main.py",
           find: ROW_LOOP_FIND,
           replace: [
-            "// TODO (mission 5): fill row i into cur, using prev as the row above.",
-            "        //   cur[0] costs i deletes. cur[j] is the smallest of the diagonal,",
-            "        //   up (prev[j] + del) and left (cur[j - 1] + ins).",
-            "        //   Add n to opCount, then swap(prev, cur) so this row becomes the row above.",
+            "# TODO (mission 5): for each row i from 1 to len(a), build the row cur from prev (the row above).",
+            "    #   cur starts with i * delete, then cur[j] is the smallest of the diagonal,",
+            "    #   up (prev[j] + delete) and left (cur[j - 1] + ins). Then prev = cur.",
+            "    pass",
           ].join("\n"),
         },
       ],
-      focus: { file: "edit_distance.cpp", find: "int twoRowDP(const string &a, const string &b, int ins, int del, int sub) {" },
-      goal: { type: "all-pass", minPass: 30 },
+      focus: { file: "main.py", find: "# TODO (mission 5): for each row i from 1 to len(a), build the row cur from prev (the row above)." },
+      goal: { type: "output", includes: ["PASS: 12 test cases"] },
       hints: [
         "cur[j] uses prev[j - 1] for the diagonal, prev[j] for up and cur[j - 1] for left.",
-        "swap(prev, cur) swaps two vectors in O(1). Nothing is copied.",
-        "After the last swap the answer sits in prev[n], which the function already returns.",
+        "cur = [i * delete] + [0] * len(b) makes a fresh row with its first cell set.",
+        "After the last row the answer sits in prev[-1], which the function already returns.",
       ],
       explain:
-        "Each row of the table needs only the row above it. Two rows give the same score with O(min(m, n)) memory. The price is that no edit list can be rebuilt.",
+        "Each row of the table needs only the row above it. Two rows give the same cost with memory for just min(m, n) + 1 numbers. The price is that no edit list can be rebuilt.",
     },
     {
       id: "m6-write-the-checker",
       title: "Write the replay checker",
       level: "Core",
-      brief: "replayOk should check an edit list on its own, but right now it says yes to everything. Write the real check.",
+      brief: "replay should check an edit list on its own, but right now it rejects every list. Write the real check.",
       steps: [
-        "Find replayOk in edit_distance.cpp. Right now it just returns true.",
+        "Find replay in main.py. Right now it returns None, None.",
         "Walk the edits, building a result string and moving through a.",
-        "Return true only if all of a was used, the result equals b and the price matches.",
-        "Run the tests. The three replay-rejects tests must pass too.",
+        "Return the result and the cost only if all of a was used.",
+        "Run the tests. Every case must replay to exactly (b, cost).",
       ],
       target: "tests",
       patches: [
         {
-          file: "edit_distance.cpp",
+          file: "main.py",
           find: REPLAY_FIND,
           replace: [
-            "// TODO (mission 6): replay the edits on a and check the claimed cost.",
-            "    //   M, S and D each use the next letter of a, and it must equal e.from.",
-            "    //   M, S and I add e.to to the result. A match must have from == to.",
-            "    //   At the end: all of a is used, result == b and priceOf(...) == cost.",
-            "    return true;  // starter: trusts every list",
+            "# TODO (mission 6): replay the edits on a and add up their cost.",
+            "    #   Every action except insert uses the next letter of a. That letter a[pos] must equal old,",
+            "    #   or the list is wrong, so return None, None.",
+            '    #   A match needs old == new. match, substitute and insert add new to the result.',
+            '    #   substitute costs sub, insert costs ins and delete costs delete. Any other action is wrong.',
+            "    #   At the end all of a must be used (pos == len(a)). Then return result, cost.",
+            "    return None, None  # starter: rejects every list",
           ].join("\n"),
         },
       ],
-      focus: { file: "edit_distance.cpp", find: "bool replayOk(const string &a, const string &b, const vector<Edit> &edits," },
-      goal: { type: "all-pass", minPass: 30 },
+      focus: { file: "main.py", find: "# TODO (mission 6): replay the edits on a and add up their cost." },
+      goal: { type: "output", includes: ["PASS: 12 test cases"] },
       hints: [
-        "Keep an int pos for the next unused letter of a, and a string result.",
-        "Reject any type that is not M, S, D or I.",
-        "priceOf(edits, ins, del, sub) already adds up the cost of a list.",
+        "Keep pos for the next unused letter of a. Every action except insert uses a[pos].",
+        "Reject a match whose old and new letters differ, and any action that is not one of the four.",
+        "Costs: substitute adds sub, insert adds ins, delete adds delete, match adds nothing.",
       ],
       explain:
-        "A checker that does not trust the DP can catch mistakes the DP cannot see in itself. It rebuilds b from a using only the edit list, then prices the list again.",
+        "A checker that does not trust the DP can catch mistakes the DP cannot see in itself. It rebuilds b from a using only the edit list, then adds up the cost again.",
     },
     {
-      id: "m7-price-swap",
+      id: "m7-cost-swap",
       title: "Find the swap bug",
       level: "Core",
-      brief: "Someone tidied twoRowDP and now some tests fail. Find the bug. Passing means all 30 tests pass.",
+      brief: "Someone tidied two_row and now some tests fail. Find the bug. Passing means the PASS: line appears.",
       steps: [
-        "Run the tests and read which [FAIL] lines appear.",
-        "Pick a failing pair, for example AB to ABCD with insert 1 and delete 4.",
-        "Read the line in twoRowDP that swaps a and b.",
-        "Fix it and run the tests until 30 pass.",
+        "Run the tests and read the AssertionError. Note the line it points at.",
+        "Run the demo with a ab 2 5 3. Compare Weighted costs with Two-row weighted cost.",
+        "Read the start of two_row, where it swaps a and b.",
+        "Fix it and run the tests until PASS: appears.",
       ],
       target: "tests",
-      patches: [
-        {
-          file: "edit_distance.cpp",
-          find: PRICE_SWAP_FIND,
-          replace: [
-            "// keep the shorter string along the row",
-            "    if (b.size() > a.size()) return twoRowDP(b, a, ins, del, sub);",
-          ].join("\n"),
-        },
-      ],
-      focus: { file: "edit_distance.cpp", find: "if (b.size() > a.size()) return twoRowDP(b, a, ins, del, sub);" },
-      goal: { type: "all-pass", minPass: 30 },
+      patches: [{ file: "main.py", find: COST_SWAP_FIND, replace: "" }],
+      focus: { file: "main.py", find: "if len(b) > len(a):" },
+      goal: { type: "output", includes: ["PASS: 12 test cases"] },
       hints: [
-        "The full DP and the two-row DP disagree. The two-row one changes the strings before it starts.",
+        "full_dp and two_row disagree only when the insert and delete costs differ.",
         "Turning b into a is the reverse job. Every insert becomes a delete.",
-        "When the strings swap places, the insert and delete costs must swap too.",
+        "When a and b swap places, the insert and delete costs must swap too.",
       ],
       explain:
-        "cost(A to B) with (ins, del) equals cost(B to A) with (del, ins). twoRowDP swaps the strings to keep its rows short, so it must swap the two costs as well.",
+        "cost(A to B) with (ins, delete) equals cost(B to A) with (delete, ins). two_row swaps the strings to keep its rows short, so it must swap the two costs as well.",
     },
     {
       id: "m8-add-your-test",
       title: "Add your own test",
       level: "Stretch",
       brief:
-        "The suite has 30 tests. Add one more testPair with strings and costs you pick, and the cost you work out by hand.",
+        "The suite has 12 cases. Add one more tuple to the cases list with strings and costs you pick, and the cost you work out by hand.",
       steps: [
-        "Open tests.cpp and find the normal group in main().",
+        "Open main.py and find the cases list inside test().",
         "Pick two short strings and three costs. Work out the cheapest cost on paper.",
-        'Add a testPair call with your strings, costs and expected cost. Use "" for the path.',
-        "Run the tests and look for 31 passed. If yours fails, check your hand-worked cost first.",
+        "Add a tuple: A, B, insert, delete, substitute, expected cost.",
+        "Run the tests and look for 13 test cases. If it fails, check your hand-worked cost first.",
       ],
       target: "tests",
       patches: [],
-      focus: { file: "tests.cpp", find: 'testPair("cat", "cut", 1, 1, 5, 2, "MDIM");' },
-      goal: { type: "all-pass", minPass: 31 },
+      focus: { file: "main.py", find: '("sameword", "sameword", 2, 3, 4, 0),' },
+      goal: { type: "output", includes: ["PASS: 13 test cases"] },
       hints: [
-        "testPair takes a, b, then ins, del, sub, the expected cost and the expected path.",
-        'Example: testPair("flaw", "lawn", 1, 1, 1, 2, ""); Delete f, insert n. Cost 2.',
+        "Each tuple is (a, b, ins, delete, sub, expected), like the ones above it.",
+        'Example: ("flaw", "lawn", 1, 1, 1, 2), because you delete f and insert n. Cost 2.',
       ],
       explain:
-        "testPair runs the full DP, the two-row DP, the replay check and, for short strings, naive recursion on one case. Your test proves all four agree with your hand-worked cost.",
+        "Your case runs through full_dp, two_row, naive recursion, replay and the reverse-direction check. It proves they all agree with your hand-worked cost.",
     },
   ],
 };

@@ -478,7 +478,7 @@ fn build_app(state: AppState) -> Router {
 
     let ai_chat_routes = Router::new()
         .route("/api/ai/chat", post(ai_chat_route_handler))
-        .layer(DefaultBodyLimit::max(960 * 1024));
+        .layer(DefaultBodyLimit::max(4 * 1024 * 1024));
 
     let project_routes = Router::new()
         .route("/api/cpp/project", post(project_handler))
@@ -1106,6 +1106,7 @@ int main() {
                 tools: None,
                 mode: None,
                 app_context: None,
+                attachments: None,
             }),
         )
         .await;
@@ -1140,6 +1141,7 @@ int main() {
                 tools: None,
                 mode: None,
                 app_context: None,
+                attachments: None,
             }),
         )
         .await;
@@ -1470,6 +1472,7 @@ int main() {
                 tools: None,
                 mode: Some("mentor".into()),
                 app_context: Some(json!({"subject": "dsa", "subjectLabel": "C++ DSA"})),
+                attachments: None,
             }),
         )
         .await;
@@ -1492,6 +1495,7 @@ int main() {
                 tools: None,
                 mode: Some("mentor".into()),
                 app_context: None,
+                attachments: None,
             }),
         )
         .await;
@@ -1513,6 +1517,7 @@ int main() {
                 tools: None,
                 mode: Some("mentor".into()),
                 app_context: None,
+                attachments: None,
             }),
         )
         .await;
@@ -1526,7 +1531,8 @@ int main() {
         use std::io::Cursor;
 
         let (_tmp, mut state) = test_state();
-        let provider = Router::new().route("/v1/chat/completions", post(|| async {
+        // The provider reads the whole body, so large image requests are not cut off mid-send.
+        let provider = Router::new().route("/v1/chat/completions", post(|_body: axum::body::Bytes| async {
             Json(json!({"choices":[{"message":{"content":"A screenshot."}}]}))
         }));
         let upstream = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -1551,6 +1557,8 @@ int main() {
         assert_eq!(me["capabilities"], access["capabilities"]);
         assert_eq!(me["capabilities"], json!({
             "autoRouting":true, "imageInput":true, "maxImageBytes":614400,
+            "maxImages":4, "maxTotalImageBytes":2097152, "textAttachments":true,
+            "maxAttachments":4, "maxAttachmentChars":12000, "maxTotalAttachmentChars":32000,
         }));
 
         let mut jpeg = Cursor::new(Vec::new());
@@ -1558,15 +1566,37 @@ int main() {
         let image_url = format!("data:image/jpeg;base64,{}", STANDARD.encode(jpeg.into_inner()));
         let post_chat = |request: Value| client.post(format!("{base}/api/ai/chat"))
             .headers(headers.clone()).json(&request);
-        // An image request can exceed the old route cap while its non-image portion still fits.
+        // An image request can exceed the text cap while its non-image portion still fits.
         let image = json!({"mode":"mentor","messages":[{"role":"user","content":[
             {"type":"text","text":"Describe this"},{"type":"image_url","image_url":{"url":image_url}}
-        ]}],"padding":"x".repeat(128 * 1024 - 350)});
-        assert!(image.to_string().len() > 128 * 1024);
+        ]}],"padding":"x".repeat(256 * 1024 - 350)});
+        assert!(image.to_string().len() > 256 * 1024);
         let accepted = post_chat(image).send().await.unwrap();
         assert_eq!(accepted.status(), StatusCode::OK, "{}", accepted.text().await.unwrap());
 
-        let oversized = post_chat(json!({"messages":[],"padding":"x".repeat(960 * 1024)}))
+        // Four photo-sized images pass together (well past the old 960 KiB route cap).
+        let photo = |seed: u32| {
+            let mut state = seed.wrapping_mul(2654435761).max(1);
+            let noise = image::RgbImage::from_fn(450, 450, |_, _| {
+                state ^= state << 13;
+                state ^= state >> 17;
+                state ^= state << 5;
+                image::Rgb([state as u8, (state >> 8) as u8, (state >> 16) as u8])
+            });
+            let mut out = Cursor::new(Vec::new());
+            image::DynamicImage::ImageRgb8(noise).write_to(&mut out, image::ImageFormat::Jpeg).unwrap();
+            format!("data:image/jpeg;base64,{}", STANDARD.encode(out.into_inner()))
+        };
+        let mut content = vec![json!({"type":"text","text":"Compare these"})];
+        content.extend((1..=4).map(|n| json!({"type":"image_url","image_url":{"url":photo(n)}})));
+        let gallery = json!({"mode":"mentor","messages":[{"role":"user","content":content}],
+            "attachments":[{"name":"notes.txt","text":"Plain study notes."}]});
+        let size = gallery.to_string().len();
+        assert!(size > 960 * 1024 && size < 2_796_204 + 64 * 1024, "{size}");
+        let accepted = post_chat(gallery).send().await.unwrap();
+        assert_eq!(accepted.status(), StatusCode::OK, "{}", accepted.text().await.unwrap());
+
+        let oversized = post_chat(json!({"messages":[],"padding":"x".repeat(4 * 1024 * 1024 + 1024)}))
             .send().await.unwrap();
         assert_eq!(oversized.status(), StatusCode::PAYLOAD_TOO_LARGE);
         assert_eq!(oversized.json::<Value>().await.unwrap()["code"], "BODY_TOO_LARGE");

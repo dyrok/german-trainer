@@ -487,7 +487,7 @@ const SUBJECTS = {
   s2_sepm: { id: "s2_sepm", label: "S2 · SEPM (PetPal #64)", sub: "Ground-zero SEPM · BRD/SRS/UML/QA & Viva", icon: CheckSquare, badge: "S2SE" },
   s2_ml: { id: "s2_ml", label: "S2 · ML (Campaign #32)", sub: "Ground-zero ML · UCI LogReg & Streamlit", icon: LineChart, badge: "S2ML" },
   s2_ai: { id: "s2_ai", label: "S2 · AI (Refund #181)", sub: "Ground-zero Prompting · Engine & Safety", icon: Wand2, badge: "S2AI" },
-  s2_dsa2: { id: "s2_dsa2", label: "S2 · DSA II (String #148)", sub: "Ground-zero Weighted DP · C++17 & Code Lab", icon: Code, badge: "S2DP" },
+  s2_dsa2: { id: "s2_dsa2", label: "S2 · DSA II (String #148)", sub: "Ground-zero Weighted DP · Python & Viva Rehearsal", icon: Code, badge: "S2DP" },
   placepredict: { id: "placepredict", label: "PlacePredict (Project)", sub: "90-min ML deep dive · Live app", icon: GraduationCap, badge: "PP" },
   lru: { id: "lru", label: "LRU Cache (Project)", sub: "60-min C++ mini project · Run & test", icon: Database, badge: "LRU" },
   ml: { id: "ml", label: "Machine Learning", sub: "Sklearn · Reg · Clf · KMeans · PCA", icon: LineChart, badge: "ML" },
@@ -2929,6 +2929,30 @@ function AppInner() {
         setSubview("agentquiz");
       },
       getCourse: () => subjectCourse(subject, cardStats.cards),
+      openPrepNotes: (target) => {
+        if (!S2_QUIZ_KEYS[target]) return;
+        navSnapshotRef.current();
+        setLessonView(null);
+        setSession(null);
+        setGuidebookUnit(null);
+        if (target !== subject) setSubject(target);
+        setSubview("s2prep");
+      },
+      openProjectWorkspace: () => {
+        navSnapshotRef.current();
+        setLessonView(null);
+        setSession(null);
+        setGuidebookUnit(null);
+        if (subject !== "s2_dsa2") setSubject("s2_dsa2");
+        setSubview("s2_dsa2project");
+      },
+      getPlanContext: () => ({
+        subject,
+        subjectLabels: Object.fromEntries(Object.entries(SUBJECTS).map(([id, meta]) => [id, meta.label])),
+        completedLessons: completedLessons || {},
+        dueCards: cardStats.dueTotal,
+        codingSolved: codingDoneCount,
+      }),
       saveQuiz: (name, questions) => {
         const id = uid();
         commit((d) => ({
@@ -4152,7 +4176,7 @@ function AppInner() {
                     {subject === "s2_dsa2" && (
                       <Tile
                         label="Project workspace"
-                        sub="Whole C++ codebase · run the real tests · 8 missions"
+                        sub="Python code · runs in your browser · 8 missions"
                         icon={Code}
                         onClick={() => {
                           const unit = sem3Course?.units?.find((u) => u.lessons?.some((l) => l.workspaceId));

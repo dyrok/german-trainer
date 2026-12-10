@@ -3,6 +3,7 @@ import { RotateCcw, Sparkles } from "lucide-react";
 import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, Decoration } from "@codemirror/view";
 import { EditorState, StateField, StateEffect } from "@codemirror/state";
 import { cpp } from "@codemirror/lang-cpp";
+import { python } from "@codemirror/lang-python";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { HighlightStyle, syntaxHighlighting, bracketMatching, indentUnit } from "@codemirror/language";
 import { tags } from "@lezer/highlight";
@@ -46,6 +47,7 @@ const draftingDarkTheme = EditorView.theme(
       color: "#ededed",
       fontSize: "13px",
       fontFamily: '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace',
+      fontVariantLigatures: "none", // show == and -> as typed, not as one joined glyph
     },
     ".cm-content": {
       caretColor: "#f06438",
@@ -125,6 +127,8 @@ export const CppCodeEditor = React.memo(function CppCodeEditor({
   showProbes = false,
   label = "solution.cpp",
   focusLine = null,
+  language = "cpp", // "cpp" | "python"
+  languageLabel = "",
 }) {
   const hostRef = useRef(null);
   const viewRef = useRef(null);
@@ -167,7 +171,7 @@ export const CppCodeEditor = React.memo(function CppCodeEditor({
         history(),
         bracketMatching(),
         indentUnit.of("    "),
-        cpp(),
+        language === "python" ? python() : cpp(),
         syntaxHighlighting(draftingHighlight),
         draftingDarkTheme,
         lineHighlightField,
@@ -194,7 +198,7 @@ export const CppCodeEditor = React.memo(function CppCodeEditor({
       viewRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [height, readOnly]);
+  }, [height, readOnly, language]);
 
   useEffect(() => {
     const view = viewRef.current;
@@ -250,7 +254,9 @@ export const CppCodeEditor = React.memo(function CppCodeEditor({
         <div className="flex items-center gap-2 min-w-0">
           <span className="inline-block w-2 h-2 rounded-full bg-[#f06438] shrink-0" />
           <span className="font-mono text-[#ededed] font-medium truncate">{label}</span>
-          <span className="font-mono text-[11px] text-[#85858b] hidden sm:inline">C++17 · STL</span>
+          <span className="font-mono text-[11px] text-[#85858b] hidden sm:inline">
+            {languageLabel || (language === "python" ? "Python 3" : "C++17 · STL")}
+          </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">

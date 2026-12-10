@@ -1,5 +1,5 @@
 /**
- * 19 Website-Control, Live Animation/Pointer, Reference Lookup & Study Tools for AlgoLingo's Mentor Avatar.
+ * 24 Website-Control, Live Animation/Pointer, Reference Lookup, Exam-Prep & Study Tools for AlgoLingo's Mentor Avatar.
  * All names match server/cpp-lab-rs/src/prompt_guard.rs ALLOWED_MENTOR_TOOLS verbatim.
  */
 
@@ -13,11 +13,14 @@ import {
   ALLOWED_SUBJECTS,
   ALLOWED_UI_TARGETS,
   ALLOWED_CLICK_TARGETS,
+  PREP_SUBJECT_IDS,
   validateToolCall,
   consumeBudget,
   sanitizeToolOutput,
 } from "./mentorGuard.js";
 import { controlAnimation, getVisibleMentorTargets } from "./animationBus.js";
+import { traceEditDistance, explainTotal, EDIT_LIMITS } from "./mentorEditDistance.js";
+import { buildVivaBank, buildStudyPlan, hasPrepNotes } from "./mentorStudy.js";
 
 const SANDBOX_CATALOG = [
   { id: "sim-two-pointers", title: "Two Pointers Target Sum", category: "Module I" },
@@ -356,6 +359,75 @@ export const MENTOR_TOOLS = [
       },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "mock_viva",
+      description: "Run a mock viva for the learner's current course. start = first question, next = next question after the learner answered, stop = end it. The app keeps the answer key.",
+      parameters: {
+        type: "object",
+        properties: {
+          action: { type: "string", enum: ["start", "next", "stop"] },
+          count: { type: "number", description: "Number of questions for start (3 to 10)" },
+        },
+        required: ["action"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "trace_edit_distance",
+      description: "Compute the weighted edit-distance DP table and one traceback for string a to string b. The app shows the table.",
+      parameters: {
+        type: "object",
+        properties: {
+          a: { type: "string", description: "Source string" },
+          b: { type: "string", description: "Target string" },
+          insertCost: { type: "number" },
+          deleteCost: { type: "number" },
+          substituteCost: { type: "number" },
+        },
+        required: ["a", "b"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "make_study_plan",
+      description: "Build a time-boxed study plan until an exam from what the learner has not finished. Give hoursLeft, or examAt as local time like 2026-12-12T09:00. The app shows the plan.",
+      parameters: {
+        type: "object",
+        properties: {
+          hoursLeft: { type: "number" },
+          examAt: { type: "string" },
+          subjects: { type: "array", items: { type: "string", enum: ALLOWED_SUBJECTS } },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "open_prep_notes",
+      description: "Open the Final submission prep notes (run steps, code tour, numbers, viva answers, traps) for a Sprint 2 course.",
+      parameters: {
+        type: "object",
+        properties: {
+          subject: { type: "string", enum: PREP_SUBJECT_IDS, description: "Optional. Defaults to the current course." },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "open_project_workspace",
+      description: "Open the Case #148 project workspace (DSA II minimum-cost string transformation).",
+      parameters: { type: "object", properties: {} },
+    },
+  },
 ];
 
 function scoreMatch(haystack, needle) {
@@ -535,6 +607,8 @@ function lookupReferences(query, kind = "all") {
   return cards.slice(0, 4);
 }
 
+const PREFERENCE_WORDS = /\b(dark|light|theme|night|mode|sound|sounds|mute|unmute|audio|volume|hearts?|lives|unlimited|brightness|appearance)\b/i;
+
 export async function executeMentorTool(
   name,
   rawArgs,
@@ -548,6 +622,9 @@ export async function executeMentorTool(
     pointToElement,
     clickUiControl,
     hasPendingNavigation = false,
+    subject = "",
+    viva = null,
+    userText = "",
   } = {}
 ) {
   const checked = validateToolCall(name, rawArgs, budget);
@@ -556,6 +633,10 @@ export async function executeMentorTool(
   }
 
   const args = checked.args;
+  // Preferences change only when the learner asked for that. A small model sometimes calls this by mistake.
+  if (name === "set_ui_preferences" && userText && !PREFERENCE_WORDS.test(userText)) {
+    return { result: { error: "The learner did not ask to change settings. Do not call this tool." }, actionChip: null, referenceCard: null, navigateFn: null };
+  }
   consumeBudget(name, budget);
 
   if (name === "navigate_tab") {
@@ -836,6 +917,125 @@ export async function executeMentorTool(
       result: { ok: true, generated: qs.length },
       actionChip: { id: `${name}-${Date.now()}`, label: `Launched ${qs.length}-question quiz`, kind: "quiz" },
       navigateFn: () => actions.playQuiz && actions.playQuiz(qs),
+    };
+  }
+
+  if (name === "mock_viva") {
+    if (!viva) return { result: { error: "Viva practice is unavailable right now." } };
+    const current = viva.get();
+    if (args.action === "stop") {
+      viva.set(null);
+      return {
+        result: { ok: true, stopped: true },
+        actionChip: { id: `${name}-${Date.now()}`, label: "Ended the mock viva", kind: "viva" },
+      };
+    }
+    if (args.action === "next" && current) {
+      const index = current.index + 1;
+      if (index >= current.items.length) {
+        viva.set(null);
+        return {
+          result: {
+            ok: true, finished: true, answered: current.items.length,
+            note: "Grade the last answer in 1-2 lines, then give a 2-line overall score and the one thing to fix.",
+          },
+          actionChip: { id: `${name}-${Date.now()}`, label: "Finished the mock viva", kind: "viva" },
+        };
+      }
+      const next = { ...current, index };
+      viva.set(next);
+      return {
+        result: {
+          ok: true, number: index + 1, of: current.items.length, question: next.items[index].q,
+          note: "The app shows this question card. First write 1-3 short lines grading the learner's last answer against the reference. Do not repeat the question.",
+        },
+        block: { type: "viva", number: index + 1, of: current.items.length, question: next.items[index].q, course: current.label },
+        actionChip: { id: `${name}-${Date.now()}`, label: `Viva question ${index + 1} of ${current.items.length}`, kind: "viva" },
+      };
+    }
+    const items = await buildVivaBank(subject, args.count);
+    if (!items.length) {
+      return { result: { error: "There are no viva questions for this course yet. Ask the learner a question yourself." } };
+    }
+    const label = subjectLabel || subject;
+    viva.set({ subject, label, index: 0, items });
+    return {
+      result: {
+        ok: true, number: 1, of: items.length, question: items[0].q,
+        note: "The app shows this question card. Reply with one short line inviting the learner to answer. Do not repeat the question.",
+      },
+      block: { type: "viva", number: 1, of: items.length, question: items[0].q, course: label },
+      actionChip: { id: `${name}-${Date.now()}`, label: `Started a ${items.length}-question viva`, kind: "viva" },
+    };
+  }
+
+  if (name === "trace_edit_distance") {
+    let trace;
+    try {
+      trace = traceEditDistance(args.a, args.b, { insert: args.insertCost, delete: args.deleteCost, substitute: args.substituteCost });
+    } catch (err) {
+      return { result: { error: err?.message || "Could not compute that." } };
+    }
+    const showTable = trace.a.length <= EDIT_LIMITS.tableMaxLen && trace.b.length <= EDIT_LIMITS.tableMaxLen;
+    return {
+      result: sanitizeToolOutput({
+        ok: true, a: trace.a, b: trace.b, costs: trace.costs, total: trace.total, edits: trace.script,
+        counts: trace.counts, explanation: explainTotal(trace), tableShownToLearner: showTable,
+      }),
+      block: {
+        type: "dp", a: trace.a, b: trace.b, costs: trace.costs, total: trace.total,
+        table: showTable ? trace.table : null, path: showTable ? trace.path : null,
+        edits: trace.edits.slice(0, 80), explain: explainTotal(trace),
+      },
+      actionChip: { id: `${name}-${Date.now()}`, label: `Traced edit distance (cost ${trace.total})`, kind: "dp" },
+    };
+  }
+
+  if (name === "make_study_plan") {
+    const ctx = actions.getPlanContext ? actions.getPlanContext() : null;
+    if (!ctx) return { result: { error: "Your progress is not available right now." } };
+    const plan = await buildStudyPlan({
+      examAt: args.examAt,
+      hoursLeft: args.hoursLeft,
+      subjects: args.subjects,
+      currentSubject: ctx.subject,
+      subjectLabels: ctx.subjectLabels,
+      progress: ctx,
+    });
+    if (!plan.ok) return { result: { error: plan.error } };
+    const study = plan.rows.filter((row) => !["sleep", "break", "exam"].includes(row.kind));
+    return {
+      result: sanitizeToolOutput({
+        ok: true, examAt: plan.examAt, minutesLeft: plan.minutesLeft, studyMinutes: plan.studyMinutes,
+        blocks: study.length, notPlanned: plan.notPlanned, firstBlocks: study.slice(0, 4).map((row) => `${row.time} ${row.label}`),
+      }),
+      block: {
+        type: "plan", examAt: plan.examAt, studyMinutes: plan.studyMinutes, minutesLeft: plan.minutesLeft,
+        notPlanned: plan.notPlanned, subjects: plan.subjects, rows: plan.rows.slice(0, 40),
+      },
+      actionChip: { id: `${name}-${Date.now()}`, label: `Built a ${Math.round(plan.studyMinutes / 60 * 10) / 10}h study plan`, kind: "plan" },
+    };
+  }
+
+  if (name === "open_prep_notes") {
+    const target = args.subject || (hasPrepNotes(subject) ? subject : "");
+    if (!target) {
+      return { result: { error: "Final submission prep notes exist for the Sprint 2 courses.", available: PREP_SUBJECT_IDS } };
+    }
+    return {
+      result: { ok: true, subject: target },
+      actionChip: { id: `${name}-${Date.now()}`, label: "Opened Final submission prep", kind: "ref" },
+      carryTo: target,
+      navigateFn: () => actions.openPrepNotes && actions.openPrepNotes(target),
+    };
+  }
+
+  if (name === "open_project_workspace") {
+    return {
+      result: { ok: true, project: "Case #148" },
+      actionChip: { id: `${name}-${Date.now()}`, label: "Opened Case #148 project workspace", kind: "code" },
+      carryTo: "s2_dsa2",
+      navigateFn: () => actions.openProjectWorkspace && actions.openProjectWorkspace(),
     };
   }
 
