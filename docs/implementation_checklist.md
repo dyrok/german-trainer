@@ -463,3 +463,66 @@
 - [x] Re-run checks on scratch copies: `triage_engine.py --test` 6/6, Streamlit `AppTest` passed, C++ `test_suite` 26/26, SEPM PERT/budget recompute
 - [x] Align the course: SEPM PERT range (31.25–36.75), AI approval tiers apply within 30 days, phone redaction listed as a next step
 - [x] Replace the stale `german-trainer-handoff/sprint2CasesCurriculum.js` with copies of the 4 live course files and rewrite `handoff.md` §2 as the real integration status
+
+---
+
+## Phase 76 — v10.2.0 Floating Companion, Studio, and Lesson Integration
+
+**Owner** `Floating companion, Studio, and lesson UI engineer`
+
+- [ ] Mount the shared transcript and composer in the floating companion and Studio. Wire **Ask AI Mentor why** to open the same thread with the quiz context and keep the current draft, answer, and lesson scroll position.
+- [ ] Keep the mobile launcher and labeled restore action clear of quiz feedback, **Got it**, the lesson header, navigation, and spotlight callouts. Reposition as protected areas change and provide an in-flow entry where neither edge has room.
+- [ ] Support safe-area bounded drag, edge snapping, a button to move sides, hide, and one-tap reopen. Fit the draggable sheet to the visible viewport through keyboard, browser chrome, and rotation changes. Provide expand, collapse, and return controls. Retain the anchored desktop companion and full Studio.
+- [ ] Verify mobile dialog focus and restoration, Escape/Back dismissal, accessible names and touch targets, and reduced motion. Keep the transcript scrollable and the composer reachable at narrow widths.
+
+## Phase 77 — Shared Browser Composer and Rust Gateway
+
+**Owner** `Shared browser composer and engine engineer`
+
+- [ ] Keep one subject-scoped transcript, draft, and pending turn per learner. Preserve text and the active attachment across surface changes and eligible recovery. Isolate account state and keep raw media out of persistent history, logs, and analytics.
+- [ ] Provide explicit browser dictation with editable insertion, stop, cancel, and lifecycle cleanup. Keep typing available on unsupported browsers or microphone failure, and keep read-aloud separate. Verify zero sends before explicit submission.
+- [ ] Accept one image by picker, with desktop paste/drop, preview, replacement, and removal. Re-encode to JPEG or PNG without source metadata at or below 600 KiB decoded. Preserve the draft on cancel or failure. Support image-only and combined turns and serialize media only with the current turn.
+- [ ] Wire Auto and gateway capability discovery. Send contextual quick asks independently of the draft and attachment. Preserve the exact failed turn for retry or edit, prevent duplicate submits and stale replies, and require the learner to tap **Send** after removing an unavailable image. Support **Stop response** and prevent retries from replaying completed actions.
+
+**Owner** `Rust gateway engineer`
+
+- [ ] Normalize legacy string content and canonical ordered text and image parts through the existing authenticated chat endpoint. Guard all learner text. Enforce the chat-specific 1 MiB body cap, existing 128 KiB text-only budget, and 600 KiB decoded cap for one validated JPEG or PNG on the final learner turn. Reject malformed, unsupported, historical, or mixed image/tool payloads before any provider call.
+- [ ] Advertise chat capabilities and route representative simple text, complex text, and attached-image turns to approved fast, reasoning, and vision models. Return the actual responding model, keep any fallback compatible with the turn, and surface a recoverable image failure when vision is unavailable. Preserve legacy text and JSON callers, enforce capabilities on authorized overrides, and keep media out of logs.
+- [ ] Preserve allowlisted app commands and validated tool continuations on compatible routes. Verify ordinary tutoring can still reach reasoning, tool calls stay paired with valid results, and images or image-derived text cannot grant app actions. Keep guarded input and provider output handling active on every route.
+
+## Phase 78 — Integrated Verification and Local Sign-off
+
+**Owners** `QA` and `product_manager_agent`
+
+- [ ] Pass `bun run build`, applicable Rust build and targeted gateway tests, and any configured typecheck for touched code. Record routing and validation evidence with a mocked provider, and record separate capability evidence for the configured vision model.
+- [ ] Run desktop and mobile browser checks for quiz overlap and **Got it**, drag/hide/reopen, focus return, cross-surface draft continuity, dictation grant/denial, image-only and combined sends, explicit retry, and app command continuation. Cover 320px and 390px mobile layouts and the desktop breakpoint.
+- [ ] Reproduce **Ask AI Mentor why** with a mocked reply beginning with the reported malformed `[tooldata untrusted="true"> … [/tooldata]` wrapper and internal lesson context. Verify the response scrubber removes the wrapper and its payload, and that the floating companion and Studio show the intact answer from its first word, preserving Markdown and references. Cover the corresponding well-formed wrapper and confirm valid app tool continuations and normal replies still work.
+- [ ] Verify on a physical iPhone in Safari and the installed PWA. Cover feedback visibility, keyboard and rotation, launcher/restore controls, microphone and photo picker, and returning to the same lesson state. Record device and browser evidence separately from WebKit emulation.
+- [ ] Review implementation diffs and evidence against Phases 76–78, close only verified items, and record remaining blockers for the v10.2.0 chat scope. Production release requires separate authorization.
+
+## Phase 79 — Learner Consent and Explicit Question Submission
+
+**Owner** `Shared composer and settings engineer`
+
+- [ ] Add the sharing switch to Mentor settings, off by default for each learner on each device and shared by the companion and Studio. Explain that course admins can review excerpts and lesson context for course improvement. Apply changes to future sends without resetting chat or backfilling older questions.
+- [ ] When sharing is enabled, offer a per-message skip before **Send**. Preserve that decision on retries of the same turn. Keep Mentor usable with sharing off or skipped.
+- [ ] Send explicit submission and consent fields and an opaque turn ID for the learner's final typed text or edited dictation. Reuse the turn ID on retries. Keep contextual quick asks, automatic actions, and tool continuations outside the audit path.
+
+## Phase 80 — Sanitized SQLite Notes and Admin Questions View
+
+**Owners** `Rust gateway engineer` and `Admin UI engineer`
+
+- [ ] After authentication, AI access, and prompt validation, capture one note per eligible accepted turn independently of inference. Deduplicate by opaque turn ID. Skip drafts, rejected prompts, unshared turns, requests without explicit fields, quick asks, tool continuations, and media-only sends. Leave chat usable if writing the note fails.
+- [ ] Redact personal information and secrets before truncating the final text to 500 characters. Drop empty or unsafe excerpts. Store only the sanitized excerpt, server timestamp, opaque deduplication key, and trusted catalog references for course and lesson or quiz when available. Exclude identity, raw prompts, media and derived media text, replies, and conversation history from stored notes and audit logs. Keep general telemetry free of question content.
+- [ ] Use a separate SQLite store. Prune expired notes on startup, periodically, and during writes. Expire notes after 90 days and keep at most the newest 5,000 rows with transactional insertion and pruning.
+- [ ] Expose paginated, newest-first results to authenticated admins with `Cache-Control: no-store`. Support course, lesson, and date filters. Verify the server rejects signed-out and non-admin access.
+- [ ] Add **Overview & UX → Questions** with plain-text excerpts, dates, lesson links where available, and mobile cards. Provide loading, error, empty, and no-results states. Keep notes within the internal UX and course improvement workflow.
+
+## Phase 81 — Audit Verification and v10.2.0 Sign-off
+
+**Owners** `QA` and `product_manager_agent`
+
+- [ ] Verify default-off behavior, learner isolation on a shared device, per-message skip, opt-out, typed and edited dictation sends, and zero capture for ineligible turns. Retry an accepted turn after a provider failure and confirm one stored excerpt.
+- [ ] Inspect stored rows and logs using fixtures with personal information, secrets, attachments, replies, and untrusted metadata. Confirm redaction and omissions, oldest-first eviction at 5,000 rows, and expiry at 90 days even without new writes.
+- [ ] Verify admin-only access, paging, course, lesson, and date filters, mobile readability, and navigation to the matching lesson. Demonstrate that a reviewer can use recurring excerpts to propose a specific course content improvement.
+- [ ] Pass the frontend build and targeted gateway checks for the audit. Review evidence for Phases 76–81 together, including the reply wrapper regression gate, and close only verified items for v10.2.0. Record any outstanding release blockers.
