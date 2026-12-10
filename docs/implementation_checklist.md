@@ -538,3 +538,11 @@
 - [x] Add `src/data/projects/dsa2StringTransformProject.js` (2026-12-10 snapshot of the case-study code) with 7 missions, and `scripts/check-project-missions.mjs`, which proves every starter fails its goal and the real code passes it (89 checks).
 - [x] Wire the workspace as lesson `s2-dsa2-project` in S2 DSA II Unit 4 and as a **Project workspace** tile on the S2 DSA II practice hub; verified in Chromium at 1440×900 and 390×844 (tour cleared at 26/26; mission 3 starter reports 12 passed / 14 failed).
 - [ ] Re-sync the snapshot and missions after the case-study folder's beginner-style rewrite, if the learner wants the workspace to show the new code.
+
+## Phase 83 — v10.2.1 Sprint 2 final submission prep notes
+
+**Owner** `Orchestrator` (notes written by the case-study folder agent from the final beginner-style code)
+
+- [x] Add `src/data/sprint2/prep/{s2_sepm,s2_ml,s2_ai,s2_dsa2}.json` (run steps, code tour, numbers with their source file, viva Q&A, traps), copied from the final project folder with local paths shortened to `~/`.
+- [x] Add `S2PrepNotes.jsx` and a **Final submission prep** tile on each S2 practice hub; verified in Chromium at 1440×900 and 390×844 for all four subjects (no horizontal overflow).
+- [ ] The S2 lessons, quizzes and the Case #148 workspace still describe the pre-rewrite code and numbers (for example ML odds ratio 4.06, now 10.58 for last success vs failure); re-sync them if the learner asks.

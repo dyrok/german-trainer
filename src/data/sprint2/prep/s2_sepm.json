@@ -1,0 +1,292 @@
+{
+  "subject": "s2_sepm",
+  "title": "SEPM · PetPal 5-Clinic Vet App (#64)",
+  "howToRun": [
+    {
+      "step": "qlmanage -p ~/code/final-sem3-sprint2/sepm-petpal/report.docx",
+      "expect": "A Quick Look window shows the report. This is only for reading it. Quick Look does not show true page breaks or all table borders. There is no code and no app to run."
+    },
+    {
+      "step": "Open report.docx in Microsoft Word (on a computer that has Word) before you submit it",
+      "expect": "About 26 pages, with 13 figures. Page count was only estimated, so flip through every page and check no table or diagram is cut badly."
+    }
+  ],
+  "codeTour": [],
+  "numbers": [
+    {
+      "value": "87 person-days",
+      "meaning": "Core effort: 14 + 18 + 9 + 10 + 16 + 14 + 6",
+      "source": "problem-statement.md; report.docx Table 20"
+    },
+    {
+      "value": "142 person-days",
+      "meaning": "Core plus the 55 person-day pet-food store",
+      "source": "problem-statement.md; report.docx Table 20"
+    },
+    {
+      "value": "₹2,61,000 and ₹4,26,000",
+      "meaning": "Labour at ₹3,000 per person-day, without and with the store",
+      "source": "report.docx Table 20"
+    },
+    {
+      "value": "63.2%",
+      "meaning": "Extra effort the store adds (55 / 87)",
+      "source": "report.docx 5.1"
+    },
+    {
+      "value": "₹4,64,000 and ₹85,000",
+      "meaning": "Other costs that I assumed: core, and extra for the store. Not quotes.",
+      "source": "report.docx Table 21"
+    },
+    {
+      "value": "₹7,25,000",
+      "meaning": "Core plan with all costs. ₹75,000 (9.4%) under the ₹8 lakh cap.",
+      "source": "report.docx Table 22"
+    },
+    {
+      "value": "₹9,75,000",
+      "meaning": "Store plan with all costs. ₹1,75,000 (21.9%) over the cap.",
+      "source": "report.docx Table 22"
+    },
+    {
+      "value": "₹3,74,000 and ₹5,39,000",
+      "meaning": "Store plan breaks the cap only if other costs pass ₹3,74,000. Core fits while they are below ₹5,39,000.",
+      "source": "report.docx 5.4"
+    },
+    {
+      "value": "34 working days",
+      "meaning": "Critical path A-B-E-F-G = 7 + 9 + 8 + 7 + 3. The other two paths take 31.",
+      "source": "report.docx 4.3"
+    },
+    {
+      "value": "3 days",
+      "meaning": "Float of reminders (C) and payments (D)",
+      "source": "report.docx Table 17"
+    },
+    {
+      "value": "variance 1.889, sigma 1.374",
+      "meaning": "Spread of the critical path",
+      "source": "report.docx 4.3"
+    },
+    {
+      "value": "31.25 to 36.75 days",
+      "meaning": "34 plus or minus 2 sigma, about 95%",
+      "source": "report.docx 4.3"
+    },
+    {
+      "value": "29 / 24 / 18 / 16 = 87",
+      "meaning": "Person-days for Dev-1, Dev-2, Dev-3, QA-1. Capacity 4 x 34 = 136, load 64%.",
+      "source": "report.docx Table 19"
+    },
+    {
+      "value": "about 55.5 days",
+      "meaning": "Pro-rata time with the store (142 / 87 x 34), roughly 4 weeks late",
+      "source": "report.docx Table 31"
+    },
+    {
+      "value": "46% to 80%",
+      "meaning": "Boosters on time: today, and target within 6 months",
+      "source": "problem-statement.md"
+    },
+    {
+      "value": "8.53 months",
+      "meaning": "Revenue payback: 7,25,000 / 10,20,000 x 12. About 11.5 months if the rate climbs over 6 months.",
+      "source": "report.docx 1.3"
+    },
+    {
+      "value": "15.7 months",
+      "meaning": "Payback if a visit earned only ₹650, the example fee on the mock-ups, instead of the assumed ₹1,200",
+      "source": "report.docx 1.3"
+    },
+    {
+      "value": "₹10,20,000 a year",
+      "meaning": "Extra revenue at 80%, using my assumed 2,500 pets and ₹1,200 a visit",
+      "source": "report.docx Table 4"
+    },
+    {
+      "value": "12 FRs: 8 Must, 3 Should, 1 Could",
+      "meaning": "Functional requirements. FR-10 refunds is the Could.",
+      "source": "report.docx Table 8"
+    },
+    {
+      "value": "8 NFRs: 5 Must, 3 Should",
+      "meaning": "Privacy, reminder reliability, usability, speed, uptime",
+      "source": "report.docx Table 10"
+    },
+    {
+      "value": "18 test cases",
+      "meaning": "Planned only. None has been run.",
+      "source": "report.docx Table 27"
+    },
+    {
+      "value": "1 to 360 months; 21 to 1,095 days",
+      "meaning": "Valid pet age and booster interval",
+      "source": "report.docx 6.2 and 6.3"
+    },
+    {
+      "value": "4 conditions, 4 actions, 8 rules",
+      "meaning": "Reminder decision table",
+      "source": "report.docx Table 26"
+    },
+    {
+      "value": "14 defects (13 + 1)",
+      "meaning": "Invented sample log: 3 High, 5 Medium, 6 Low",
+      "source": "report.docx Table 28"
+    },
+    {
+      "value": "DRE 92.86%",
+      "meaning": "13 / (13 + 1) x 100, on the sample log",
+      "source": "report.docx 6.8"
+    },
+    {
+      "value": "2.15 per KLOC, 1.17 per FR",
+      "meaning": "Defect density: 14 / 6.5 KLOC (assumed size) and 14 / 12. Reminders highest at 3.33 per KLOC.",
+      "source": "report.docx Table 29"
+    },
+    {
+      "value": "R-01 20, R-02 15, R-03 12",
+      "meaning": "Top three exposures (probability x impact). R-04 also scores 12.",
+      "source": "report.docx Table 30"
+    },
+    {
+      "value": "10 min, 4 h, 20 min",
+      "meaning": "Slot hold, notice to move or get a refund, no-show limit",
+      "source": "report.docx Table 12"
+    },
+    {
+      "value": "T-14, T-3, T-0, T+7",
+      "meaning": "Reminder days around the due date, sent at 09:00 IST",
+      "source": "report.docx FR-07"
+    }
+  ],
+  "viva": [
+    {
+      "q": "What problem does PetPal solve?",
+      "a": "Five clinics use paper vaccine files and phone bookings. Only 46% of pets get boosters on time. The target is 80% in 6 months."
+    },
+    {
+      "q": "Did you build the app?",
+      "a": "No. This case asks for requirements, design, planning, testing and risk work. The screens are mock-ups, the tests are planned and the defect log is a made-up sample."
+    },
+    {
+      "q": "How did you gather requirements?",
+      "a": "It is a case study, so I did not visit a clinic. I describe how I would use document analysis and a half-day workshop, and I worked out the needs from the case."
+    },
+    {
+      "q": "Difference between a functional and a non-functional requirement?",
+      "a": "A functional one says what the system does, like booking a slot. A non-functional one says how well, with a number, like 95% of calls within 1.5 s."
+    },
+    {
+      "q": "What is MoSCoW and why is refunds only a Could?",
+      "a": "Must, Should, Could, Won't. Phase 1 can still run if the desk refunds by hand, so automatic refunds are a Could. Clinical notes and the store are Won't."
+    },
+    {
+      "q": "What is a traceability matrix?",
+      "a": "A table linking each FR to its work package, design and test cases. It shows nothing is missed or left untested."
+    },
+    {
+      "q": "Why is 'Check free slots' include and 'Pay booking fee' extend?",
+      "a": "Include always happens: every booking checks slots. Extend is optional: the owner may pay at the clinic instead."
+    },
+    {
+      "q": "Walk me through the sequence diagram.",
+      "a": "The owner picks branch, pet and date, then a slot. The slot is held 10 minutes. Payment is optional, then Confirmed and an event is published. Later the 09:00 job sends the WhatsApp reminder, retries, falls back to SMS, and the owner taps the link."
+    },
+    {
+      "q": "What are the appointment states?",
+      "a": "Requested, Confirmed, CheckedIn, Completed, Cancelled, NoShow. A walk-in or phone booking goes straight to Confirmed."
+    },
+    {
+      "q": "Explain cohesion and coupling in your design.",
+      "a": "Cohesion: each module has one job. Coupling: how much one depends on another. BookingService publishes events, and ReminderJob and DashboardProjection listen. They never call each other."
+    },
+    {
+      "q": "Is that coupling completely gone?",
+      "a": "No. Both listeners depend on the fields inside an event. If those fields change, both need an update."
+    },
+    {
+      "q": "How do you stop clinical notes entering PetPal?",
+      "a": "No clinical columns, only a read-only ehrRefId. The API rejects a clinicalNotes field (TC-18), and the Chief Vet reviews the screens and database design."
+    },
+    {
+      "q": "Which process model are you using?",
+      "a": "Incremental: records first, then booking and reminders, then payments and the dashboard. There is a booking demo at M2 and one full system test after."
+    },
+    {
+      "q": "How did you find the critical path?",
+      "a": "Forward pass for earliest times, backward pass for latest times. Activities with zero float are critical: A, B, E, F, G, 34 days."
+    },
+    {
+      "q": "Reminders slip by 2 days. Does the launch move? And by 4 days?",
+      "a": "2 days: no, it has 3 days of float. 4 days: yes, by 1 day, to day 35."
+    },
+    {
+      "q": "How did you get Te, sigma and the range?",
+      "a": "Te = (O + 4M + P) / 6. Sigma = (P - O) / 6. I add the variances on the critical path (1.889), take the root (1.374), then 34 plus or minus 2 sigma."
+    },
+    {
+      "q": "142 person-days is only ₹4.26 lakh. Why do you say the budget is exceeded?",
+      "a": "On labour alone it is not. The overrun appears only with my assumed other costs: ₹5,49,000 plus ₹4,26,000 is ₹9,75,000, which is ₹1,75,000 over."
+    },
+    {
+      "q": "What if your cost assumptions are wrong?",
+      "a": "The store plan breaks the cap only if other costs pass ₹3,74,000. On a real project I would replace my figures with quotes."
+    },
+    {
+      "q": "Why is the store scope creep, and what does it hurt?",
+      "a": "It was never discussed with the team. It adds 55 days: over budget, about 4 weeks late, and testing falls from 16% to 10% of effort if it is not increased."
+    },
+    {
+      "q": "What are the six steps of change control?",
+      "a": "Capture, understand the reason, analyse impact, decide, update the plan, implement and verify. I recommend deferring the store to Phase 2; the partner still has to sign."
+    },
+    {
+      "q": "BVA versus equivalence classes?",
+      "a": "Equivalence classes: one value from each group that behaves the same. BVA: values at the edges, min-1, min, min+1, nominal, max-1, max, max+1."
+    },
+    {
+      "q": "Explain your decision table.",
+      "a": "Four conditions: days to due, booked or done, opted in, sent in last 24 hours. A message goes only on a trigger day, for an opted-in, unbooked pet with nothing sent yet."
+    },
+    {
+      "q": "What are DRE and defect density?",
+      "a": "DRE is the share of defects caught before release: 13 of 14, 92.86%. Density is defects over size: 14 / 6.5 KLOC = 2.15, or 14 / 12 = 1.17 per FR."
+    },
+    {
+      "q": "What does RMMM mean?",
+      "a": "Mitigation stops the risk happening. Monitoring watches for signs. Management is what I do if it happens."
+    },
+    {
+      "q": "R-03 and R-04 both score 12. Why is R-03 third?",
+      "a": "It hurts the booster goal directly. R-04 hurts slot accuracy."
+    },
+    {
+      "q": "What is wrong with your 8.53 month payback?",
+      "a": "It uses revenue, not profit, and assumes 80% from month one. A 6-month climb gives half the gain on average, so it is nearer 11.5 months."
+    },
+    {
+      "q": "Verification versus validation?",
+      "a": "Verification: are we building it right (reviews, unit tests). Validation: did we build the right thing (black-box tests, user trials)."
+    },
+    {
+      "q": "Your screen shows ₹650 but you use ₹1,200. Which is right?",
+      "a": "Neither is given by the case. ₹650 is an example on the screen and ₹1,200 is my assumption for payback. At ₹650, payback is about 15.7 months."
+    },
+    {
+      "q": "Your reminder days are 14, 3, 0 and +7. Why does the screen say 'due in 5 days'?",
+      "a": "It is the app's countdown on the reminder card, not a send day. The messages go only on the four trigger days."
+    }
+  ],
+  "traps": [
+    "Saying the tests passed or the app works. Right answer: nothing has been built or run; these are plans and a sample defect log.",
+    "Saying the budget is exceeded on labour. It is not: ₹4,26,000 is under ₹8 lakh. The ₹1,75,000 overrun needs the assumed other costs.",
+    "Calling the ₹4,64,000 other costs given data. They are my assumptions. So are 2,500 pets, ₹1,200 a visit, 6.5 KLOC and the 62% call target.",
+    "Calling payback profit. It is revenue-based.",
+    "Saying the 80% target is guaranteed. It depends on owners acting on reminders; it is measured, not promised.",
+    "Saying 55.5 days comes from PERT. It is a simple pro-rata estimate, not a new network.",
+    "Confusing person-days with calendar days: 87 person-days of work fits in 34 working days because several people work in parallel.",
+    "Saying 'Due in 5 days' in the mock-up is a reminder day. It is only a status shown in the app; messages go at T-14, T-3, T-0 and T+7.",
+    "Saying the DRE of 92.86% was achieved. It is calculated from the invented sample, and real DRE needs defects found after release.",
+    "Saying coupling is zero. The listeners still depend on the event fields."
+  ]
+}

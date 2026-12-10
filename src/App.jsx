@@ -6,7 +6,7 @@ import {
   ChevronRight, ChevronLeft, Hash, Calendar, Clock, Users, MessageSquare, Smile,
   GraduationCap, User, CheckSquare, FileText, Languages, ArrowLeftRight,
   RotateCcw, Pencil, ClipboardPaste, Loader2, AlertCircle, BookOpen,
-  Shuffle, Search, Trash2, RefreshCw, ListChecks, Layers, Moon, Sun,
+  Shuffle, Search, Trash2, RefreshCw, ListChecks, ClipboardCheck, Layers, Moon, Sun,
   Lightbulb, Send, Cpu, Atom, ChevronDown, Wand2, MessageCircle, Code,
   Download, Upload, Database, HelpCircle, Binary, Play, BookText,
   LineChart, Calculator, Crown, Compass, Flame, Heart, Infinity as InfinityIcon,
@@ -56,6 +56,7 @@ const CppLabWorkbench = lazy(() =>
 );
 const CodingPracticeArena = lazy(() => import("./components/practice/CodingPracticeArena.jsx"));
 const ProjectWorkspace = lazy(() => import("./components/practice/ProjectWorkspace.jsx"));
+const S2PrepNotes = lazy(() => import("./components/duolingo/S2PrepNotes.jsx"));
 const DuoOnboarding = lazy(() =>
   import("./components/duolingo/DuoOnboarding.jsx").then((m) => ({ default: m.DuoOnboarding }))
 );
@@ -3302,6 +3303,7 @@ function AppInner() {
     else if (subview === "s2_sepmmcq") { title = "S2 · SEPM PetPal (#64) Viva Quiz"; content = <Exam make={() => makeS2SepmQuiz(15)} subjectLabel="S2 · SEPM" onAddMissed={addMissed} onGame={gameEvent} />; }
     else if (subview === "s2_mlmcq") { title = "S2 · ML Campaign Predictor (#32) Viva Quiz"; content = <Exam make={() => makeS2MlQuiz(15)} subjectLabel="S2 · ML" onAddMissed={addMissed} onGame={gameEvent} />; }
     else if (subview === "s2_aimcq") { title = "S2 · AI Refund Triage (#181) Viva Quiz"; content = <Exam make={() => makeS2AiQuiz(15)} subjectLabel="S2 · AI" onAddMissed={addMissed} onGame={gameEvent} />; }
+    else if (subview === "s2prep" && S2_QUIZ_KEYS[subject]) { title = "Final submission prep"; content = <Suspense fallback={LazyFallback}><S2PrepNotes subject={subject} /></Suspense>; }
     else if (subview === "s2_dsa2project") { title = "Case #148 project workspace"; content = <Suspense fallback={LazyFallback}><ProjectWorkspace projectId="dsa2-string-transform" onAskAI={handleAskAI} /></Suspense>; }
     else if (subview === "s2_dsa2mcq") { title = "S2 · DSA II String Transform (#148) Viva Quiz"; content = <Exam make={() => makeS2Dsa2Quiz(15)} subjectLabel="S2 · DSA II" onAddMissed={addMissed} onGame={gameEvent} />; }
     else if (subview === "lrumcq") { title = "LRU Cache Project Viva Quiz"; content = <Exam make={() => makeLruQuiz(15)} subjectLabel="LRU Cache Project" onAddMissed={addMissed} onGame={gameEvent} />; }
@@ -4139,6 +4141,14 @@ function AppInner() {
                       icon={ListChecks}
                       onClick={() => setSubview(subject + "mcq")}
                     />
+                    {S2_QUIZ_KEYS[subject] && (
+                      <Tile
+                        label="Final submission prep"
+                        sub="Run steps, code tour, numbers, viva Q&A"
+                        icon={ClipboardCheck}
+                        onClick={() => setSubview("s2prep")}
+                      />
+                    )}
                     {subject === "s2_dsa2" && (
                       <Tile
                         label="Project workspace"

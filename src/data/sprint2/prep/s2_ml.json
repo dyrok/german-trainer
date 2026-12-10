@@ -1,0 +1,256 @@
+{
+  "subject": "s2_ml",
+  "title": "ML · Campaign Response Predictor (#32)",
+  "howToRun": [
+    {
+      "step": "cd ~/code/final-sem3-sprint2/ml-campaign-response",
+      "expect": "You are in the project folder. It has src/, report.docx and a hidden .venv."
+    },
+    {
+      "step": "python3 -m venv .venv && .venv/bin/pip install -r src/requirements.txt",
+      "expect": "Only needed if .venv is missing. A fresh install needs internet and ends with 'Successfully installed ... streamlit-1.68.0 ...'. If .venv is already there you only see 'Requirement already satisfied' lines."
+    },
+    {
+      "step": ".venv/bin/python src/train_model.py",
+      "expect": "Takes about 2 seconds. First line: 'Rows: 4521 | yes: 521 | train: 3616 with 417 yes | test: 905 with 104 yes | never contacted: 3705'. Then the model table (Logistic regression 0.8873 0.5333 0.1538 0.2388 0.7367), the gains table, 'Model top list 272 62.0 17400.0', and last: 'Saved model.pkl, the CSV tables and the charts in src/'."
+    },
+    {
+      "step": ".venv/bin/streamlit run src/app.py --server.showEmailPrompt false --browser.gatherUsageStats false",
+      "expect": "Terminal shows 'Local URL: http://localhost:8501' and the browser opens it. Likely buyer sample: 86.2%, odds 6.26 : 1, log-odds 1.83, TARGET. Click 'Sample: unlikely buyer': 1.1%, SKIP. Second tab at budget 13600: Calls 272 of 905, Buyers 62 of 104, ₹17,400 with the model, ₹2,029 at random. Stop with Ctrl+C."
+    }
+  ],
+  "codeTour": [
+    {
+      "file": "src/bank.csv",
+      "what": "UCI Bank Marketing data: 4,521 customers, 17 columns, separated by ;",
+      "explainLikeThis": "Real data from a Portuguese bank's phone campaigns. The last column y says if the customer took a term deposit."
+    },
+    {
+      "file": "src/train_model.py : main (top part)",
+      "what": "Loads the data, makes the contacted-before flag, picks 14 inputs, splits 80/20.",
+      "explainLikeThis": "I drop call length because I only know it after the call. pdays = -1 means never contacted, so I turn it into a yes/no. stratify=y keeps 11.5% yes in both parts, and random_state=42 gives the same split every run."
+    },
+    {
+      "file": "src/train_model.py : make_model",
+      "what": "Pipeline: scale the 5 number columns, one-hot the 9 word columns, then the classifier.",
+      "explainLikeThis": "The pipeline learns the scaling from the training rows only, so the test rows stay unseen. The app uses the same saved pipeline, so inputs are prepared the same way."
+    },
+    {
+      "file": "src/train_model.py : evaluate",
+      "what": "5-fold cross-validation on training rows, then accuracy, precision, recall, F1 and ROC AUC on test rows.",
+      "explainLikeThis": "I compare logistic regression with a decision tree and with always saying no."
+    },
+    {
+      "file": "src/train_model.py : part 2 in main",
+      "what": "Reads the weights and prints three odds ratios.",
+      "explainLikeThis": "Every category has its own column, so to compare A with B I take e to the power (weight A minus weight B)."
+    },
+    {
+      "file": "src/train_model.py : gains_table",
+      "what": "Sorts test customers by score and counts buyers in each tenth.",
+      "explainLikeThis": "Lift is the slice's yes rate divided by the average. Gain is the share of all buyers reached so far."
+    },
+    {
+      "file": "src/train_model.py : parts 4 and 5 in main",
+      "what": "Builds the 272-person target list with care rules, compares plans, checks fairness by group.",
+      "explainLikeThis": "13,600 rupees at 50 per call is 272 calls. First I remove defaulters and anyone past 3 calls, then I take the best scores."
+    },
+    {
+      "file": "src/train_model.py : ab_group_size",
+      "what": "Standard sample size for comparing two rates (95% confidence, 80% power).",
+      "explainLikeThis": "1.96 is for 95% confidence and 0.84 is for 80% power. The smaller the gap between the two groups, the more calls I need."
+    },
+    {
+      "file": "src/train_model.py : make_charts",
+      "what": "Saves response_rates.png, gains_chart.png and lift_chart.png.",
+      "explainLikeThis": "The gains chart says how far down the list to go. The lift chart says which slices still make money."
+    },
+    {
+      "file": "src/app.py : score_tab and score_pushes",
+      "what": "Customer form, chance, odds, log-odds, TARGET or SKIP, and how much each input pushed the score.",
+      "explainLikeThis": "Starting value plus all the pushes equals the log-odds. SKIP if below 10%, or a 4th call, or credit in default."
+    },
+    {
+      "file": "src/app.py : budget_tab",
+      "what": "Gains table, two charts and a budget slider.",
+      "explainLikeThis": "Budget divided by 50 is the number of calls. It takes that many from the top of the ranked test list and compares with random calling."
+    }
+  ],
+  "numbers": [
+    {
+      "value": "4,521 rows; 521 yes (11.52%)",
+      "meaning": "Size of the data and how rare a yes is",
+      "source": "src/bank.csv, train_model.py output"
+    },
+    {
+      "value": "3,616 train / 905 test (104 buyers)",
+      "meaning": "Stratified 80/20 split, random_state 42",
+      "source": "train_model.py output"
+    },
+    {
+      "value": "Accuracy 88.73% vs 88.51% for always-no",
+      "meaning": "Accuracy hardly separates the model from a useless rule",
+      "source": "src/model_scores.csv"
+    },
+    {
+      "value": "Precision 53.3%, recall 15.4%, F1 0.239",
+      "meaning": "At the usual 50% cut-off (30 calls, 16 buyers)",
+      "source": "src/model_scores.csv, src/call_plans.csv"
+    },
+    {
+      "value": "ROC AUC 0.737 (test), 0.723 (5 folds)",
+      "meaning": "How well it ranks buyers above non-buyers",
+      "source": "src/model_scores.csv"
+    },
+    {
+      "value": "CV F1 0.240 ± 0.069",
+      "meaning": "F1 over 5 folds of the training rows",
+      "source": "src/model_scores.csv"
+    },
+    {
+      "value": "Decision tree AUC 0.683",
+      "meaning": "The other simple model ranks worse",
+      "source": "src/model_scores.csv"
+    },
+    {
+      "value": "Intercept -0.586",
+      "meaning": "Starting log-odds before any input is added",
+      "source": "train_model.py output"
+    },
+    {
+      "value": "10.58×",
+      "meaning": "Odds of yes, last campaign success against failure",
+      "source": "train_model.py output"
+    },
+    {
+      "value": "0.80×",
+      "meaning": "Odds with a housing loan against without",
+      "source": "train_model.py output"
+    },
+    {
+      "value": "0.37×",
+      "meaning": "Odds with unknown contact type against mobile",
+      "source": "train_model.py output"
+    },
+    {
+      "value": "Top 10%: 33 of 91 buy, lift 3.16",
+      "meaning": "Best tenth of the ranked list",
+      "source": "src/gains_table.csv"
+    },
+    {
+      "value": "Top 30%: 62 of 104 buyers (59.6%)",
+      "meaning": "What 272 calls reach",
+      "source": "src/gains_table.csv"
+    },
+    {
+      "value": "10%",
+      "meaning": "Break-even response rate = 50 / 500",
+      "source": "assumption: ₹50 per call, ₹500 per yes"
+    },
+    {
+      "value": "₹17,400 vs ₹2,029",
+      "meaning": "Profit of top 272 by model against 272 at random",
+      "source": "src/call_plans.csv"
+    },
+    {
+      "value": "12.2%",
+      "meaning": "Lowest score on the top 272 list",
+      "source": "train_model.py output"
+    },
+    {
+      "value": "57 buyers, ₹14,900",
+      "meaning": "Top list after the care rules (₹2,500 less)",
+      "source": "src/call_plans.csv"
+    },
+    {
+      "value": "203 removed (7 default, 196 over 3 calls)",
+      "meaning": "Test customers blocked by the care rules",
+      "source": "train_model.py output"
+    },
+    {
+      "value": "174 calls per group (584 if only 1.5× random)",
+      "meaning": "A/B test size; 348 calls = ₹17,400 in total",
+      "source": "src/ab_test.csv"
+    },
+    {
+      "value": "Primary education: 18.5% called, 10.8% said yes; secondary: 28.1% called, 9.3% said yes",
+      "meaning": "Fairness gap worth watching",
+      "source": "src/fairness.csv"
+    }
+  ],
+  "viva": [
+    {
+      "q": "Why logistic regression?",
+      "a": "The answer is yes or no and I need a probability to rank people. It gives one weight per trait, so I can explain it. It also ranked better than the tree (AUC 0.737 vs 0.683)."
+    },
+    {
+      "q": "Why not linear regression?",
+      "a": "It can give values below 0 or above 1, which are not probabilities."
+    },
+    {
+      "q": "What are odds and log-odds?",
+      "a": "Odds = p / (1 - p). Log-odds is the natural log of odds. The model adds weights in log-odds, then the S-curve turns the total into p = 1 / (1 + e^-z)."
+    },
+    {
+      "q": "What does a weight mean?",
+      "a": "Adding w to the log-odds multiplies the odds by e^w. To compare two categories I use e^(wA - wB)."
+    },
+    {
+      "q": "Why did you drop duration?",
+      "a": "It is only known after the call. Using it is leakage: great test scores, useless before calling. Yes calls ran 442 seconds (median) against 167 for no."
+    },
+    {
+      "q": "Why one-hot encoding?",
+      "a": "Jobs and months have no true order. Numbering them 1, 2, 3 would invent one."
+    },
+    {
+      "q": "Why scale the numbers?",
+      "a": "Balance is in thousands and previous is in units. Scaling puts them on a similar footing, which helps the solver and the default penalty treat them fairly."
+    },
+    {
+      "q": "Is there any regularisation?",
+      "a": "Yes. scikit-learn's LogisticRegression uses an L2 penalty by default (C = 1), which pulls weights slightly towards zero."
+    },
+    {
+      "q": "Why is accuracy a bad measure here?",
+      "a": "Only 11.5% say yes, so always saying no is 88.5% accurate and earns nothing. Ranking and profit matter."
+    },
+    {
+      "q": "What is the difference between a gains chart and a lift chart?",
+      "a": "Gains: share of all buyers reached against share of customers called. Lift: each slice's yes rate divided by the average."
+    },
+    {
+      "q": "Why call the top 30%?",
+      "a": "The first three slices are above or at a profit. The fourth only breaks even and later ones lose money. 272 calls also fits the ₹13,600 budget."
+    },
+    {
+      "q": "Why not class_weight='balanced'?",
+      "a": "It pushes the probabilities up, so they stop being real chances and the 10% break-even would no longer apply. I keep real probabilities and move the cut-off."
+    },
+    {
+      "q": "What assumptions does the model make?",
+      "a": "Straight-line link to log-odds, independent rows, inputs not repeating each other, two outcomes, enough yes cases. The third is partly broken: contacted-before, previous and poutcome overlap."
+    },
+    {
+      "q": "How would you prove it works in real life?",
+      "a": "A/B test: split consenting customers at random, call the model's top scores in one arm and random people in the other, at least 174 calls each, then compare yes rates."
+    },
+    {
+      "q": "What does stratify=y do?",
+      "a": "It keeps the same share of yes answers in the training and test parts."
+    }
+  ],
+  "traps": [
+    "'e^1.40 = 4.06, so past success makes odds 4 times higher than failure.' Wrong. Failure has its own weight (-0.96). Compare the two: e^(1.40 - (-0.96)) = 10.6. The old documents quoted 4.06×, 0.73× and 0.46×; do not use those.",
+    "'88.73% accuracy means a good model.' No. Always saying no gets 88.51%.",
+    "Ticking 'credit in default = yes' RAISES the score (86.2% to 89.8% on the likely sample). Only 76 of 4,521 customers are in default, so that weight is shaky. The care rule blocks them whatever the score says.",
+    "The starting value -0.586 is not the average customer's score. Every category adds a weight on top of it. For comparison, the overall yes rate of 11.5% is a log-odds of -2.04, and the middle customer scores about -2.36.",
+    "These are patterns, not causes. A housing loan going with fewer yes answers does not mean the loan causes the no.",
+    "The profit figures come from old test customers, not a live campaign. Only the A/B test can show real extra sales.",
+    "'Call number in this campaign' includes the last call in the data. In real use it means the call you are about to make.",
+    "The A/B test needs 348 calls (₹17,400), which is more than one ₹13,600 budget. Say you would spread it over two campaigns.",
+    "The brief says no code and offers a credit card. Answer: the faculty update asked for a working model and app, so you used real term-deposit data. The method is the same.",
+    "The cost ₹50 and profit ₹500 are assumed round figures, not from the data. The break-even rate changes if they change.",
+    "The test set has only 104 buyers, so single slices are noisy (the 7th tenth beats the 6th)."
+  ]
+}
