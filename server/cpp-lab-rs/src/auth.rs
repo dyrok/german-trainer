@@ -750,6 +750,7 @@ pub async fn auth_me_handler(
             "nimConfigured": nim_configured,
             "defaultModel": ai.cfg.default_model,
             "models": verified_nim_models(),
+            "capabilities": ai.chat_capabilities(false),
         }));
     };
 
@@ -765,6 +766,7 @@ pub async fn auth_me_handler(
         "nimConfigured": nim_configured,
         "defaultModel": ai.cfg.default_model,
         "models": verified_nim_models(),
+        "capabilities": ai.chat_capabilities(ai_authorized),
     }))
 }
 

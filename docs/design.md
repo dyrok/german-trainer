@@ -300,3 +300,42 @@ A clean, geometric SVG companion owl-bot with code-bracket wing motifs and 5 dis
   - Designed three semantic-token SVG animations matching the live C++17 Weighted Edit Distance exercises: `AnimWeightedFlip` (showing `(1,1,1)` vs `(1,1,5)` flipping `"cat" -> "cut"`), `AnimTwoRowSwap` (showing `prevRow`/`currRow` pointer O(1) swaps + asymmetric weight flip), and `AnimReplayCursor` (showing `working` string cursor staying put on `DELETE` vs stepping on `INSERT`).
 - **Focused Chunk Splitting (`vite.config.js`)**:
   - Isolated all Sprint 2 curriculum modules inside a lazy-loaded `data-sprint2` Rollup chunk so initial DSA/Core bundles remain unaffected.
+
+---
+
+## Mentor chat upgrade — Mobile conversation and shared composer (`ui_agent`)
+
+This addendum defines the chat layout for `MentorCompanion` and `MentorStudio`. Both surfaces show the same conversation for the active subject and share a composer and draft. Keep the existing Mentor personas, lesson context, reference cards, and learning actions within the conversation.
+
+### Mobile layout and desktop continuity
+
+- **While studying:** Use a 44–48px avatar launcher that snaps to either screen edge. Support dragging the launcher within safe viewport bounds and provide **Move to other side** and **Hide launcher** in an accessible menu. Treat the lesson header, quiz feedback (including **Got it**), dock, and spotlight callout as protected areas. Relocate the launcher when those areas change. If neither edge has room, use an in-flow **Mentor** action. Hiding the launcher preserves a compact, labeled **Mentor** restore action under the same placement rules. **Ask AI Mentor why** opens the conversation directly from feedback.
+- **While chatting:** Below the existing `lg` breakpoint (1024px), open the companion as a full-width bottom sheet. Open at roughly 72% of the visible height with an expanded stop that fills the safe viewport. Drag by a dedicated grip and provide **Expand** / **Collapse** controls for the same stops. Keep **Back to lesson** in the header at both heights. Preserve lesson scroll and state under the sheet. If Mentor points at the lesson, collapse to the launcher so the highlighted control is usable.
+- **While typing:** Use a header, one scrolling thread, and a pinned composer. Fit the sheet to the visible viewport as the keyboard and Safari chrome move. Use `--safe-top` at the expanded stop and respect the bottom and side safe areas without adding keyboard clearance twice. Enter a short-height layout with the sheet expanded and secondary header details hidden. Keep the textarea at 16px or larger and leave it unfocused on open so the keyboard appears only when requested.
+- **Desktop:** Keep the existing 410px anchored, non-modal companion and the full Mentor Studio workspace. Give the Studio transcript and composer a centered reading column up to 680px wide. Reuse the same message order, draft, attachments, actions, and routing status when moving between surfaces. Keep persona, read-aloud, and reset controls in the header menu, with an explicit confirmation for clearing history.
+
+### Conversation and visual system
+
+- Use the live Warm Chalk / Quiet Graphite tokens in `src/styles.css`. Give the thread `--bg-canvas`, the opaque header and composer `--bg-surface`, and dividers `--border-soft`. Use `--bg-subtle` for learner prompts and `--text-main` for message text. Reserve `--cta-bg` / `--cta-text` for Send, `--focus-ring` for focus, and semantic tokens plus text/icons for warnings and errors. Use the existing 16px Studio card radius, 12px mobile gutters, an 8px control gap, and at least 44×44px touch targets. Use Bricolage Grotesque for copy and JetBrains Mono for code.
+- Place learner turns on a compact, right-aligned surface up to 88% of the thread width. Let Mentor replies use the full reading lane with a small avatar and a role label. Wrap long prose and filenames. Keep wide code and tables scrollable inside their own blocks. Place references and navigation actions under the reply they belong to. Put up to three contextual suggestion chips in the empty state. Scroll to new content only when the learner is already at the end and show **Jump to latest** when they scroll back.
+
+### Shared composer
+
+Use a textarea that grows from one to four lines, a preview row above it when an image is attached, and a toolbar beneath it with **Add image** and **Dictate** on the left and **Send** on the right. Keep these controls visible at 320px. On touch keyboards, Return inserts a new line. On desktop, Enter sends and Shift+Enter inserts a new line, with composition input respected. Enable sending with text, an image, or both. Show **Thinking…** and **Stop response** during generation. Keep a failed turn visible with **Retry** and **Edit message**, including its attachment if it is still available.
+
+| Input or state | Interaction and feedback |
+| --- | --- |
+| Voice input | Tap **Dictate** to start, show **Listening…** with **Stop dictation** and **Cancel**, then put the recognized text into the editable draft. Keep existing text and let the learner send explicitly. If voice is unavailable or permission is denied, explain it beside the mic and keep typing available. Label voice output **Read aloud** in settings. |
+| Image input | Use the native photo/file picker, with paste or drop on desktop. Show each accepted image as a thumbnail with a filename and **Remove image**. Show file-specific reasons and **Choose another image** if a file fails validation or upload. Retain draft text during replacement. |
+| Automatic model selection | Default each turn to **Auto** and keep model controls out of the learner toolbar. Route short text to a fast model, complex reasoning or debugging to a reasoning model, and image turns to a verified image-capable model based on the actual attachment. If image analysis is unavailable, explain it and offer **Retry** or **Remove image**. Send without the image only after the learner removes it. Keep the existing admin model override under advanced settings and surface the actual model in admin details. |
+
+### Interaction checks
+
+- Trap focus only in the mobile companion dialog. Set initial focus on its header, restore focus to the opener or restore action on close, and make Escape or Back dismiss the topmost Mentor surface first. Give icon buttons accessible names. Announce listening, upload, and generation states without reading each transcript update. Use short transitions with `--ease-studio` and immediate placement under reduced motion.
+- Verify at 320px and 390px, at the 1024px transition, and in desktop Studio. On a physical iPhone in Safari and as an installed PWA, open the quiz feedback from the reported screen, drag and restore the launcher, then dictate, attach a screenshot, and type with the keyboard open. The feedback and primary lesson action must remain usable when chat is closed, and the composer must stay above the keyboard while chat is open. Check permission denial, failed image analysis, and draft continuity between the companion and Studio.
+
+### Learner question notes for course audits
+
+- **Mentor settings only.** Add an accessible **Share my questions for course improvement** switch, off by default. Helper text: “When on, course admins can review questions you send to Mentor and see which lesson you were on. This helps us improve lessons and explanations.” Apply the choice to future sends across both chat surfaces. Changing it leaves the chat and draft in place.
+- **Admin → Overview & UX → Questions.** Add an admin-only view for reviewing saved learner questions. Filter by course, lesson, and date. Show newest first with the question, course and lesson, and date. On mobile, use stacked cards with wrapping text and an inline **Read full question** action for long entries. Include distinct empty and no-results states.
+- **Audit scope.** Show the submitted question text with identifiers redacted, plus its course or lesson context and date. Keep account identifiers, attachments, recordings, Mentor replies, and conversation history out of question notes. Use the view to identify confusing explanations and gaps in course content.

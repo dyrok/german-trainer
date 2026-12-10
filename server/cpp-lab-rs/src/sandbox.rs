@@ -689,7 +689,8 @@ pub fn parse_diagnostics(stderr: &str) -> Vec<Diagnostic> {
     out
 }
 
-fn prepare_workspace(driver_cpp: &str) -> Result<(TempDir, PathBuf, PathBuf, PathBuf), String> {
+/// Creates the temp dir with the `include/` shims and an empty `run/` cwd shared by every build.
+fn prepare_base_dir() -> Result<(TempDir, PathBuf, PathBuf), String> {
     let dir = tempfile::Builder::new()
         .prefix("cpplab_")
         .tempdir()
@@ -703,6 +704,11 @@ fn prepare_workspace(driver_cpp: &str) -> Result<(TempDir, PathBuf, PathBuf, Pat
         .map_err(|e| format!("Failed to write bits/stdc++.h shim: {}", e))?;
     std::fs::write(inc.join("lab_trace.hpp"), LAB_TRACE_HPP)
         .map_err(|e| format!("Failed to write lab_trace.hpp: {}", e))?;
+    Ok((dir, inc, run_dir))
+}
+
+fn prepare_workspace(driver_cpp: &str) -> Result<(TempDir, PathBuf, PathBuf, PathBuf), String> {
+    let (dir, _inc, run_dir) = prepare_base_dir()?;
     let src_path = dir.path().join("driver.cpp");
     std::fs::write(&src_path, driver_cpp)
         .map_err(|e| format!("Failed to write driver.cpp: {}", e))?;
@@ -739,20 +745,14 @@ fn kill_process_group(pid: Option<u32>) {
     }
 }
 
-pub async fn compile_source(
-    cfg: &SandboxConfig,
-    driver_cpp: &str,
-) -> Result<(TempDir, PathBuf, PathBuf, u64), (String, Vec<Diagnostic>, u64)> {
-    let (dir, src_path, bin_path, run_dir) =
-        prepare_workspace(driver_cpp).map_err(|e| (e, vec![], 0))?;
-    let inc_path = dir.path().join("include");
-
+/// Compiler invocation with the shared C++17 flags and include shims; callers append sources and `-o`.
+fn compiler_command(cfg: &SandboxConfig, work_dir: &Path, inc_path: &Path) -> Command {
     let safe_path = std::env::var("PATH").unwrap_or_else(|_| "/usr/local/bin:/usr/bin:/bin".to_string());
     let mut cmd = Command::new(&cfg.compiler.binary);
     cmd.env_clear()
         .env("PATH", safe_path)
-        .env("TMPDIR", dir.path())
-        .current_dir(dir.path())
+        .env("TMPDIR", work_dir)
+        .current_dir(work_dir)
         .arg("-std=c++17")
         .arg("-O1")
         .arg("-ftemplate-depth=64")
@@ -771,11 +771,18 @@ pub async fn compile_source(
             "-fmax-errors=6"
         })
         .arg("-I")
-        .arg(&inc_path)
-        .arg(&src_path)
-        .arg("-o")
-        .arg(&bin_path)
-        .stdin(Stdio::null())
+        .arg(inc_path);
+    cmd
+}
+
+/// Runs a prepared compiler command under rlimits and a wall-clock timeout.
+/// `Ok` carries the compile time and the compiler's stderr (warnings) for callers that show it.
+async fn run_compiler(
+    cfg: &SandboxConfig,
+    mut cmd: Command,
+    timeout: Duration,
+) -> Result<(u64, String), (String, Vec<Diagnostic>, u64)> {
+    cmd.stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
 
@@ -811,7 +818,7 @@ pub async fn compile_source(
     let out_task = tokio::spawn(read_capped(stdout_pipe, 32 * 1024));
     let err_task = tokio::spawn(read_capped(stderr_pipe, 64 * 1024));
 
-    let wait_res = tokio::time::timeout(cfg.compile_timeout, child.wait()).await;
+    let wait_res = tokio::time::timeout(timeout, child.wait()).await;
     let compile_ms = t0.elapsed().as_millis() as u64;
 
     match wait_res {
@@ -820,7 +827,7 @@ pub async fn compile_source(
             let _ = child.kill().await;
             let _ = child.wait().await;
             return Err((
-                "Compilation timed out after 8 seconds.".to_string(),
+                format!("Compilation timed out after {} seconds.", timeout.as_secs()),
                 vec![Diagnostic {
                     line: None,
                     col: None,
@@ -842,10 +849,255 @@ pub async fn compile_source(
                 let diags = parse_diagnostics(&err_str);
                 return Err((err_str, diags, compile_ms));
             }
+            Ok((compile_ms, err_str))
+        }
+    }
+}
+
+pub async fn compile_source(
+    cfg: &SandboxConfig,
+    driver_cpp: &str,
+) -> Result<(TempDir, PathBuf, PathBuf, u64), (String, Vec<Diagnostic>, u64)> {
+    let (dir, src_path, bin_path, run_dir) =
+        prepare_workspace(driver_cpp).map_err(|e| (e, vec![], 0))?;
+    let inc_path = dir.path().join("include");
+    let mut cmd = compiler_command(cfg, dir.path(), &inc_path);
+    cmd.arg(&src_path).arg("-o").arg(&bin_path);
+    let (compile_ms, _warnings) = run_compiler(cfg, cmd, cfg.compile_timeout).await?;
+    Ok((dir, bin_path, run_dir, compile_ms))
+}
+
+// ── Multi-file projects ─────────────────────────────────────────────────────
+// A project is a small set of `.hpp`/`.cpp` files compiled as separate translation units,
+// exactly like `g++ edit_distance.cpp test_suite.cpp`. Each file passes the same
+// `validate_source` scan as single-file labs. The only extra freedom is a quoted
+// `#include "name.hpp"` that names a header inside the same project.
+
+pub const MAX_PROJECT_FILES: usize = 12;
+pub const MAX_PROJECT_SOURCES: usize = 6;
+pub const MAX_PROJECT_TOTAL_BYTES: usize = 160 * 1024;
+pub const MAX_PROJECT_ARGS: usize = 8;
+pub const MAX_PROJECT_ARG_BYTES: usize = 128;
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct ProjectFile {
+    pub path: String,
+    pub content: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ProjectDiagnostic {
+    pub file: Option<String>,
+    pub line: Option<u32>,
+    pub col: Option<u32>,
+    pub severity: String,
+    pub message: String,
+    pub tip: Option<String>,
+}
+
+/// `Some(true)` for a header, `Some(false)` for a source, `None` for a rejected name.
+/// Names are flat (no directories) so they cannot escape the build folder.
+pub fn project_file_kind(path: &str) -> Option<bool> {
+    let bytes = path.as_bytes();
+    if bytes.is_empty() || bytes.len() > 64 || path.contains("..") {
+        return None;
+    }
+    if !(bytes[0].is_ascii_alphanumeric() || bytes[0] == b'_') {
+        return None;
+    }
+    if !bytes.iter().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-' | b'.')) {
+        return None;
+    }
+    match path.rsplit_once('.')?.1 {
+        "hpp" | "h" => Some(true),
+        "cpp" | "cc" => Some(false),
+        _ => None,
+    }
+}
+
+/// Returns the header name when a physical line is exactly `#include "name"`, optionally
+/// followed by a plain `// comment`. Anything else (continuations, block-comment markers,
+/// extra tokens) is left for `validate_source` to reject.
+fn local_include_target(line: &str) -> Option<&str> {
+    let rest = line.trim().strip_prefix('#')?.trim_start();
+    let rest = rest.strip_prefix("include")?.trim_start();
+    let rest = rest.strip_prefix('"')?;
+    let end = rest.find('"')?;
+    let name = &rest[..end];
+    let tail = rest[end + 1..].trim();
+    let tail_ok = tail.is_empty()
+        || (tail.starts_with("//") && !tail.contains('*') && !tail.ends_with('\\'));
+    tail_ok.then_some(name)
+}
+
+/// Blanks permitted project-header includes so the remaining text can be scanned by
+/// `validate_source`. Line count is preserved, so reported line numbers stay correct.
+fn mask_project_includes(code: &str, headers: &HashSet<&str>) -> String {
+    code.split('\n')
+        .map(|raw| match local_include_target(raw.strip_suffix('\r').unwrap_or(raw)) {
+            Some(name) if headers.contains(name) => "",
+            _ => raw,
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Validates names, sizes, arguments and every file's contents. `Err` is
+/// `(file, message)` so the client can point at the right tab.
+pub fn validate_project(
+    files: &[ProjectFile],
+    sources: &[String],
+    args: &[String],
+    stdin_data: &str,
+) -> Result<(), (Option<String>, String)> {
+    if files.is_empty() || files.len() > MAX_PROJECT_FILES {
+        return Err((None, format!("A project needs 1 to {} files.", MAX_PROJECT_FILES)));
+    }
+    let total: usize = files.iter().map(|f| f.content.len()).sum();
+    if total > MAX_PROJECT_TOTAL_BYTES {
+        return Err((None, format!("The project is larger than the {} KB sandbox limit.", MAX_PROJECT_TOTAL_BYTES / 1024)));
+    }
+    if stdin_data.len() > MAX_STDIN_BYTES {
+        return Err((None, "Program input exceeds the 32 KB sandbox limit.".to_string()));
+    }
+    if args.len() > MAX_PROJECT_ARGS
+        || args.iter().any(|a| a.len() > MAX_PROJECT_ARG_BYTES || a.chars().any(|c| c.is_control()))
+    {
+        return Err((None, format!("Use at most {} plain arguments of up to {} characters.", MAX_PROJECT_ARGS, MAX_PROJECT_ARG_BYTES)));
+    }
+
+    let mut names = HashSet::new();
+    let mut headers = HashSet::new();
+    for f in files {
+        let Some(is_header) = project_file_kind(&f.path) else {
+            return Err((Some(f.path.clone()), "File names must look like name.cpp or name.hpp (letters, digits, _ - .).".to_string()));
+        };
+        if !names.insert(f.path.as_str()) {
+            return Err((Some(f.path.clone()), "The same file name appears twice.".to_string()));
+        }
+        if is_header {
+            headers.insert(f.path.as_str());
         }
     }
 
-    Ok((dir, bin_path, run_dir, compile_ms))
+    if sources.is_empty() || sources.len() > MAX_PROJECT_SOURCES {
+        return Err((None, format!("Choose 1 to {} .cpp files to compile.", MAX_PROJECT_SOURCES)));
+    }
+    let mut chosen = HashSet::new();
+    for src in sources {
+        if !names.contains(src.as_str()) || project_file_kind(src) != Some(false) || !chosen.insert(src.as_str()) {
+            return Err((Some(src.clone()), "Each compiled file must be a distinct .cpp file from this project.".to_string()));
+        }
+    }
+
+    for f in files {
+        let masked = mask_project_includes(&f.content, &headers);
+        validate_source(&masked).map_err(|e| (Some(f.path.clone()), e))?;
+    }
+    Ok(())
+}
+
+/// Parses `src/<file>:<line>:<col>: <severity>: <message>` compiler lines.
+pub fn parse_project_diagnostics(stderr: &str) -> Vec<ProjectDiagnostic> {
+    let mut out = Vec::new();
+    for raw in stderr.lines() {
+        let Some(rest) = raw.trim().strip_prefix("src/") else { continue };
+        let parts: Vec<&str> = rest.splitn(5, ':').collect();
+        if parts.len() < 5 {
+            continue;
+        }
+        let (Ok(line), Ok(col)) = (parts[1].trim().parse::<u32>(), parts[2].trim().parse::<u32>()) else {
+            continue;
+        };
+        let sev = parts[3].trim().to_lowercase();
+        let severity = if sev.contains("error") {
+            "error"
+        } else if sev == "warning" {
+            "warning"
+        } else {
+            continue;
+        };
+        let message = parts[4].trim().to_string();
+        out.push(ProjectDiagnostic {
+            file: Some(parts[0].to_string()),
+            line: Some(line),
+            col: Some(col),
+            severity: severity.to_string(),
+            tip: friendly_tip(&message),
+            message,
+        });
+        if out.len() >= 40 {
+            break;
+        }
+    }
+    out
+}
+
+/// Compiles the chosen sources of a validated project together and runs the binary once.
+/// The returned `raw_compile_err` holds compiler output (errors, or warnings on success).
+pub async fn compile_and_run_project(
+    cfg: &SandboxConfig,
+    files: &[ProjectFile],
+    sources: &[String],
+    stdin_data: &str,
+    program_name: &str,
+    args: &[String],
+) -> RawExecution {
+    let failed = |msg: String, diags: Vec<Diagnostic>, compile_ms: u64| RawExecution {
+        compile_ok: false,
+        compile_ms,
+        exec_ms: 0,
+        timed_out: false,
+        exit_code: None,
+        signal: None,
+        raw_compile_err: msg,
+        diagnostics: diags,
+        stdout: String::new(),
+        stderr: String::new(),
+        trace_events: vec![],
+        result_lines: vec![],
+        sandbox_blocked: None,
+    };
+
+    let _permit = match cfg.semaphore.acquire().await {
+        Ok(p) => p,
+        Err(_) => return failed("Server busy".to_string(), vec![], 0),
+    };
+
+    let (dir, inc, run_dir) = match prepare_base_dir() {
+        Ok(v) => v,
+        Err(e) => return failed(e, vec![], 0),
+    };
+    let src_dir = dir.path().join("src");
+    if let Err(e) = std::fs::create_dir_all(&src_dir) {
+        return failed(format!("Failed to prepare project dir: {}", e), vec![], 0);
+    }
+    for f in files {
+        if let Err(e) = std::fs::write(src_dir.join(&f.path), &f.content) {
+            return failed(format!("Failed to write {}: {}", f.path, e), vec![], 0);
+        }
+    }
+
+    let bin_path = dir.path().join("prog");
+    let mut cmd = compiler_command(cfg, dir.path(), &inc);
+    for src in sources {
+        cmd.arg(format!("src/{}", src));
+    }
+    cmd.arg("-o").arg(&bin_path);
+    // Several translation units take longer than one lab file.
+    let timeout = cfg.compile_timeout.saturating_mul(2);
+    let (compile_ms, warnings) = match run_compiler(cfg, cmd, timeout).await {
+        Ok(v) => v,
+        Err((raw, diags, ms)) => return failed(raw, diags, ms),
+    };
+
+    let nonce = uuid::Uuid::new_v4().simple().to_string();
+    let mut exec =
+        run_binary_with_args(cfg, &bin_path, &run_dir, stdin_data, &nonce, Some(program_name), args).await;
+    exec.compile_ms = compile_ms;
+    exec.raw_compile_err = warnings;
+    drop(dir);
+    exec
 }
 
 #[cfg(target_os = "macos")]
@@ -869,6 +1121,19 @@ pub async fn run_binary_once(
     stdin_data: &str,
     nonce: &str,
 ) -> RawExecution {
+    run_binary_with_args(cfg, bin_path, run_dir, stdin_data, nonce, None, &[]).await
+}
+
+/// Runs a compiled binary in the sandbox with optional `argv[0]` and command-line arguments.
+pub async fn run_binary_with_args(
+    cfg: &SandboxConfig,
+    bin_path: &Path,
+    run_dir: &Path,
+    stdin_data: &str,
+    nonce: &str,
+    program_name: Option<&str>,
+    args: &[String],
+) -> RawExecution {
     #[cfg(target_os = "macos")]
     let mut cmd = {
         let use_seatbelt = std::env::var("CPP_LAB_DISABLE_SEATBELT").ok().as_deref() != Some("1")
@@ -885,8 +1150,17 @@ pub async fn run_binary_once(
     };
 
     #[cfg(not(target_os = "macos"))]
-    let mut cmd = Command::new(bin_path);
+    let mut cmd = {
+        let mut c = Command::new(bin_path);
+        if let Some(name) = program_name {
+            c.arg0(name);
+        }
+        c
+    };
+    #[cfg(target_os = "macos")]
+    let _ = program_name;
 
+    cmd.args(args);
     cmd.env_clear()
         .current_dir(run_dir)
         .stdin(Stdio::piped())
@@ -1132,4 +1406,87 @@ pub async fn compile_and_run_single(
     exec.compile_ms = compile_ms;
     drop(dir);
     exec
+}
+
+#[cfg(test)]
+mod project_tests {
+    use super::*;
+
+    fn file(path: &str, content: &str) -> ProjectFile {
+        ProjectFile { path: path.to_string(), content: content.to_string() }
+    }
+
+    fn base() -> Vec<ProjectFile> {
+        vec![
+            file("lib.hpp", "#pragma once\nint add(int a, int b);\n"),
+            file("lib.cpp", "#include \"lib.hpp\"\nint add(int a, int b) { return a + b; }\n"),
+            file("main.cpp", "#include \"lib.hpp\" // shared header\n#include <iostream>\nint main() { std::cout << add(2, 3); }\n"),
+        ]
+    }
+
+    fn sources() -> Vec<String> {
+        vec!["lib.cpp".to_string(), "main.cpp".to_string()]
+    }
+
+    #[test]
+    fn accepts_project_headers_and_std_headers() {
+        assert!(validate_project(&base(), &sources(), &[], "").is_ok());
+    }
+
+    #[test]
+    fn rejects_unsafe_names_and_sources() {
+        for bad in ["../x.cpp", "a/b.cpp", ".hidden.cpp", "x.sh", "x.cpp.txt", ""] {
+            let mut files = base();
+            files.push(file(bad, "int f() { return 1; }\n"));
+            assert!(validate_project(&files, &sources(), &[], "").is_err(), "{bad}");
+        }
+        assert!(validate_project(&base(), &["lib.hpp".to_string()], &[], "").is_err());
+        assert!(validate_project(&base(), &["missing.cpp".to_string()], &[], "").is_err());
+        assert!(validate_project(&base(), &["lib.cpp".to_string(), "lib.cpp".to_string()], &[], "").is_err());
+        let mut dup = base();
+        dup.push(file("lib.cpp", "int g();\n"));
+        assert!(validate_project(&dup, &sources(), &[], "").is_err());
+    }
+
+    #[test]
+    fn masking_never_hides_code_from_the_scanner() {
+        let tricks = [
+            "#include \"lib.hpp\" // */ system(\"ls\"); /*\n",
+            "#include \"lib.hpp\" \\\nsystem(\"ls\");\n",
+            "#include \"lib.hpp\" system(\"ls\")\n",
+            "#include \"other.hpp\"\n",
+            "#include \"../lib.hpp\"\n",
+            "#include \"lib.hpp\"\nint x = getenv(\"HOME\") != 0;\n",
+        ];
+        for trick in tricks {
+            let mut files = base();
+            files[2].content = format!("{trick}{}", files[2].content);
+            assert!(validate_project(&files, &sources(), &[], "").is_err(), "{trick:?}");
+        }
+    }
+
+    #[test]
+    fn rejects_bad_args_and_oversized_projects() {
+        let long = "x".repeat(MAX_PROJECT_ARG_BYTES + 1);
+        assert!(validate_project(&base(), &sources(), &[long], "").is_err());
+        assert!(validate_project(&base(), &sources(), &["a\nb".to_string()], "").is_err());
+        let many: Vec<String> = (0..=MAX_PROJECT_ARGS).map(|i| i.to_string()).collect();
+        assert!(validate_project(&base(), &sources(), &many, "").is_err());
+        let mut big = base();
+        for i in 0..6 {
+            big.push(file(&format!("pad{i}.hpp"), &format!("// {}\n", "p".repeat(30_000))));
+        }
+        assert!(validate_project(&big, &sources(), &[], "").is_err());
+    }
+
+    #[test]
+    fn parses_project_compiler_diagnostics() {
+        let stderr = "src/lib.cpp: In function 'int add(int, int)':\nsrc/lib.cpp:2:31: error: expected ';' before '}' token\nsrc/main.cpp:3:5: warning: unused variable 'z' [-Wunused-variable]\nsrc/main.cpp:3:5: note: declared here\n";
+        let diags = parse_project_diagnostics(stderr);
+        assert_eq!(diags.len(), 2);
+        assert_eq!(diags[0].file.as_deref(), Some("lib.cpp"));
+        assert_eq!((diags[0].line, diags[0].col), (Some(2), Some(31)));
+        assert_eq!(diags[0].severity, "error");
+        assert_eq!(diags[1].severity, "warning");
+    }
 }

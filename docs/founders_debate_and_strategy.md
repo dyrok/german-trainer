@@ -216,3 +216,31 @@
   - Author clean ES modules inside `src/data/sprint2/*.js` strictly sourced from `/Users/ns/code/final-sem3-sprint2/` without modifying a single byte in the external deliverables folder or touching `src/data/lruCurriculum.js`.
 - **Locked P0 Mandate (`v10.0.0`)**:
   - Ship `sepmPetPalCurriculum.js`, `mlCampaignCurriculum.js`, `aiRefundCurriculum.js`, `dsa2StringTransformCurriculum.js`, 3 live C++17 exercises (`s2-dsa2-u2-code`, `s2-dsa2-u3-code`, `s2-dsa2-u3-debug`), 3 bespoke SVG animations, full `sem3Loader`/`App`/`LearningPath`/`mentorGuard` wiring, verified via `3/3` `/api/cpp/judge`, `bun run build`, and Playwright screenshots.
+
+---
+
+## Mentor Chat Upgrade — Mobile UX, Voice, Images, and Model Routing (`founders_agent`)
+
+- **Systems Co-Founder:** Keep routing inside the existing authenticated Mentor gateway. Images and advanced reasoning can raise cost, latency, and exposure of student data. Limit routing to approved models and enforce the existing Mentor tool permissions on every route.
+- **Product Co-Founder:** A learner should be able to ask about a quiz or screenshot without losing their place or choosing a model. Keep the launcher movable, hideable, and easy to restore. Give chat a readable thread, a composer that stays visible above the keyboard, and clear send and retry states.
+- **Decision:** Ship text, voice dictation, and image input together. Use the lowest-cost approved model that fits the turn, and disclose where voice or images are processed before sharing them.
+
+### Release priorities
+
+- **P0 — Core experience and guardrails.** Keep the launcher clear of lesson actions. Let learners start and stop dictation, edit the transcript, and send it explicitly. Preview and remove an image before sending, strip metadata, and enforce file type and size limits. Keep raw audio and images out of persistent chat history, logs, and analytics. Route routine text to a fast model, complex debugging or proofs to a reasoning model within budget, and attached images to a verified vision model. Cap context, output, and per-user spend. If the microphone is denied or unsupported, keep typing available. If vision is unavailable, offer to continue with pasted text or a description. On timeouts or rate limits, preserve the draft and offer retry without silently resending or switching providers. Check the flow on a physical iPhone in Safari and the installed app before release.
+- **P1 — Tune quality and cost.** Review routing against representative tutoring prompts. Track aggregate latency, failures, and cost per successful answer by route without collecting chat content. Use the results to tune escalation and budgets.
+- **P2 — Expand when demand and cost justify it.** Evaluate hands-free conversation and multiple images per turn after the core flows meet reliability, privacy, and cost goals.
+
+---
+
+## Learner Question Notes for Course Audits (`founders_agent`)
+
+- **Product Co-Founder** proposes collecting questions learners choose to share, grouped by lesson, so reviewers can spot confusing explanations and missing examples.
+- **Systems Co-Founder** points out that even one question can contain personal details. Let learners review and edit a short note before each share, and collect only the note and the course or lesson reference.
+- **Decision** — Use shared notes solely for internal UX audits and course improvement. Exclude them from learner profiling and model training.
+
+### Release priorities
+
+- **P0 — Voluntary sharing.** Keep sharing off by default. After a question is sent, offer a separate **Share for course improvement** action that explains who can read the note, why, and for how long. Save only the approved text, course or lesson ID, and expiry in a small first-party database. Exclude transcripts, uploads, audio, AI replies, and learner identifiers. Restrict review to authorized auditors, give the learner a private deletion link, and expire notes after 90 days.
+- **P1 — Review recurring gaps.** Group notes by lesson and theme, then turn repeated questions into concrete edits to explanations, examples, or quiz feedback. Keep learner wording out of shared audit reports.
+- **P2 — Check whether revisions help.** Compare recurring themes after a course update using aggregate counts, recognizing that voluntary submissions reflect only the learners who chose to share.

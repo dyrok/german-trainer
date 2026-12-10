@@ -11,6 +11,8 @@ import { RenderVisualizer } from "../visualizers/VisualizerRegistry.jsx";
 import { getFromScratchLesson } from "../../data/fromScratchLessons.js";
 import { CODEDEX_EXERCISES } from "../../data/codedexExercises.js";
 import { CodedexLessonView } from "./CodedexLessonView.jsx";
+
+const ProjectWorkspace = React.lazy(() => import("../practice/ProjectWorkspace.jsx"));
 import { StoryIllustration, hasStoryIllustration } from "./StoryIllustrations.jsx";
 import { AppleDraggableCard, AppleSheetModal } from "./ApplePrimitives.jsx";
 import { APPLE_DRAG_SPRING, APPLE_SPRING_SNAPPY, VIEW_VARIANTS } from "../../utils/appleMotion.js";
@@ -43,6 +45,7 @@ const EMPATHY = ["Close — tricky one", "Plot twist — check why below", "Good
 function LessonActionBar({ maxWidth = "max-w-3xl", children }) {
   return (
     <motion.footer
+      data-mentor-protected
       initial={{ y: 12, opacity: 0.96 }}
       animate={{ y: 0, opacity: 1, transition: APPLE_SPRING_SNAPPY }}
       style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom, 0px))" }}
@@ -316,6 +319,30 @@ export function LessonRunner({
   playSfx,
 }) {
   const isBoss = lesson.kind === "boss";
+  if (!isBoss && lesson?.workspaceId) {
+    const finish = (l, xp, acc) => {
+      if (onNextLesson) {
+        onRecordComplete?.(l, xp, acc);
+        onNextLesson();
+      } else if (onComplete) onComplete(l, xp, acc);
+      else onExit?.();
+    };
+    return (
+      <React.Suspense
+        fallback={<div className="min-h-app flex items-center justify-center text-sm text-[var(--text-secondary)]">Loading the codebase…</div>}
+      >
+        <ProjectWorkspace
+          projectId={lesson.workspaceId}
+          lesson={lesson}
+          onExit={onExit}
+          onComplete={finish}
+          onRecordComplete={onRecordComplete}
+          onAskAI={onAskAI}
+          playSfx={playSfx}
+        />
+      </React.Suspense>
+    );
+  }
   const codedexExercise = !isBoss && lesson?.id ? CODEDEX_EXERCISES[lesson.id] : null;
   if (codedexExercise) {
     return (
@@ -442,6 +469,9 @@ export function LessonRunner({
 
   const keyHandlerRef = useRef(null);
   keyHandlerRef.current = (e) => {
+    if (e.target?.closest?.("[data-mentor-surface], [data-mentor-entry]")) return;
+    const mentorPanel = document.querySelector("[data-testid='mentor-companion-panel']");
+    if (mentorPanel && (e.key === "Escape" || mentorPanel.getAttribute("aria-modal") === "true")) return;
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
     if (e.key === "Escape") {
       e.stopImmediatePropagation();
@@ -728,7 +758,7 @@ export function LessonRunner({
       </AppleSheetModal>
 
       {/* Top Studio Progress Header (Safe-Area Aware for iOS Dynamic Island) */}
-      <header ref={headerRef} className="sticky top-0 z-30 bg-[var(--bg-surface)] border-b border-[var(--border-soft)] pt-safe">
+      <header ref={headerRef} data-mentor-protected className="sticky top-0 z-30 bg-[var(--bg-surface)] border-b border-[var(--border-soft)] pt-safe">
         <div className="mx-auto w-full max-w-3xl h-14 px-3 sm:px-4 flex items-center gap-2.5 sm:gap-3">
           <button
             type="button"
@@ -753,6 +783,7 @@ export function LessonRunner({
               ? "Visual lab"
               : `Check ${Math.min(doneCount + 1, totalNeeded)}/${totalNeeded}`}
           </span>
+          <div data-mentor-launcher-slot className="shrink-0 empty:hidden lg:hidden" />
         </div>
       </header>
 
@@ -1079,6 +1110,7 @@ export function LessonRunner({
         ) : cur ? (
           <motion.div
             key={`${cur._cid}-${cur._retryCount || 0}`}
+            data-mentor-protected
             variants={VIEW_VARIANTS}
             initial="initial"
             animate="animate"
@@ -1116,11 +1148,13 @@ export function LessonRunner({
                 {!feedback && onAskAI && (
                   <button
                     type="button"
-                    onClick={() =>
+                    data-mentor-entry
+                    onClick={(event) => {
+                      event.currentTarget.focus({ preventScroll: true });
                       onAskAI(
                         `Help me think through this lesson question without spoiling the final answer right away:\nLesson: "${lesson.title}"\nQuestion: "${cur.prompt}"${cur.stateBox ? `\nCode/State:\n${cur.stateBox}` : ""}`
-                      )
-                    }
+                      );
+                    }}
                     className="text-xs font-medium text-[var(--accent-primary-ink)] hover:underline inline-flex items-center gap-1.5"
                   >
                     <MessageCircle size={15} strokeWidth={1.5} /> Ask AI Mentor
@@ -1594,6 +1628,7 @@ export function LessonRunner({
       <AnimatePresence>
         {stage === "quiz" && !outOfHearts && !reviewBridge && cur && (
           <motion.footer
+            data-mentor-protected
             key={feedback ? `fb-${feedback.ok}-${doneCount}` : "action"}
             initial={{ y: 12, opacity: 0.96 }}
             animate={{ y: 0, opacity: 1, transition: APPLE_SPRING_SNAPPY }}
@@ -1636,7 +1671,11 @@ export function LessonRunner({
                       {onAskAI && (
                         <button
                           type="button"
-                          onClick={() => onAskAI(`Explain simply: "${cur.prompt}" (Answer: ${feedback.correctAnswer})`)}
+                          data-mentor-entry
+                          onClick={(event) => {
+                            event.currentTarget.focus({ preventScroll: true });
+                            onAskAI(`Explain simply: "${cur.prompt}" (Answer: ${feedback.correctAnswer})`, { send: true });
+                          }}
                           className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent-primary-ink)] hover:underline pt-0.5"
                         >
                           <MessageCircle size={14} strokeWidth={1.5} /> Ask AI Mentor why

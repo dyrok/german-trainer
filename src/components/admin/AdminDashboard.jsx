@@ -31,6 +31,7 @@ import { adminFetchAnalytics, adminClearAnalytics } from "../../utils/analyticsA
 import { cloudAllPlayers, ADMIN_EMAIL } from "../../firebase.js";
 import { UxHeatmapCanvas } from "./UxHeatmapCanvas.jsx";
 import { AdminUxOverview } from "./AdminUxOverview.jsx";
+import { AdminQuestionsPanel } from "./AdminQuestionsPanel.jsx";
 import { AdminUsersPanel } from "./AdminUsersPanel.jsx";
 import { AdminSystemPanel } from "./AdminSystemPanel.jsx";
 
@@ -55,6 +56,7 @@ export function AdminDashboard({ adminEmail = ADMIN_EMAIL, authUser = null, onAc
   const [loginErr, setLoginErr] = useState("");
 
   const [activeTab, setActiveTab] = useState("overview");
+  const [overviewTab, setOverviewTab] = useState("activity");
   const [users, setUsers] = useState([]);
   const [accounts, setAccounts] = useState([]);
   const [players, setPlayers] = useState(null);
@@ -330,6 +332,7 @@ export function AdminDashboard({ adminEmail = ADMIN_EMAIL, authUser = null, onAc
   const activeAllowCount = users.filter((u) => u.active).length;
   const totalFriction = (summary.totalRageClicks || 0) + (summary.totalDeadClicks || 0);
   const totalInteractions = (summary.totalClicks || 0) + (summary.totalMoves || 0);
+  const viewingQuestions = activeTab === "overview" && overviewTab === "questions";
 
   return (
     <div data-testid="admin-studio-console" className="space-y-5 pb-10">
@@ -350,14 +353,16 @@ export function AdminDashboard({ adminEmail = ADMIN_EMAIL, authUser = null, onAc
               Verified Admin
             </span>
           )}
-          <button
-            type="button"
-            onClick={loadDashboard}
-            disabled={loadingAll}
-            className="duo-btn inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-xs font-medium text-[var(--text-main)] disabled:opacity-50"
-          >
-            <RefreshCw size={14} strokeWidth={1.5} className={loadingAll ? "animate-spin" : ""} /> Refresh
-          </button>
+          {!viewingQuestions && (
+            <button
+              type="button"
+              onClick={loadDashboard}
+              disabled={loadingAll}
+              className="duo-btn inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-[var(--border-soft)] bg-[var(--bg-surface)] text-xs font-medium text-[var(--text-main)] disabled:opacity-50"
+            >
+              <RefreshCw size={14} strokeWidth={1.5} className={loadingAll ? "animate-spin" : ""} /> Refresh
+            </button>
+          )}
           {!isVerifiedAdmin && (
             <button
               type="button"
@@ -472,6 +477,25 @@ export function AdminDashboard({ adminEmail = ADMIN_EMAIL, authUser = null, onAc
 
       {/* Tab Content */}
       {activeTab === "overview" && (
+        <nav aria-label="Overview and UX views" className="flex flex-wrap gap-2">
+          {[{ id: "activity", label: "Activity" }, { id: "questions", label: "Questions" }].map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={overviewTab === id}
+              data-testid={`admin-tab-${id}`}
+              onClick={() => setOverviewTab(id)}
+              className="min-h-11 rounded-lg border border-[var(--border-soft)] px-3 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] aria-pressed:border-[var(--accent-primary-border)] aria-pressed:bg-[var(--accent-primary-soft)] aria-pressed:text-[var(--accent-primary-ink)]"
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+      )}
+
+      {viewingQuestions && <AdminQuestionsPanel />}
+
+      {activeTab === "overview" && !viewingQuestions && (
         <AdminUxOverview
           analytics={analytics}
           onInspectScreenHeatmap={(scr) => {

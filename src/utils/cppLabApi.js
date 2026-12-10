@@ -119,6 +119,35 @@ export async function judgeCppProblem({ problemId, code, mode = "run", harness, 
   }
 }
 
+/**
+ * Compiles and runs a small multi-file project (separate translation units) on the judge.
+ * files: [{ path, content }] (headers + the sources to build), sources: [".cpp" names to compile].
+ */
+export async function runCppProject({ files, sources, args = [], stdin = "", program = "./prog", signal }) {
+  try {
+    const res = await fetch(buildEndpoint("/api/cpp/project"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ files, sources, args, stdin, program }),
+      signal,
+    });
+    if (!res.ok) {
+      return { ok: false, compileOk: false, networkError: true, stderr: `Judge HTTP ${res.status}`, stdout: "", diagnostics: [] };
+    }
+    return await res.json();
+  } catch (err) {
+    if (err?.name === "AbortError") throw err;
+    return {
+      ok: false,
+      compileOk: false,
+      networkError: true,
+      stderr: err?.message || "Cannot reach the C++ judge.",
+      stdout: "",
+      diagnostics: [],
+    };
+  }
+}
+
 /** Lightweight brace/parenthesis sanity pre-check when offline. */
 export function clientSyntaxPrecheck(code) {
   const diags = [];

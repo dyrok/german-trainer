@@ -55,6 +55,7 @@ const CppLabWorkbench = lazy(() =>
   import("./components/practice/CppLabWorkbench.jsx")
 );
 const CodingPracticeArena = lazy(() => import("./components/practice/CodingPracticeArena.jsx"));
+const ProjectWorkspace = lazy(() => import("./components/practice/ProjectWorkspace.jsx"));
 const DuoOnboarding = lazy(() =>
   import("./components/duolingo/DuoOnboarding.jsx").then((m) => ({ default: m.DuoOnboarding }))
 );
@@ -2314,6 +2315,7 @@ function AppInner() {
           nimConfigured: me.nimConfigured,
           defaultModel: me.defaultModel,
           models: me.models,
+          capabilities: me.capabilities,
         });
         d = { ...d, profile: { name: me.user.name || d.profile?.name || "Student", email: me.user.email } };
         persist(d);
@@ -2502,6 +2504,18 @@ function AppInner() {
     const deep = !!(lessonView || session || subview || tab !== "learn");
     if (deep && !(window.history.state?.trap)) window.history.pushState({ trap: true }, "");
     function onPop() {
+      const mentor = document.querySelector("[data-testid='mentor-companion-panel']");
+      if (mentor) {
+        const settings = mentor.querySelector("details[open].mentor-settings");
+        if (settings) {
+          settings.open = false;
+          settings.querySelector("summary")?.focus();
+        } else {
+          mentor.querySelector("[data-mentor-close]")?.click();
+        }
+        if (deep || settings) window.history.pushState({ trap: true }, "");
+        return;
+      }
       if (lessonView) { setLessonView(null); window.history.pushState({ trap: true }, ""); }
       else if (session) { setSession(null); window.history.pushState({ trap: true }, ""); }
       else if (subview) { setSubview(null); window.history.pushState({ trap: true }, ""); }
@@ -2953,6 +2967,7 @@ function AppInner() {
       practiceTab: tab === "practice" ? dsaPracticeTab : "",
       dsaSection: dsaSectionVal,
       activeTitle: lessonView?.lesson?.title || guidebookUnit?.title || "",
+      lessonId: lessonView?.lesson?.id || "",
     }),
     [subject, subjMeta.label, lessonView, subview, session, tab, dsaPracticeTab, dsaSectionVal, guidebookUnit]
   );
@@ -2970,6 +2985,12 @@ function AppInner() {
     canUndo: Boolean(prevNavSnapshot),
     onUndoNavigation: undoNavigation,
   });
+
+  useEffect(() => {
+    if (mentorEngine.dockOpen && document.querySelector("[data-testid='mentor-companion-panel']") && !window.history.state?.trap) {
+      window.history.pushState({ trap: true }, "");
+    }
+  }, [mentorEngine.dockOpen]);
 
   useEffect(() => {
     const onWake = (e) => {
@@ -2995,10 +3016,11 @@ function AppInner() {
   }, [mentorEngine, subjMeta.label]);
 
   const handleAskAI = useCallback(
-    (ctx) => {
+    (ctx, { send = false } = {}) => {
       mentorEngine.wakeWithContext(ctx, subjMeta.label);
+      if (send && authUser && aiAccess?.authorized !== false) void mentorEngine.ask(ctx);
     },
-    [mentorEngine, subjMeta.label]
+    [mentorEngine, subjMeta.label, authUser, aiAccess?.authorized]
   );
 
   const renderMentorMarkdown = useCallback((txt) => <Markdown text={txt} />, []);
@@ -3280,6 +3302,7 @@ function AppInner() {
     else if (subview === "s2_sepmmcq") { title = "S2 · SEPM PetPal (#64) Viva Quiz"; content = <Exam make={() => makeS2SepmQuiz(15)} subjectLabel="S2 · SEPM" onAddMissed={addMissed} onGame={gameEvent} />; }
     else if (subview === "s2_mlmcq") { title = "S2 · ML Campaign Predictor (#32) Viva Quiz"; content = <Exam make={() => makeS2MlQuiz(15)} subjectLabel="S2 · ML" onAddMissed={addMissed} onGame={gameEvent} />; }
     else if (subview === "s2_aimcq") { title = "S2 · AI Refund Triage (#181) Viva Quiz"; content = <Exam make={() => makeS2AiQuiz(15)} subjectLabel="S2 · AI" onAddMissed={addMissed} onGame={gameEvent} />; }
+    else if (subview === "s2_dsa2project") { title = "Case #148 project workspace"; content = <Suspense fallback={LazyFallback}><ProjectWorkspace projectId="dsa2-string-transform" onAskAI={handleAskAI} /></Suspense>; }
     else if (subview === "s2_dsa2mcq") { title = "S2 · DSA II String Transform (#148) Viva Quiz"; content = <Exam make={() => makeS2Dsa2Quiz(15)} subjectLabel="S2 · DSA II" onAddMissed={addMissed} onGame={gameEvent} />; }
     else if (subview === "lrumcq") { title = "LRU Cache Project Viva Quiz"; content = <Exam make={() => makeLruQuiz(15)} subjectLabel="LRU Cache Project" onAddMissed={addMissed} onGame={gameEvent} />; }
     else if (subview === "placepredictmcq") { title = "PlacePredict Viva & Mastery Quiz"; content = <Exam make={() => makePlacePredictQuiz(15)} subjectLabel="PlacePredict" onAddMissed={addMissed} onGame={gameEvent} />; }
@@ -3774,7 +3797,7 @@ function AppInner() {
       {/* ── MAIN CONTENT WRAPPER ── */}
       <div className="lg:pl-64 overflow-x-clip relative z-10">
         {/* Top Studio Navbar (Safe-Area Aware: outer absorbs iOS status bar, inner stays 56px) */}
-        <header className="sticky top-0 z-40 bg-[var(--bg-surface)] border-b border-[var(--border-soft)] pt-safe">
+        <header data-mentor-protected className="sticky top-0 z-40 bg-[var(--bg-surface)] border-b border-[var(--border-soft)] pt-safe">
           <div className="mx-auto w-full max-w-[1360px] h-14 px-3 sm:px-4 lg:px-8 flex items-center justify-between gap-2 sm:gap-3">
             {/* Course Switcher */}
             <div className="relative min-w-0 shrink-0">
@@ -3844,6 +3867,7 @@ function AppInner() {
               )}
             </div>
           </div>
+          <div data-mentor-launcher-slot className="mx-auto flex justify-end px-3 pb-2 empty:hidden lg:hidden" />
         </header>
 
         {/* Centered Calm Studio Canvas */}
@@ -4115,6 +4139,19 @@ function AppInner() {
                       icon={ListChecks}
                       onClick={() => setSubview(subject + "mcq")}
                     />
+                    {subject === "s2_dsa2" && (
+                      <Tile
+                        label="Project workspace"
+                        sub="Whole C++ codebase · run the real tests · 7 missions"
+                        icon={Code}
+                        onClick={() => {
+                          const unit = sem3Course?.units?.find((u) => u.lessons?.some((l) => l.workspaceId));
+                          const lesson = unit?.lessons.find((l) => l.workspaceId);
+                          if (lesson) handleStartLesson(lesson, unit);
+                          else setSubview("s2_dsa2project");
+                        }}
+                      />
+                    )}
                     <Tile label="Timed sprint" sub="Exam countdown mode" icon={Clock} onClick={() => setSubview("timed")} />
                     <Tile label="AI quiz maker" sub="Custom syllabus topic" icon={Wand2} onClick={() => setSubview("aiquiz")} />
                     <Tile label={`All ${VISUALIZER_COUNT} visual labs`} sub="DSA, AI, SEPM, ML & projects" icon={Layers} onClick={() => setSubview("alllabs")} />
@@ -4235,11 +4272,7 @@ function AppInner() {
               {/* ── TAB 4: EMBODIED MENTOR WORKBENCH ── */}
               {tab === "tutor" && (
                 <motion.div key="tab-tutor" variants={VIEW_VARIANTS} initial="initial" animate="animate" exit="exit" className="space-y-4">
-                  <div>
-                    <div className="text-xs font-mono text-[var(--text-muted)]">{subjMeta.label} · Interactive Mentor</div>
-                    <h1 className="font-studio text-3xl font-medium mt-1">Mentor Studio</h1>
-                    <p className="text-sm text-[var(--text-secondary)] mt-1">Interactive mentor that points on screen, pauses visual labs, opens C++ sandboxes, and explains step by step</p>
-                  </div>
+                  <h1 className="mx-auto max-w-[740px] font-studio text-2xl font-medium">Mentor Studio</h1>
                   <MentorStudio
                     engine={mentorEngine}
                     subject={subject}
@@ -4487,6 +4520,7 @@ function AppInner() {
 
       {/* ── MOBILE BOTTOM NAVIGATION BAR (Safe-Area Aware + Shared Sliding Pill) ── */}
       <nav
+        data-mentor-protected
         aria-label="Mobile navigation"
         style={{ paddingBottom: "max(0.35rem, env(safe-area-inset-bottom, 0px))" }}
         className="lg:hidden fixed bottom-0 left-0 right-0 z-40 apple-glass-dock"

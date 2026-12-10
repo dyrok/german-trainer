@@ -1,5 +1,5 @@
-// AlgoLingo v18 Service Worker — instant cache-first for hashed assets, network-first for HTML shell
-const CACHE = "algolingo-v18";
+// AlgoLingo v19 Service Worker — instant cache-first for hashed assets, network-first for HTML shell
+const CACHE = "algolingo-v19";
 const PRECACHE = [
   "/",
   "/index.html",

@@ -1,9 +1,15 @@
 use axum::{
-    extract::{Path as AxumPath, State},
+    body::{Body, Bytes},
+    extract::{FromRequest, Path as AxumPath, Request, State},
     http::{HeaderMap, StatusCode},
     Json,
 };
 use crate::auth::{resolve_session, AuthState};
+use crate::mentor_chat::{
+    attach_image, classify_text, keep_paired_tools, normalize_content, strip_tool_history,
+    validate_image, InputError, Route, BOLT, MAX_IMAGE_BYTES, TEXT_BODY_LIMIT, ULTRA, VISION,
+};
+use crate::mentor_questions::{MentorQuestion, MentorQuestionStore};
 use crate::prompt_guard::{
     build_hardened_messages, filter_allowed_tools, sanitize_assistant_message,
 };
@@ -114,6 +120,7 @@ impl AiConfig {
 pub struct AiState {
     pub cfg: AiConfig,
     pub http: reqwest::Client,
+    pub mentor_questions: MentorQuestionStore,
     users: Arc<RwLock<Vec<AuthorizedUser>>>,
     sessions: Arc<RwLock<HashMap<String, AdminSession>>>,
 }
@@ -127,6 +134,7 @@ impl AiState {
             .build()
             .unwrap_or_else(|_| reqwest::Client::new());
         Self {
+            mentor_questions: MentorQuestionStore::beside(&cfg.users_file_path),
             cfg,
             http,
             users: Arc::new(RwLock::new(users)),
@@ -145,6 +153,7 @@ impl AiState {
         };
         let users = load_and_seed_users(&cfg.users_file_path, &cfg.admin_emails);
         Self {
+            mentor_questions: MentorQuestionStore::beside(&cfg.users_file_path),
             cfg,
             http: reqwest::Client::new(),
             users: Arc::new(RwLock::new(users)),
@@ -160,6 +169,14 @@ impl AiState {
         } else {
             (false, String::new(), 0)
         }
+    }
+
+    pub fn chat_capabilities(&self, authorized: bool) -> Value {
+        json!({
+            "autoRouting": true,
+            "imageInput": authorized && !self.cfg.nim_api_key.is_empty(),
+            "maxImageBytes": MAX_IMAGE_BYTES,
+        })
     }
 }
 
@@ -243,8 +260,8 @@ fn persist_users(path: &PathBuf, users: &[AuthorizedUser]) -> Result<(), String>
 
 pub fn verified_nim_models() -> Vec<Value> {
     vec![
-        json!({ "id": "nvidia/nemotron-3.5-bolt-e4b", "label": "Nemotron 3.5 Bolt", "sub": "Default · Instant plain-English mentor", "reasoning": false }),
-        json!({ "id": "nvidia/nemotron-3-ultra-550b-a55b", "label": "Nemotron 3 Ultra 550B", "sub": "Deep DSA & LeetCode reasoning", "reasoning": true }),
+        json!({ "id": BOLT, "label": "Nemotron 3.5 Bolt", "sub": "Default · Instant plain-English mentor", "reasoning": false }),
+        json!({ "id": ULTRA, "label": "Nemotron 3 Ultra 550B", "sub": "Deep DSA & LeetCode reasoning", "reasoning": true }),
         json!({ "id": "minimaxai/minimax-m3.1-flash", "label": "MiniMax M3.1 Flash", "sub": "Fast step-by-step tutor", "reasoning": true }),
         json!({ "id": "mistralai/mistral-large-4-1t-a52b", "label": "Mistral Large 4 (1T)", "sub": "Deep algorithm analysis", "reasoning": true }),
         json!({ "id": "stepfun-ai/step-5-preview", "label": "Step-5 Preview", "sub": "Guided debugging reasoning", "reasoning": true }),
@@ -254,8 +271,7 @@ pub fn verified_nim_models() -> Vec<Value> {
 fn is_allowed_model(id: &str) -> bool {
     matches!(
         id,
-        "nvidia/nemotron-3.5-bolt-e4b"
-            | "nvidia/nemotron-3-ultra-550b-a55b"
+        BOLT | ULTRA
             | "minimaxai/minimax-m3.1-flash"
             | "mistralai/mistral-large-4-1t-a52b"
             | "stepfun-ai/step-5-preview"
@@ -263,7 +279,7 @@ fn is_allowed_model(id: &str) -> bool {
 }
 
 fn is_reasoning_model(id: &str) -> bool {
-    id != "nvidia/nemotron-3.5-bolt-e4b"
+    id != BOLT
 }
 
 fn extract_admin_token(headers: &HeaderMap) -> Option<String> {
@@ -337,6 +353,7 @@ pub async fn ai_access_handler(
             "nimConfigured": configured,
             "defaultModel": state.cfg.default_model,
             "models": verified_nim_models(),
+            "capabilities": state.chat_capabilities(false),
         }));
     };
 
@@ -354,6 +371,7 @@ pub async fn ai_access_handler(
         "nimConfigured": configured,
         "defaultModel": state.cfg.default_model,
         "models": verified_nim_models(),
+        "capabilities": state.chat_capabilities(authorized),
     }))
 }
 
@@ -397,6 +415,9 @@ async fn call_nim_upstream(
     if json_mode {
         body["response_format"] = json!({ "type": "json_object" });
     }
+    if model == VISION {
+        body["chat_template_kwargs"] = json!({ "enable_thinking": false });
+    }
     if let Some(t) = tools {
         if !t.is_null() {
             body["tools"] = t.clone();
@@ -416,6 +437,9 @@ async fn call_nim_upstream(
         .map_err(|e| (StatusCode::BAD_GATEWAY, format!("NVIDIA NIM network error: {}", e)))?;
 
     let status = res.status();
+    if model == VISION && !status.is_success() {
+        return Err((StatusCode::BAD_GATEWAY, format!("NVIDIA NIM HTTP {}", status.as_u16())));
+    }
     let txt = res.text().await.unwrap_or_default();
     if !status.is_success() {
         let mut msg = format!("NVIDIA NIM HTTP {}", status.as_u16());
@@ -431,51 +455,92 @@ async fn call_nim_upstream(
         .map_err(|e| (StatusCode::BAD_GATEWAY, format!("Invalid JSON from NVIDIA NIM: {}", e)))
 }
 
+type ChatResponse = (StatusCode, Json<Value>);
+
+fn chat_failure(status: StatusCode, code: &str, error: &str) -> ChatResponse {
+    (status, Json(json!({
+        "ok": false, "code": code, "error": error, "retryable": status.is_server_error(),
+    })))
+}
+
+fn body_failure(status: StatusCode) -> ChatResponse {
+    if status == StatusCode::PAYLOAD_TOO_LARGE {
+        return chat_failure(status, "BODY_TOO_LARGE", "Shorten this message or resize its image.");
+    }
+    chat_failure(status, "BAD_MESSAGES", "Send a valid JSON chat request.")
+}
+
+async fn authorize_chat(
+    state: &AiState,
+    auth: &AuthState,
+    headers: &HeaderMap,
+) -> Result<(String, bool), ChatResponse> {
+    let Some(user) = resolve_session(auth, headers).await else {
+        return Err(chat_failure(
+            StatusCode::UNAUTHORIZED, "AUTH_REQUIRED",
+            "Sign in to your AlgoLingo account to use AI Mentor.",
+        ));
+    };
+    if state.cfg.nim_api_key.is_empty() {
+        return Err(chat_failure(
+            StatusCode::SERVICE_UNAVAILABLE, "NIM_KEY_MISSING",
+            "NVIDIA NIM API key is not configured on the backend server.",
+        ));
+    }
+    if !state.allowlist_status(&user.email).await.0 {
+        return Err(chat_failure(
+            StatusCode::FORBIDDEN, "EMAIL_NOT_AUTHORIZED",
+            &format!("Email '{}' is not authorized for AI Mentor access yet. Ask an admin to approve it from the Admin Dashboard.", user.email),
+        ));
+    }
+    Ok((user.email, user.role == "admin"))
+}
+
+pub async fn ai_chat_route_handler(
+    State(state): State<Arc<AiState>>,
+    State(auth): State<Arc<AuthState>>,
+    request: Request,
+) -> ChatResponse {
+    let (email, is_admin) = match authorize_chat(&state, &auth, request.headers()).await {
+        Ok(identity) => identity,
+        Err(error) => return error,
+    };
+    let (parts, body) = request.into_parts();
+    let bytes = match Bytes::from_request(Request::from_parts(parts.clone(), body), &()).await {
+        Ok(bytes) => bytes,
+        Err(error) => return body_failure(error.status()),
+    };
+    let length = bytes.len();
+    let request = Request::from_parts(parts, Body::from(bytes));
+    let Json(req) = match Json::<AiChatRequest>::from_request(request, &()).await {
+        Ok(req) => req,
+        Err(error) => return body_failure(error.status()),
+    };
+    process_ai_chat(&state, &email, is_admin, req, length).await
+}
+
+#[cfg(test)]
 pub async fn ai_chat_handler(
     State(state): State<Arc<AiState>>,
     State(auth): State<Arc<AuthState>>,
     headers: HeaderMap,
     Json(req): Json<AiChatRequest>,
-) -> (StatusCode, Json<Value>) {
-    let Some(sess_user) = resolve_session(&auth, &headers).await else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({
-                "ok": false,
-                "code": "AUTH_REQUIRED",
-                "error": "Sign in to your AlgoLingo account to use AI Mentor.",
-            })),
-        );
-    };
-    let email = sess_user.email;
-    let _ = &req.email; // Never trust client-supplied email claim; identity comes exclusively from verified session.
-
-    if state.cfg.nim_api_key.is_empty() {
-        return (
-            StatusCode::SERVICE_UNAVAILABLE,
-            Json(json!({
-                "ok": false,
-                "code": "NIM_KEY_MISSING",
-                "error": "NVIDIA NIM API key is not configured on the backend server.",
-            })),
-        );
+) -> ChatResponse {
+    match authorize_chat(&state, &auth, &headers).await {
+        Ok((email, is_admin)) => process_ai_chat(&state, &email, is_admin, req, 0).await,
+        Err(error) => error,
     }
+}
 
-    // Strict allowlist check
-    {
-        let users = state.users.read().await;
-        if !users.iter().any(|u| u.email == email && u.active) {
-            return (
-                StatusCode::FORBIDDEN,
-                Json(json!({
-                    "ok": false,
-                    "code": "EMAIL_NOT_AUTHORIZED",
-                    "error": format!("Email '{}' is not authorized for AI Mentor access yet. Ask an admin to approve it from the Admin Dashboard.", email),
-                })),
-            );
-        }
-    }
-
+async fn process_ai_chat(
+    state: &AiState,
+    email: &str,
+    is_admin: bool,
+    mut req: AiChatRequest,
+    body_length: usize,
+) -> ChatResponse {
+    let _ = &req.email; // Identity comes exclusively from the verified session.
+    let mentor = req.mode.as_deref() == Some("mentor");
     if req.messages.is_empty() || req.messages.len() > 50 {
         return (
             StatusCode::BAD_REQUEST,
@@ -483,8 +548,21 @@ pub async fn ai_chat_handler(
         );
     }
 
-    // Prompt injection firewall & server-authoritative system preamble + tool allowlist
-    let hardened_messages = match build_hardened_messages(
+    // Image normalization fills an empty caption with a provider instruction.
+    // The synthetic text does not qualify as a learner question.
+    let image_only = req.messages.last()
+        .and_then(|message| message.pointer("/content/0/text"))
+        .and_then(Value::as_str)
+        .is_some_and(|caption| caption.trim().is_empty());
+    let image = match normalize_content(&mut req.messages, mentor, req.json) {
+        Ok(image) => image,
+        Err(InputError(status, code, error)) => return chat_failure(status, code, error),
+    };
+    if body_length.saturating_sub(image.as_ref().map_or(0, String::len)) > TEXT_BODY_LIMIT {
+        return body_failure(StatusCode::PAYLOAD_TOO_LARGE);
+    }
+
+    let mut hardened_messages = match build_hardened_messages(
         req.mode.as_deref(),
         req.app_context.as_ref(),
         &req.messages,
@@ -504,9 +582,59 @@ pub async fn ai_chat_handler(
             );
         }
     };
-    let filtered_tools = filter_allowed_tools(req.tools.as_ref());
+    let offers_tools = filter_allowed_tools(req.tools.as_ref());
+    let latest_text = req.messages.iter().rev()
+        .find(|m| m["role"] == "user")
+        .and_then(|m| m["content"].as_str())
+        .unwrap_or_default();
+    let requested_model = req.model.as_deref().map(str::trim);
+    let (route, mut model) = if let Some(image) = image {
+        let image = match validate_image(image).await {
+            Ok(image) => image,
+            Err(InputError(status, code, error)) => return chat_failure(status, code, error),
+        };
+        strip_tool_history(&mut hardened_messages);
+        attach_image(&mut hardened_messages, image);
+        (Route::Vision, VISION)
+    } else {
+        let continuation = mentor && keep_paired_tools(&mut hardened_messages);
+        if mentor && !req.json {
+            let route = classify_text(latest_text, offers_tools.is_some(), continuation);
+            let explicit = requested_model.filter(|model| is_admin && is_allowed_model(model));
+            match (route, explicit) {
+                (Route::Action, _) => (Route::Action, BOLT),
+                (_, Some(model)) if is_reasoning_model(model) => (Route::Reasoning, model),
+                (_, Some(model)) => (Route::Fast, model),
+                (Route::Reasoning, None) => (Route::Reasoning, ULTRA),
+                _ => (Route::Fast, BOLT),
+            }
+        } else {
+            let model = requested_model
+                .filter(|model| is_allowed_model(model))
+                .or_else(|| is_allowed_model(&state.cfg.default_model).then_some(state.cfg.default_model.as_str()))
+                .unwrap_or(BOLT);
+            if offers_tools.is_some() || continuation {
+                (Route::Action, BOLT)
+            } else if req.json || !is_reasoning_model(model) {
+                (Route::Fast, BOLT)
+            } else {
+                (Route::Reasoning, model)
+            }
+        }
+    };
+    let tools = (route == Route::Action).then_some(offers_tools.as_ref()).flatten();
+    if route != Route::Action {
+        strip_tool_history(&mut hardened_messages);
+    }
 
-    // Record request usage only after passing the safety firewall
+    // This happens after all input validation and independently of provider success.
+    if mentor && !req.json && !image_only {
+        if let Some(note) = MentorQuestion::from_turn(req.app_context.as_ref(), req.messages.last()) {
+            state.mentor_questions.record(note).await;
+        }
+    }
+
+    // Update the existing content-free access counters independently of audit notes.
     {
         let mut users = state.users.write().await;
         if let Some(user) = users.iter_mut().find(|u| u.email == email && u.active) {
@@ -516,118 +644,113 @@ pub async fn ai_chat_handler(
         }
     }
 
-    let requested_model = req.model.as_deref().unwrap_or(&state.cfg.default_model).trim();
-    let chosen_model = if is_allowed_model(requested_model) {
-        requested_model.to_string()
-    } else if is_allowed_model(&state.cfg.default_model) {
-        state.cfg.default_model.clone()
-    } else {
-        "nvidia/nemotron-3.5-bolt-e4b".to_string()
-    };
-
-    let temp = req.temperature.unwrap_or(0.35).clamp(0.0, 1.0);
+    let temperature = req.temperature.unwrap_or(0.35).clamp(0.0, 1.0);
     let mut max_tokens = req.max_tokens.unwrap_or(1024).clamp(64, 4096);
-    if is_reasoning_model(&chosen_model) && max_tokens < 1536 {
-        max_tokens = 1536;
+    if route == Route::Reasoning {
+        max_tokens = max_tokens.max(1536);
     }
-
-    // Reasoning models do not pair well with strict JSON response_format or function calling reliably across NIM; route JSON/tools to Nemotron Bolt when appropriate.
-    let call_model = if (req.json || filtered_tools.is_some()) && is_reasoning_model(&chosen_model) {
-        "nvidia/nemotron-3.5-bolt-e4b".to_string()
-    } else {
-        chosen_model.clone()
-    };
-
-    let mut upstream = call_nim_upstream(
-        &state,
-        &call_model,
-        &hardened_messages,
-        req.json,
-        temp,
-        max_tokens,
-        filtered_tools.as_ref(),
-    )
-    .await;
-
-    // Retry once without response_format if upstream rejects json_object mode
-    if upstream.is_err() && req.json {
-        upstream = call_nim_upstream(
-            &state,
-            "nvidia/nemotron-3.5-bolt-e4b",
-            &hardened_messages,
-            false,
-            temp,
-            max_tokens,
-            filtered_tools.as_ref(),
-        )
-        .await;
-    }
-
-    let resp = match upstream {
-        Ok(v) => v,
-        Err((code, msg)) => {
-            return (code, Json(json!({ "ok": false, "code": "NIM_UPSTREAM_ERROR", "error": msg })));
-        }
-    };
-
-    let mut message = resp
-        .pointer("/choices/0/message")
-        .cloned()
-        .unwrap_or_else(|| json!({ "role": "assistant", "content": "" }));
-    let content_empty = message
-        .get("content")
-        .and_then(|c| c.as_str())
-        .map(|s| s.trim().is_empty())
-        .unwrap_or(true);
-    let has_tool_calls = message
-        .get("tool_calls")
-        .and_then(|tc| tc.as_array())
-        .map(|a| !a.is_empty())
-        .unwrap_or(false);
-
-    // If a reasoning model exhausted tokens before outputting final `content`, automatically fall back to Nemotron 3.5 Bolt so the student gets a clear reply.
-    let mut final_model = call_model.clone();
-    if content_empty && !has_tool_calls && call_model != "nvidia/nemotron-3.5-bolt-e4b" {
-        if let Ok(fb) = call_nim_upstream(
-            &state,
-            "nvidia/nemotron-3.5-bolt-e4b",
-            &hardened_messages,
-            req.json,
-            temp,
-            max_tokens.min(1536),
-            filtered_tools.as_ref(),
-        )
-        .await
-        {
-            if let Some(m) = fb.pointer("/choices/0/message") {
-                message = m.clone();
-                final_model = "nvidia/nemotron-3.5-bolt-e4b".to_string();
+    let mut json_mode = req.json;
+    let mut fallback_used = false;
+    let started = Instant::now();
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(60);
+    let message = loop {
+        let resp = tokio::time::timeout_at(
+            deadline,
+            call_nim_upstream(state, model, &hardened_messages, json_mode, temperature, max_tokens, tools),
+        ).await;
+        tracing::debug!(
+            route = route.label(), model, fallback_used,
+            upstream_ok = matches!(&resp, Ok(Ok(_))),
+            elapsed_ms = started.elapsed().as_millis(),
+            "AI chat provider attempt"
+        );
+        match resp {
+            Ok(Ok(resp)) => {
+                if let Some(message) = usable_chat_message(state, &resp, tools) {
+                    break message;
+                }
+                // Preserve the existing text reasoning retry after sanitization.
+                if route == Route::Reasoning && !fallback_used {
+                    model = BOLT;
+                    max_tokens = max_tokens.min(1536);
+                    fallback_used = true;
+                    continue;
+                }
+                if route != Route::Vision {
+                    return chat_failure(StatusCode::BAD_GATEWAY, "NIM_EMPTY_RESPONSE",
+                        "Mentor returned an empty reply. Try sending your message again.");
+                }
             }
+            Ok(Err(_)) if json_mode && !fallback_used => {
+                // Preserve JSON helper compatibility when a provider rejects response_format.
+                model = BOLT;
+                json_mode = false;
+                fallback_used = true;
+                continue;
+            }
+            _ => {}
+        };
+        if route == Route::Vision {
+            return chat_failure(StatusCode::BAD_GATEWAY, "VISION_UNAVAILABLE",
+                "Mentor couldn't read the image. Try again, or remove it and send a text question.");
         }
-    }
-
-    sanitize_assistant_message(
-        &mut message,
-        &[state.cfg.nim_api_key.as_str(), state.cfg.admin_passcode.as_str()],
-    );
-
-    let content_str = message
-        .get("content")
-        .and_then(|c| c.as_str())
-        .unwrap_or("")
-        .trim()
-        .to_string();
+        return chat_failure(StatusCode::BAD_GATEWAY, "NIM_UPSTREAM_ERROR",
+            "Mentor couldn't respond right now. Try sending your message again.");
+    };
 
     (
         StatusCode::OK,
         Json(json!({
             "ok": true,
             "provider": "NVIDIA NIM",
-            "model": final_model,
-            "content": content_str,
+            "model": model,
+            "route": route.label(),
+            "fallbackUsed": fallback_used,
+            "content": message["content"].as_str().unwrap_or_default().trim(),
             "message": message,
         })),
     )
+}
+
+fn usable_chat_message(state: &AiState, response: &Value, tools: Option<&Value>) -> Option<Value> {
+    let raw = response.pointer("/choices/0/message")?.as_object()?;
+    let mut message = json!({
+        "role": "assistant",
+        "content": raw.get("content").and_then(Value::as_str),
+    });
+    if let (Some(catalog), Some(calls)) = (
+        tools.and_then(Value::as_array),
+        raw.get("tool_calls").and_then(Value::as_array),
+    ) {
+        let mut ids = std::collections::HashSet::new();
+        let calls: Vec<_> = calls.iter().filter_map(|call| {
+            let name = call.pointer("/function/name")?.as_str()?;
+            if !catalog.iter().any(|tool| tool["function"]["name"] == name) {
+                return None;
+            }
+            let id = call["id"].as_str().filter(|id| !id.trim().is_empty())?;
+            let arguments = match call.pointer("/function/arguments")? {
+                Value::String(args) => args.clone(),
+                Value::Object(args) => serde_json::to_string(args).ok()?,
+                _ => return None,
+            };
+            serde_json::from_str::<Value>(&arguments).ok()?.as_object()?;
+            if !ids.insert(id) {
+                return None;
+            }
+            Some(json!({"id":id, "type":"function", "function":{"name":name,"arguments":arguments}}))
+        }).collect();
+        if !calls.is_empty() {
+            message["tool_calls"] = json!(calls);
+        }
+    }
+    sanitize_assistant_message(
+        &mut message,
+        &[state.cfg.nim_api_key.as_str(), state.cfg.admin_passcode.as_str()],
+    );
+    (message["content"].as_str().is_some_and(|s| !s.trim().is_empty())
+        || message["tool_calls"].as_array().is_some_and(|calls| !calls.is_empty()))
+        .then_some(message)
 }
 
 #[derive(Deserialize)]
@@ -910,3 +1033,7 @@ pub async fn admin_nim_test_handler(
         Err((code, msg)) => (code, Json(json!({ "ok": false, "error": msg }))),
     }
 }
+
+#[cfg(test)]
+#[path = "ai_chat_tests.rs"]
+mod ai_chat_tests;

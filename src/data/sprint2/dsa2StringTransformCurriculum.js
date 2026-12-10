@@ -1000,6 +1000,21 @@ prevRow.swap(currRow);
           ],
         },
         {
+          id: "s2-dsa2-project",
+          title: "Project workspace: the whole codebase",
+          subtitle: "Read every file, run the real test suite, then fix 7 broken versions",
+          workspaceId: "dsa2-string-transform",
+          xp: 60,
+          vizId: null,
+          keyIdea: {
+            summary: "All six project files in one window: edit any of them, build, and run the 26 real checks.",
+            invariant: "A mission is cleared only when the real test suite reports 0 failures.",
+            time: "15-40 min",
+            space: "Live multi-file C++17 build",
+          },
+          challenges: [],
+        },
+        {
           id: "s2dp-u4-boss",
           title: "Boss check: the full viva",
           subtitle: "One last check on prices, the walk back, two rows, replay and benchmarks",

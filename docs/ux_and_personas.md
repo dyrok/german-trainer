@@ -246,3 +246,61 @@
   - Every subject path begins in **Unit 1** with zero prerequisites, translating formal syllabus concepts into everyday intuition (restaurant ticket rails for `DomainEventBus`, accuracy traps on skewed mailing lists, kitchen prep-cook vs manager vs server for AI prompt chaining, weighted catalog repair costs for DP).
   - **Unit 2 & Unit 3** decode real project deliverables line-by-line (SEPM BRD/SRS/UML/PERT/BVA, ML `train_model.py` leakage guard & `Pipeline`, AI `triage_engine.py` deterministic rules & prompt-injection immunity, DSA II `edit_distance.cpp` `weightedEditDP`, `spaceOptimizedDP`, and `replayAndCheck`), embedding active **bug-spotting**, **predict**, **fill-blank**, **codeblocks**, and **3 live compiled C++17 exercises** for DSA II (`weightedEditCost`, `spaceOptimizedCost`, and debugging `replayCheckCost`).
   - **Unit 4** pairs exact viva metrics (`DRE 92.86%`, `+₹17,400` ROI, `100% V1->V2`, `64.44 MB -> 32.01 KB`), 20-mark (4x5) rubric checklists, and boss reviews so students can present, trace, and debug every answer cold.
+
+
+---
+
+## Mentor Chat Upgrade — Mobile UX and Copy (`ux_agent`)
+
+Scope covers the floating Mentor and its expanded chat view. Both surfaces share the conversation, draft, and attachments. These personas are design hypotheses for verification.
+
+### Personas and success criteria
+
+| Learner | When they reach for Mentor | What success looks like |
+| --- | --- | --- |
+| Aarav, practicing on an iPhone | Gets a quiz answer wrong and wants a hint before tapping **Got it**. | Reads the full explanation, opens **Ask AI Mentor why**, and returns to the same checkpoint without losing the chat. |
+| Diya, cramming on the move | Speaks a question about an AVL rotation, then needs to correct a misheard variable name. | Stops dictation, edits it in the draft, and sends once when ready. Typing remains available if the mic is blocked. |
+| Kabir, debugging a trace | Has a screenshot of a diagram or terminal output and wants help with one line. | Sees the image before sending, can remove or replace it, and gets an answer grounded in the image. |
+
+### Mobile chat and recovery
+
+- Keep quiz feedback and its primary action visible and tappable. When a lesson presents feedback, tuck the floating launcher into its compact state. Use **Ask AI Mentor why** inside the feedback or a slim **Mentor** tab in an available edge area. Opening chat is explicit and preserves the lesson, scroll position, and answer.
+- Give the mobile chat a visible drag handle, a scrollable transcript, and a composer that stays reachable above the keyboard. Constrain the panel to the visible viewport and safe areas. Refit it after rotation and keyboard changes. Dragging the handle moves the panel. Dragging the transcript scrolls it. Offer **Hide chat** as the button equivalent to dismissing by gesture.
+- **Hide chat** keeps the draft, selected images, and conversation in the same session. The edge tab restores the open chat in one tap. A contextual Mentor action also restores it and makes the current lesson context visible. Recovery never submits or overwrites a draft.
+- Keep the composer in view as it grows. Group **Add image**, **Dictate**, and **Send** beside the editable **Message Mentor** field. Use visible focus, accessible control names, and comfortable touch targets. Keep the latest reply within reach with **Jump to latest** if the learner is reading earlier messages.
+
+### Dictation, images, and automatic model selection
+
+1. **Dictate into the draft.** Request microphone access after the learner taps **Dictate**. Show **Listening…**, **Stop dictation**, and **Cancel dictation**. Finalized words join the draft at the insertion point and remain editable. Stopping keeps finalized words. Canceling discards that recording's words and keeps the preexisting draft. Hiding chat, leaving the view, or backgrounding the app ends capture and keeps finalized text. Dictation never sends a message. Keep any existing spoken reply control separate and label it **Read replies aloud**.
+2. **Review an image before sharing.** **Add image** opens the device picker. Show each selected image as a preview with a filename or numbered label and a **Remove image** action. Let the learner open a larger preview and replace an image. Accept a question with images or an image on its own. Show the supported formats and size or count limits near the picker when needed. Ask for permission only through an explicit capture action if the platform requires it. Canceling the picker keeps the draft and existing images. Send only previews present when the learner taps **Send**.
+3. **Route per message in the background.** Use the submitted prompt and relevant conversation context to choose a model. Use an image-capable model for a new image or a follow-up that depends on one. A straightforward text question and a multi-step code trace can use different models. Give learners plain progress copy such as **Thinking…** or **Reading your image…**. If image processing is unavailable, retain the image and offer **Try again** or let the learner remove it and send the text explicitly.
+
+### Recovery copy
+
+| State | Copy | Action and draft behavior |
+| --- | --- | --- |
+| Microphone permission denied | “Microphone access is off. You can keep typing or allow it in your browser settings.” | Keep typing available. Offer a new permission attempt only after an explicit tap. |
+| Dictation unavailable or speech unclear | “Dictation is unavailable here. You can still type your message.” / “I couldn’t catch that. Try again or type your message.” | Preserve typed text and any finalized words. |
+| Image rejected | “This image format isn’t supported.” / “This image is too large. Choose one under {limit}.” | Identify the affected image and keep the rest of the draft. |
+| Camera permission denied | “Camera access is off. You can choose a photo from your library.” | Keep the library picker available. |
+| Image could not be read | “Mentor couldn’t read this image. Try a clearer one or type the part you want help with.” | Offer **Replace image**. Keep the question editable. |
+| Offline or request failed | “You’re offline. Your message is here when you reconnect.” / “Mentor couldn’t reply. Try again.” | Keep the exact attempted text and images available. Retry once per tap without creating a duplicate message or sending automatically on reconnect. |
+| Session expired or account lacks access | “Sign in to send your message.” / “Mentor access is unavailable for this account.” | Keep the draft through reauthentication for the same learner. Keep it out of other accounts. |
+| Reply copied or clipboard blocked | “Copied.” / “Couldn’t copy. Select the reply to copy it.” | Offer **Copy reply** on completed replies and keep reply text selectable. Confirm success only after the clipboard write succeeds. |
+
+Announce permission errors, recording start and stop, and reply completion to screen readers. Keep focus on the active control or field during status changes. Return focus to the recovery control after hiding chat. Keep draft text, transcripts, and images out of interaction analytics.
+
+### Verification flows for implementation
+
+- **Lesson overlap and recovery.** At 375px and 390px, answer a quiz incorrectly. Assert that the explanation and **Got it** remain readable and tappable. Open chat from feedback, type a draft, drag the chat, hide it, and restore with one tap. Assert that the draft, transcript, attachment previews, and checkpoint survive. Repeat with the keyboard open and after rotation.
+- **Dictation and permissions.** Stub permission grant, denial, unsupported dictation, no speech, and interruption. Verify that stopping yields editable text, canceling preserves the earlier draft, and backgrounding ends capture. Assert zero chat submissions before **Send** and one after a tap. Confirm the transmitted text includes the learner’s corrections.
+- **Attachments and routing.** Exercise picker cancel, valid and invalid images, removal, replacement, image-only send, and a follow-up about the image. Verify only remaining images are sent. Stub the model router for a short text prompt, a multi-step code prompt, and image-dependent prompts. Verify routing and make sure image failure retains the payload for retry.
+- **Failure and accessibility.** Simulate offline, failed response, retry, session expiry, and clipboard failure. Check retained drafts and single message creation. Navigate with keyboard and screen reader, verify focus return and status announcements, and copy a reply with a code block to confirm formatting.
+- **Device pass.** Run automated checks in Chromium and mobile WebKit. Confirm the permission prompts, photo picker, keyboard, drag bounds, and recovery controls on a physical iPhone in Safari and the installed web app.
+
+### Learner question notes for content audits (`ux_agent`)
+
+- **Learner opt-in.** Show **Share Mentor questions to improve lessons** in Mentor settings, off by default for each learner on each device. Copy: “Optional. If you turn this on, course admins can read the text of future questions you send to Mentor, along with the lesson or quiz they came from, to find gaps and improve course content. Images and audio aren’t shared. You can turn this off anytime on this device to stop sharing new questions. Mentor works either way.” Let learners skip sharing an individual question before sending it. Never backfill earlier chats.
+- **Audit notes.** Keep a small, admin-only record of the submitted question text, course and lesson or quiz reference when available, and date. Include edited dictation only as the final text the learner sends. Exclude drafts, raw audio, images, replies, account identifiers, and questions that appear to contain personal or sensitive information. Use these notes only for content audits and course improvement.
+- **Admin journey.** Open **Content Audit → Learner questions**, filter by course, lesson, or date, and read the shared questions next to their lesson links. Use recurring doubts to identify a missing explanation or example. During a later audit, revisit the same lesson to see whether the question still comes up.
+- **Example.** Several learners ask “Why does converting ABCD to AB cost more than going the other way?” on the weighted edit-distance quiz. The admin opens that quiz and adds a side-by-side example showing two inserts at cost 1 each and two deletes at cost 4 each.

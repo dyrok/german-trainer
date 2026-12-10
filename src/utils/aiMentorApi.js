@@ -94,11 +94,13 @@ export async function aiMentorChat({
   tools,
   mode,
   appContext,
+  signal,
 } = {}) {
   const tok = getAuthToken();
   const res = await fetch(apiUrl("/api/ai/chat"), {
     method: "POST",
     credentials: "include",
+    signal,
     headers: {
       "Content-Type": "application/json",
       ...(tok ? { Authorization: `Bearer ${tok}` } : {}),

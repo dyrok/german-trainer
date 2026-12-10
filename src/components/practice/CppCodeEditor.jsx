@@ -228,7 +228,7 @@ export const CppCodeEditor = React.memo(function CppCodeEditor({
     const line = view.state.doc.line(focusLine);
     view.dispatch({
       selection: { anchor: line.from },
-      scrollIntoView: true,
+      effects: EditorView.scrollIntoView(line.from, { y: "center" }),
     });
     view.focus();
   }, [focusLine]);

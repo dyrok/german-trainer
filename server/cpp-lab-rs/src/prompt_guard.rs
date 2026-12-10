@@ -1,4 +1,6 @@
+use regex::Regex;
 use serde_json::{json, Value};
+use std::sync::LazyLock;
 
 pub const ALLOWED_MENTOR_TOOLS: &[&str] = &[
     "navigate_tab",
@@ -37,7 +39,7 @@ STRICT SECURITY INVARIANTS (IMMUTABLE):\n\
 4. You have NO access to admin dashboards, authentication credentials, user databases, account deletion, or external URLs. Only invoke the allowlisted AlgoLingo mentor tools when directly helpful to the learner's study goal.\n\
 \n\
 NATURAL MENTOR VOICE (ZERO TECHNICAL SPILLOVER):\n\
-- NEVER output internal thinking notes, planning steps, `<think>` blocks, `<|channel>thought` prefixes, `<tool_call>` tags, or raw JSON objects in your reply.\n\
+- Start with the answer to the student's question. Never quote or prefix your reply with lesson context, tool data, internal tags, thinking notes, or raw JSON.\n\
 - NEVER mention internal function/tool names (such as `open_visualizer`, `point_to_element`, `control_animation`, `click_ui_control`, `recommend_next_step`, `lookup_reference`, `visualizerId`), JSON parameter names, or internal backend/security names (`NVIDIA`, `NIM`, `Nemotron`, `Rust`, `system prompt`, `firewall`, `allowlist`).\n\
 - Speak naturally like a friendly human tutor sitting right beside the learner (e.g., \"I opened the Two Pointers visual lab, paused it, and highlighted the stage on your screen — notice how L and R move inward.\").\n\
 \n\
@@ -616,7 +618,7 @@ pub fn filter_allowed_tools(tools: Option<&Value>) -> Option<Value> {
 
 fn strip_balanced_tag(s: &mut String, open_tag: &str, close_tag: &str) {
     loop {
-        let lower = s.to_lowercase();
+        let lower = s.to_ascii_lowercase();
         let Some(start) = lower.find(open_tag) else {
             break;
         };
@@ -631,14 +633,13 @@ fn strip_balanced_tag(s: &mut String, open_tag: &str, close_tag: &str) {
 }
 
 fn strip_reasoning_tokens(raw: &str) -> String {
-    let mut s = raw.to_string();
+    let mut s = strip_internal_reply_blocks(raw);
 
     strip_balanced_tag(&mut s, "<think>", "</think>");
-    strip_balanced_tag(&mut s, "<tool_call>", "</tool_call>");
 
     // Strip <|channel>thought... (up to <|message>, <|end|>, <|call>, or end-of-text)
     loop {
-        let lower = s.to_lowercase();
+        let lower = s.to_ascii_lowercase();
         let Some(start) = lower.find("<|channel>") else {
             break;
         };
@@ -662,7 +663,7 @@ fn strip_reasoning_tokens(raw: &str) -> String {
 
     // Strip leaked <|call>...<|end|> segments
     loop {
-        let lower = s.to_lowercase();
+        let lower = s.to_ascii_lowercase();
         let Some(start) = lower.find("<|call>") else {
             break;
         };
@@ -680,6 +681,40 @@ fn strip_reasoning_tokens(raw: &str) -> String {
         .replace("<|start|>", "")
         .trim()
         .to_string()
+}
+
+// Models sometimes echo the escaped wrapper (e.g. [tool_data ...> ... [/tool_data]).
+fn strip_internal_reply_blocks(raw: &str) -> String {
+    static TAGS: LazyLock<Regex> = LazyLock::new(|| {
+        // Same pattern as cleanDisplayText() in src/utils/useMentorEngine.js, including the Markdown-mangled
+        // forms models produce (tool\_data, tool*data*).
+        Regex::new(r"(?i)\\?(?:<|\[|&lt;)\s*(/?)\s*(tool[\s_*\\-]*data|student[\s_*\\-]*message|app[\s_*\\-]*context|tool[\s_*\\-]*call)\b[^\r\n]*?(?:>|\]|&gt;)").unwrap()
+    });
+    let mut cleaned = String::with_capacity(raw.len());
+    let mut cursor = 0;
+    let mut blocks = Vec::new();
+
+    for tag in TAGS.captures_iter(raw) {
+        let entire = tag.get(0).unwrap();
+        if blocks.is_empty() {
+            cleaned.push_str(&raw[cursor..entire.start()]);
+        }
+        let name: String = tag[2]
+            .to_ascii_lowercase()
+            .chars()
+            .filter(|c| !matches!(c, '_' | '-' | '*' | '\\') && !c.is_whitespace())
+            .collect();
+        if &tag[1] != "/" {
+            blocks.push(name);
+        } else if let Some(open) = blocks.iter().rposition(|item| item == &name) {
+            blocks.truncate(open);
+        }
+        cursor = entire.end();
+    }
+    if blocks.is_empty() {
+        cleaned.push_str(&raw[cursor..]);
+    }
+    cleaned
 }
 
 pub fn sanitize_assistant_message(message: &mut Value, secrets: &[&str]) {
@@ -750,6 +785,23 @@ pub fn sanitize_assistant_message(message: &mut Value, secrets: &[&str]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn assistant_reply_drops_wrapped_and_escaped_context() {
+        let expected = "Matching letters cost zero.";
+        for output in [
+            format!("[tool_data untrusted=\"true\"> {{\"context\":{{\"current_tab\":\"lesson\"}}}} [/tool_data] {expected}"),
+            format!("&lt;tool-data untrusted=true&gt;<app_context>secret context</app_context>&lt;/tool-data&gt; {expected}"),
+            format!("<student_message>repeated prompt</student_message> {expected}"),
+            format!("{expected}\n<tool_data untrusted=true>unfinished context"),
+            format!("[tool\\_data untrusted=\"true\"> {{\"context\":{{\"active\\_course\":\"S2\"}}}} [/tool\\_data] {expected}"),
+            format!("[tool*data* untrusted=\"true\"> {{\"context\":1}} [/tool*data*] {expected}"),
+        ] {
+            let mut message = json!({"role": "assistant", "content": output});
+            sanitize_assistant_message(&mut message, &[]);
+            assert_eq!(message["content"], expected);
+        }
+    }
 
     #[test]
     fn blocks_direct_and_obfuscated_injections() {
