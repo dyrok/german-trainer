@@ -1,5 +1,6 @@
 import { review } from "./mlReview.js";
 import { papers } from "./mlPapers.js";
+import { moduleQuizzes } from "./mlModuleQuizzes.js";
 
 const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
 
@@ -27,7 +28,7 @@ export const ML_COURSE = {
   units: review.map((m, idx) => {
     const modNum = idx + 1;
     const modRoman = ROMAN[idx] || String(modNum);
-    const modQuestions = allPaperQuestions.filter((q) => q.module === modNum).slice(0, 4);
+    const modQuestions = moduleQuizzes[idx] || [];
     return {
       id: `ml_mod_${modNum}`,
       unitNum: modNum,

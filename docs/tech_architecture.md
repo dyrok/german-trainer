@@ -407,3 +407,10 @@ Use focused acceptance checks for old string/JSON callers, the image and request
   - Persistent quiz/progress storage remains in `algolingo.ml.prep.v1` while `onSyncComplete` mirrors `ml-mod-1`..`ml-mod-9` completion flags into `data.completedLessons` only on diffs, and `onModuleToggle` / `onQuizComplete` credit XP, coins, and streak cleanly.
 - **Flashcard migration:** `seedSem3CardsFrom` uses prefix `mlf` (`"mlf0"`..`"mlf26"`); startup sync prunes legacy `"sml*"` cards on upgrade so learners see the updated 27 cards cleanly without stale cards.
 - **Unified routing (`src/main.jsx` & `src/App.jsx`):** Remove the `?study=ml` root fork in `main.jsx`; handle `?study=ml` (with optional `view=tests` and `theme=dark|light`) inside `App.jsx`.
+
+
+## v10.5.1 Addendum — Per-Module 4-Question Quizzes (`tech_lead_agent`)
+
+- **Dedicated module question bank (`src/data/mlModuleQuizzes.js`):** Exports `moduleQuizzes` (`9 × 4 = 36` original MCQs `{ question, options, why }` where `options[0]` is canonical truth), cross-checked for zero overlap with `mlPapers.js`.
+- **Inline runner & persistence (`src/components/practice/MlPrep.jsx`):** `getState()` adds `moduleQuizBest: {}` in `algolingo.ml.prep.v1`; `ModuleQuiz` manages shuffled option indices, per-question lock/explanation, score calculation, one-shot `onFinish` callback per attempt, and best-score persistence + XP sync via `onQuizComplete`.
+- **Adapter alignment (`src/data/mlFundamentalsAdapter.js`):** `ML_COURSE.units[i].lessons[0].challenges` consumes `moduleQuizzes[i]` cleanly with deterministic option rotation.

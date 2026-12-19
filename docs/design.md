@@ -346,3 +346,9 @@ Use a textarea that grows from one to four lines, a preview row above it when an
 - **Embedded ML Journey surface:** Render `MlPrep` natively inside AlgoLingo's centered studio canvas (`<div className="ml-prep ml-prep-embedded">`) whenever `subject === "ml"` and `tab === "learn"`, replacing the standalone top header and duplicate theme switch with AlgoLingo's shared shell.
 - **Preserved editorial hierarchy & labs:** Keep every original visual artifact from `?study=ml` intact — the dotted residual regression `Plot` SVG, the two-day (`19 Dec` / `20 Dec`) `3 hr 15 min plan` with Roman numeral / completion badges, YouTube clip cards, monospace Python code blocks, the interactive `Matrix` spam-threshold Confusion Matrix lab (live slider + Precision/Recall/F1/Accuracy readout), and collapsible `<details>` active-recall checks.
 - **Dark mode & narrow mobile ergonomics:** Ensure `.ml-prep-embedded` strips duplicate outer padding, gives `.ml-hero > div` `padding-right: 76px` at `<= 620px` so display titles never collide with the floating 65px `.ml-plot`, and styles `<dialog className="ml-sheet ml-confirm">` explicitly against `--bg-surface` / `--line` in both light and dark themes.
+
+
+## v10.5.1 Addendum — Per-Module 4-Question Quizzes (`ui_agent`)
+
+- **Inline `ModuleQuiz` card inside `Lesson`:** Render a self-contained `.ml-sheet.ml-modquiz` section directly beneath each module's study sheet and recall check (and above the bottom `Mark complete` / `Next module` controls), showing a compact 4-pill step bar (`1 2 3 4`), optional `Best X/4` badge, shuffled `A–D` option buttons, instant positive/negative semantic feedback (`.is-correct` / `.is-wrong`), an inline worked explanation callout, and a completion summary bar with `Retake quiz`.
+- **Study Plan score indicator:** Surface `Quiz X/4` inside each module's row `<small>` line in `Hub` once attempted.

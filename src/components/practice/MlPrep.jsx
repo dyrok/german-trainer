@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { papers } from "../../data/mlPapers";
 import { review } from "../../data/mlReview";
+import { moduleQuizzes } from "../../data/mlModuleQuizzes";
 import "./mlPrep.css";
 
 const key = "algolingo.ml.prep.v1";
@@ -33,7 +34,7 @@ function options() {
 }
 
 function getState() {
-  const empty = { complete: [], results: {}, best: {}, timed: false, active: null };
+  const empty = { complete: [], results: {}, best: {}, moduleQuizBest: {}, timed: false, active: null };
   try {
     return { ...empty, ...JSON.parse(localStorage.getItem(key)) };
   } catch {
@@ -136,7 +137,157 @@ function Matrix() {
   );
 }
 
-function Lesson({ i, done, mark, go }) {
+function ModuleQuiz({ i, best, onFinish }) {
+  const qs = moduleQuizzes[i] || [];
+  const [at, setAt] = useState(0);
+  const [picks, setPicks] = useState(() => qs.map(() => null));
+  const [order, setOrder] = useState(() => qs.map(options));
+  const [recorded, setRecorded] = useState(false);
+
+  if (!qs.length) return null;
+  const q = qs[at];
+  const picked = picks[at];
+  const answered = picks.filter((p) => p !== null).length;
+  const allDone = answered === qs.length;
+  const score = picks.filter((p) => p === 0).length;
+
+  function choose(id) {
+    if (picks[at] !== null) return;
+    const next = picks.map((v, j) => (j === at ? id : v));
+    setPicks(next);
+    if (next.every((p) => p !== null) && !recorded) {
+      setRecorded(true);
+      onFinish?.(
+        next.filter((p) => p === 0).length,
+        qs.length,
+      );
+    }
+  }
+
+  function nextUnansweredOrNext() {
+    for (let k = at + 1; k < qs.length; k++) {
+      if (picks[k] === null) return setAt(k);
+    }
+    const firstOpen = picks.findIndex((p) => p === null);
+    if (firstOpen !== -1) return setAt(firstOpen);
+    if (at < qs.length - 1) setAt(at + 1);
+  }
+
+  function retake() {
+    setAt(0);
+    setPicks(qs.map(() => null));
+    setOrder(qs.map(options));
+    setRecorded(false);
+  }
+
+  return (
+    <section className="ml-sheet ml-modquiz" aria-label={`Quick check for Module ${roman[i]}`}>
+      <div className="ml-modquiz-head">
+        <div className="ml-meta">
+          Quick check · Module {roman[i]} · {qs.length} questions
+          {best != null ? ` · Best ${best}/${qs.length}` : ""}
+        </div>
+        <div className="ml-modquiz-pills" role="group" aria-label="Module quiz questions">
+          {qs.map((_, idx) => {
+            const p = picks[idx];
+            const cls = p === 0 ? "is-ok" : p !== null ? "is-bad" : "";
+            return (
+              <button
+                key={idx}
+                type="button"
+                className={cls}
+                aria-current={at === idx ? "step" : undefined}
+                aria-label={`Question ${idx + 1}${p === 0 ? ", correct" : p !== null ? ", incorrect" : ""}`}
+                onClick={() => setAt(idx)}
+              >
+                {idx + 1}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <h3 className="ml-modquiz-q">{q.question}</h3>
+
+      {order[at].map((id, optIdx) => {
+        const revealed = picked !== null;
+        const cls = revealed
+          ? id === 0
+            ? "ml-choice is-correct"
+            : picked === id
+            ? "ml-choice is-wrong"
+            : "ml-choice is-dim"
+          : "ml-choice";
+        return (
+          <button
+            key={optIdx}
+            type="button"
+            className={cls}
+            disabled={revealed}
+            aria-pressed={picked === id}
+            onClick={() => choose(id)}
+          >
+            <span>{"ABCD"[optIdx]}</span>
+            {q.options[id]}
+          </button>
+        );
+      })}
+
+      {picked !== null && (
+        <div className={"ml-modquiz-why " + (picked === 0 ? "good" : "bad")} role="status">
+          <b>{picked === 0 ? "Correct" : "Not quite"}</b>
+          <p>{q.why}</p>
+        </div>
+      )}
+
+      {allDone ? (
+        <div className="ml-modquiz-done">
+          <div>
+            <strong>
+              You scored {score} / {qs.length}
+            </strong>
+            <p>
+              {score === qs.length
+                ? `Clean sweep on Module ${roman[i]}.`
+                : score >= qs.length - 1
+                ? "Solid grasp — check any missed explanation above."
+                : "Read the explanations above, then give it another try."}
+            </p>
+          </div>
+          <button type="button" className="ml-btn" onClick={retake}>
+            <RotateCcw size={15} />
+            Retake quiz
+          </button>
+        </div>
+      ) : (
+        <div className="ml-modquiz-nav">
+          <span className="ml-meta">
+            Question {at + 1} of {qs.length}
+          </span>
+          <div className="ml-actions">
+            {at > 0 && (
+              <button type="button" className="ml-btn" onClick={() => setAt(at - 1)}>
+                Previous
+              </button>
+            )}
+            {(picked !== null || at < qs.length - 1) && (
+              <button
+                type="button"
+                className={"ml-btn " + (picked !== null ? "primary" : "")}
+                onClick={nextUnansweredOrNext}
+              >
+                {picked !== null ? "Next question" : "Skip"}
+                <ArrowRight size={15} />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Lesson({ i, done, mark, go, quizBest, onFinishQuiz }) {
   const m = review[i];
   return (
     <>
@@ -180,6 +331,7 @@ function Lesson({ i, done, mark, go }) {
           <p>{m.check[1]}</p>
         </details>
       </div>
+      <ModuleQuiz i={i} best={quizBest} onFinish={onFinishQuiz} />
       <div className="ml-row">
         <button className="ml-btn" aria-pressed={done} onClick={mark}>
           {done && <Check size={17} />}
@@ -201,7 +353,7 @@ function Lesson({ i, done, mark, go }) {
 }
 
 function Hub({ page, go, state, save, start }) {
-  const { complete, results, best, timed, active } = state;
+  const { complete, results, best, timed, active, moduleQuizBest = {} } = state;
   const next = review.findIndex((_, i) => !complete.includes(i));
   const testing = page === "tests";
   return (
@@ -214,7 +366,7 @@ function Hub({ page, go, state, save, start }) {
             <br />
             Fundamentals
           </h1>
-          <p>9 modules · 13 videos · 60 practice questions</p>
+          <p>9 modules · 13 videos · 9 module quizzes · 60 mock questions</p>
         </div>
         <Plot />
       </section>
@@ -310,7 +462,10 @@ function Hub({ page, go, state, save, start }) {
                       </span>
                       <span>
                         {m.title}
-                        <small>{m.videos.map((v) => v[1]).join(" · ")}</small>
+                        <small>
+                          {m.videos.map((v) => v[1]).join(" · ")}
+                          {moduleQuizBest[i] != null ? ` · Quiz ${moduleQuizBest[i]}/4` : ""}
+                        </small>
                       </span>
                       <time>{m.mins} min</time>
                       <ArrowRight size={16} />
@@ -584,7 +739,7 @@ export default function MlPrep({
       : window.matchMedia("(prefers-color-scheme: dark)").matches,
   );
   const [temp, setTemp] = useState(false);
-  const { active, complete, results, best } = state;
+  const { active, complete, results, best, moduleQuizBest = {} } = state;
   const syncRef = useRef(onSyncComplete);
   syncRef.current = onSyncComplete;
   const save = (patch) => setState((prev) => ({ ...prev, ...patch }));
@@ -618,6 +773,16 @@ export default function MlPrep({
       complete: wasDone ? complete.filter((n) => n !== idx) : [...complete, idx],
     });
     onModuleToggle?.(idx, !wasDone);
+  }
+  function finishModuleQuiz(modIndex, score, total) {
+    setState((prev) => ({
+      ...prev,
+      moduleQuizBest: {
+        ...(prev.moduleQuizBest || {}),
+        [modIndex]: Math.max(prev.moduleQuizBest?.[modIndex] ?? 0, score),
+      },
+    }));
+    onQuizComplete?.({ level: modIndex, score, total, retry: false, moduleQuiz: true });
   }
   function start(level, missed) {
     if (active) return;
@@ -691,6 +856,8 @@ export default function MlPrep({
           done={complete.includes(page)}
           mark={() => toggleModule(page)}
           go={go}
+          quizBest={moduleQuizBest[page]}
+          onFinishQuiz={(score, total) => finishModuleQuiz(page, score, total)}
         />
       ) : page === "quiz" && active ? (
         <Quiz

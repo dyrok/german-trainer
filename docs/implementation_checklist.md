@@ -577,3 +577,13 @@
 - [x] Remove standalone `?study=ml` fork from `src/main.jsx`; wire `?study=ml` initialization, embedded `MlPrep` Journey for `subject === "ml"`, `mlf*` flashcard migration (`sml*` prune), `explain` forwarding in `makeBankQuiz`, and in-app Mock Tests navigation in `src/App.jsx`.
 - [x] Verify clean `bun run build` and verify live deployment on `https://learn.neels.live` via Coolify.
 - [x] Run Playwright visual and interactive verification on live `https://learn.neels.live` across `/?study=ml`, Desktop Light/Dark (`1440×900`), and Mobile (`390×844`) covering Study plan, Module VI Confusion Matrix slider, Mock test submit/score/revise, and Practice tab tiles; visually inspect all screenshots.
+
+
+## Phase 87 — v10.5.1 Per-Module 4-Question ML Quizzes
+
+**Owner:** `product_manager_agent` & `software_developer_agent`
+
+- [ ] Create `src/data/mlModuleQuizzes.js` with 9 × 4 = 36 original, non-duplicate MCQs strictly aligned to each module in `mlReview.js`, and update `src/data/mlFundamentalsAdapter.js` to use them for `ML_COURSE` unit lessons.
+- [ ] Add `ModuleQuiz` inside `Lesson`, `moduleQuizBest` persistence in `algolingo.ml.prep.v1`, Study Plan `Quiz X/4` badges, and `mlPrep.css` semantic styles in Light & Dark modes.
+- [ ] Validate question counts/uniqueness (`36` questions, `0` overlap with `mlPapers.js`) and pass `bun run build` (`0` errors) + Coolify deployment on `https://learn.neels.live`.
+- [ ] Verify live site in Playwright (`1440×900` Light/Dark and `390×844` Mobile) completing Module I quiz end-to-end, confirming `Quiz X/4` on Study Plan, inspecting Module VI + Matrix + Quiz, and checking all screenshots via `read_file`.

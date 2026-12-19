@@ -251,3 +251,8 @@
 - **Product Co-Founder:** The standalone `?study=ml` page proved a much sharper exam-prep loop (time-boxed 2-day plan, 13 vetted short clips, concise notes, interactive confusion-matrix lab, and 3 tiered 20-question mocks with answer keys and targeted missed-question retry) than the previous verbose 5-unit generic `ml` tree. Replacing the old `ml` journey outright removes redundant maintenance and gives learners one coherent path.
 - **Systems Co-Founder:** Keep `mlReview.js` and `mlPapers.js` as the single source of truth via a thin adapter (`mlFundamentalsAdapter.js`), so AlgoLingo's Syllabus Quiz (`60` questions), SM-2 flashcards (`27` cards across 3 decks), 9 Unit Guidebooks, and Mixed Drill stay 100% derived from `?study=ml` with zero duplicated content arrays.
 - **Mandate:** Replace `ml` completely while keeping `s2_ml` (Sprint 2 Campaign Predictor #32 case study) intact as its own separate project course.
+
+
+## v10.5.1 Addendum — Per-Module 4-Question Quizzes (`founders_agent`)
+
+- **Closing the recall gap:** A single `<details>` check per module was easy to skim past. Putting 4 low-friction, immediately explained questions inside each module turns reading into verified comprehension without pulling questions from the 3 × 20 mock bank.

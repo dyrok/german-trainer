@@ -410,6 +410,125 @@
 .ml-prep .ml-answer .wrong {
   color: var(--sem-negative);
 }
+.ml-prep .ml-modquiz {
+  padding: 22px;
+}
+.ml-prep .ml-modquiz-head,
+.ml-prep .ml-modquiz-nav,
+.ml-prep .ml-modquiz-done {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ml-prep .ml-modquiz-pills {
+  display: flex;
+  gap: 6px;
+}
+.ml-prep .ml-modquiz-pills button {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  font:
+    500 13px "JetBrains Mono",
+    monospace;
+  display: grid;
+  place-items: center;
+}
+.ml-prep .ml-modquiz-pills button.is-ok {
+  background: var(--sem-positive-soft);
+  border-color: var(--sem-positive-border);
+  color: var(--sem-positive);
+}
+.ml-prep .ml-modquiz-pills button.is-bad {
+  background: var(--sem-negative-soft);
+  border-color: var(--sem-negative-border);
+  color: var(--sem-negative);
+}
+.ml-prep .ml-modquiz-pills button[aria-current="step"] {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 1px;
+}
+.ml-prep .ml-modquiz-q {
+  font-size: 19px;
+  line-height: 1.35;
+  margin: 16px 0;
+}
+.ml-prep .ml-modquiz .ml-choice:disabled {
+  opacity: 1;
+}
+.ml-prep .ml-modquiz .ml-choice.is-dim {
+  opacity: 0.56;
+}
+.ml-prep .ml-modquiz .ml-choice.is-correct {
+  background: var(--sem-positive-soft);
+  border-color: var(--sem-positive-border);
+  color: var(--sem-positive);
+}
+.ml-prep .ml-modquiz .ml-choice.is-correct span {
+  background: var(--sem-positive);
+  color: #ffffff;
+}
+.ml-prep .ml-modquiz .ml-choice.is-wrong {
+  background: var(--sem-negative-soft);
+  border-color: var(--sem-negative-border);
+  color: var(--sem-negative);
+}
+.ml-prep .ml-modquiz .ml-choice.is-wrong span {
+  background: var(--sem-negative);
+  color: #ffffff;
+}
+.ml-prep .ml-modquiz-why {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+.ml-prep .ml-modquiz-why.good {
+  background: var(--sem-positive-soft);
+  border-color: var(--sem-positive-border);
+}
+.ml-prep .ml-modquiz-why.bad {
+  background: var(--sem-negative-soft);
+  border-color: var(--sem-negative-border);
+}
+.ml-prep .ml-modquiz-why b {
+  display: block;
+  font-size: 13px;
+  font-family: "JetBrains Mono", monospace;
+}
+.ml-prep .ml-modquiz-why.good b {
+  color: var(--sem-positive);
+}
+.ml-prep .ml-modquiz-why.bad b {
+  color: var(--sem-negative);
+}
+.ml-prep .ml-modquiz-why p {
+  margin: 6px 0 0;
+  color: var(--ink);
+  font-size: 15px;
+}
+.ml-prep .ml-modquiz-nav {
+  margin-top: 16px;
+}
+.ml-prep .ml-modquiz-nav .ml-actions {
+  margin: 0;
+}
+.ml-prep .ml-modquiz-done {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.ml-prep .ml-modquiz-done strong {
+  display: block;
+  font-size: 17px;
+}
+.ml-prep .ml-modquiz-done p {
+  margin: 4px 0 0;
+  font-size: 14px;
+}
 @media (hover: hover) {
   .ml-prep :is(.ml-lesson, .ml-video, .ml-choice, .ml-btn:not(.primary)):enabled:hover,
   .ml-prep a.ml-video:hover {
@@ -450,10 +569,13 @@
   .ml-prep .ml-paper .ml-actions {
     margin-bottom: 0;
   }
-  .ml-prep :is(.ml-lesson, .ml-video, .ml-after, .ml-sheet article, .ml-lab, .ml-answer, details) {
+  .ml-prep :is(.ml-lesson, .ml-video, .ml-after, .ml-sheet article, .ml-lab, .ml-answer, .ml-modquiz, details) {
     gap: 10px;
     padding: 16px 12px;
     font-size: 16px;
+  }
+  .ml-prep .ml-modquiz-q {
+    font-size: 17px;
   }
   .ml-prep .ml-lesson {
     grid-template-columns: auto 1fr auto;

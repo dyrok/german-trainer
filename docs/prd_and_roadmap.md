@@ -275,3 +275,9 @@ Companion briefs and gates are documented in [Design](design.md), [UX and person
 | Embedded Journey UX | `subject === "ml"` -> Learn renders `MlPrep` embedded cleanly in Light, Dark, and Mobile (`390×844`) with Confusion Matrix slider lab, 2-day schedule, and 3×20 Mocks. | `software_developer_agent` |
 | Deep link & Practice integration | `/?study=ml` opens unified `ml` Journey with no onboarding block; Practice tab (`ml`) opens Mock tests in-app and shows 60 Syllabus MCQs, 27 flashcards, and 9 Guidebooks. | `software_developer_agent` |
 | Release Verification | `bun run build` passes with 0 errors; live Coolify deploy succeeds; Playwright audit passes with 0 console/page errors and 0 horizontal overflow. | `product_manager_agent` |
+
+
+## v10.5.1 Addendum — Per-Module 4-Question Quizzes (`product_manager_agent`)
+
+**Target Version:** `10.5.1`
+**Scope:** Add an inline 4-question comprehension quiz at the end of each of the 9 ML Fundamentals modules (`36` original questions total), wired into `MlPrep.jsx`, `mlPrep.css`, and `mlFundamentalsAdapter.js`, verified on live `https://learn.neels.live` across Light, Dark, and Mobile (`390×844`).

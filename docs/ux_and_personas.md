@@ -312,3 +312,10 @@ Announce permission errors, recording start and stop, and reply completion to sc
 - **Zero-friction deep links:** Opening `/?study=ml` marks onboarding complete automatically and activates `subject = "ml"` on the `learn` tab (`?view=tests` opens the Mock Tests tab directly; `?theme=dark|light` respects the requested palette).
 - **Practice-to-Journey handoff:** In the Practice tab for `ml`, replace the external full-page reload with an in-app **Mock tests · Easy, Medium & Hard** tile that jumps straight to `learn` -> Mock tests, while linking `s2_ml` cleanly across without leaving AlgoLingo.
 - **Input-safe keyboard shortcuts:** Guard `Quiz` keyboard listeners (`1–4`, `←`, `→`) against `<input>`, `<textarea>`, `<select>`, and `contentEditable` targets so chatting with Mentor Companion never accidentally marks or skips mock exam answers.
+
+
+## v10.5.1 Addendum — Per-Module 4-Question Quizzes (`ux_agent`)
+
+- **Immediate comprehension check:** Right after reading a module's notes and active-recall prompt, learners answer 4 targeted multiple-choice questions on that exact module with immediate feedback and worked explanations before moving to the next module.
+- **Unspoiled mock tests:** Every per-module quiz uses original questions distinct from `mlPapers.js` so the 3 × 20 Easy/Medium/Hard mock papers stay fresh as blind assessment.
+- **Retake shuffle & safety:** Each retake re-shuffles option positions while persisting only the best score per module; global mock-quiz keyboard listeners remain isolated from `ModuleQuiz`.
