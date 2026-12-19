@@ -4127,6 +4127,15 @@ function AppInner() {
                     <h1 className="font-studio text-3xl font-medium mt-1">Practice · {sem3Course.title}</h1>
                   </div>
 
+                  {(subject === "ml" || subject === "s2_ml") && (
+                    <Tile
+                      label="ML Fundamentals · Exam prep"
+                      sub="13 short videos · 3 × 20 MCQs"
+                      icon={ClipboardCheck}
+                      onClick={() => window.location.assign(`/?study=ml&subject=${subject}&theme=${dark ? "dark" : "light"}`)}
+                    />
+                  )}
+
                   <button
                     type="button"
                     onClick={() =>
