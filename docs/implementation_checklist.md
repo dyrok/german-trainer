@@ -571,9 +571,9 @@
 
 **Owner:** `product_manager_agent` & `software_developer_agent`
 
-- [ ] Build `src/data/mlFundamentalsAdapter.js` exporting `ML_COURSE` (9 modules & guidebooks from `mlReview.js`), `ML_QUIZ` (60 explained MCQs from `mlPapers.js`), `ML_MODULE_CARDS` (27 cards across 3 decks), and `ML_MIXED_BLITZ`.
-- [ ] Wire `src/data/sem3Loader.js` to serve `mlFundamentalsAdapter.js` for `ml` and remove obsolete `ml` data from `src/data/sem3Curriculum.js`.
-- [ ] Upgrade `src/components/practice/MlPrep.jsx` and `src/components/practice/mlPrep.css` to support `embedded` mode, `initialView`/`viewRequest`, `onSyncComplete`/`onModuleToggle`/`onQuizComplete`, input-safe keyboard shortcuts, and mobile/dark-mode polish.
-- [ ] Remove standalone `?study=ml` fork from `src/main.jsx`; wire `?study=ml` initialization, embedded `MlPrep` Journey for `subject === "ml"`, `mlf*` flashcard migration (`sml*` prune), `explain` forwarding in `makeBankQuiz`, and in-app Mock Tests navigation in `src/App.jsx`.
-- [ ] Verify clean `bun run build` and verify live deployment on `https://learn.neels.live` via Coolify.
-- [ ] Run Playwright visual and interactive verification on live `https://learn.neels.live` across `/?study=ml`, Desktop Light/Dark (`1440×900`), and Mobile (`390×844`) covering Study plan, Module VI Confusion Matrix slider, Mock test submit/score/revise, and Practice tab tiles; visually inspect all screenshots.
+- [x] Build `src/data/mlFundamentalsAdapter.js` exporting `ML_COURSE` (9 modules & guidebooks from `mlReview.js`), `ML_QUIZ` (60 explained MCQs from `mlPapers.js`), `ML_MODULE_CARDS` (27 cards across 3 decks), and `ML_MIXED_BLITZ`.
+- [x] Wire `src/data/sem3Loader.js` to serve `mlFundamentalsAdapter.js` for `ml` and remove obsolete `ml` data from `src/data/sem3Curriculum.js`.
+- [x] Upgrade `src/components/practice/MlPrep.jsx` and `src/components/practice/mlPrep.css` to support `embedded` mode, `initialView`/`viewRequest`, `onSyncComplete`/`onModuleToggle`/`onQuizComplete`, input-safe keyboard shortcuts, and mobile/dark-mode polish.
+- [x] Remove standalone `?study=ml` fork from `src/main.jsx`; wire `?study=ml` initialization, embedded `MlPrep` Journey for `subject === "ml"`, `mlf*` flashcard migration (`sml*` prune), `explain` forwarding in `makeBankQuiz`, and in-app Mock Tests navigation in `src/App.jsx`.
+- [x] Verify clean `bun run build` and verify live deployment on `https://learn.neels.live` via Coolify.
+- [x] Run Playwright visual and interactive verification on live `https://learn.neels.live` across `/?study=ml`, Desktop Light/Dark (`1440×900`), and Mobile (`390×844`) covering Study plan, Module VI Confusion Matrix slider, Mock test submit/score/revise, and Practice tab tiles; visually inspect all screenshots.
