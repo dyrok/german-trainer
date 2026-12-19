@@ -48,13 +48,14 @@ export function loadSem3Data() {
   if (!loadPromise) {
     loadPromise = Promise.all([
       import("./sem3Curriculum.js"),
+      import("./mlFundamentalsAdapter.js"),
       import("./placePredictCurriculum.js"),
       import("./lruCurriculum.js"),
       import("./sprint2/sepmPetPalCurriculum.js"),
       import("./sprint2/mlCampaignCurriculum.js"),
       import("./sprint2/aiRefundCurriculum.js"),
       import("./sprint2/dsa2StringTransformCurriculum.js"),
-    ]).then(([sem3, pp, lru, s2se, s2ml, s2ai, s2dp]) => {
+    ]).then(([sem3, mlFund, pp, lru, s2se, s2ml, s2ai, s2dp]) => {
       const s2Blitz = {
         s2_sepm: cleanS2Blitz(s2se.S2_SEPM_MIXED_BLITZ),
         s2_ml: cleanS2Blitz(s2ml.S2_ML_MIXED_BLITZ),
@@ -64,6 +65,7 @@ export function loadSem3Data() {
       cachedBundle = {
         SEM3_CURRICULUM: {
           ...sem3.SEM3_CURRICULUM,
+          ml: mlFund.ML_COURSE,
           lru: lru.LRU_COURSE,
           s2_sepm: cleanS2Course(s2se.S2_SEPM_COURSE),
           s2_ml: cleanS2Course(s2ml.S2_ML_COURSE),
@@ -72,12 +74,14 @@ export function loadSem3Data() {
         },
         AI_QUIZ: sem3.AI_QUIZ,
         SEPM_QUIZ: sem3.SEPM_QUIZ,
-        ML_QUIZ: sem3.ML_QUIZ,
+        ML_QUIZ: mlFund.ML_QUIZ,
         AI_MODULE_CARDS: sem3.AI_MODULE_CARDS,
         SEPM_MODULE_CARDS: sem3.SEPM_MODULE_CARDS,
-        ML_MODULE_CARDS: sem3.ML_MODULE_CARDS,
+        ML_MODULE_CARDS: mlFund.ML_MODULE_CARDS,
         buildSem3MixedBlitz: (subjectId) =>
-          subjectId === "lru"
+          subjectId === "ml"
+            ? mlFund.ML_MIXED_BLITZ
+            : subjectId === "lru"
             ? lru.LRU_MIXED_BLITZ
             : s2Blitz[subjectId] || sem3.buildSem3MixedBlitz(subjectId),
         PLACEPREDICT_QUIZ: pp.PLACEPREDICT_QUIZ,

@@ -11,6 +11,12 @@
   line-height: 1.48;
   overflow-wrap: anywhere;
 }
+.ml-prep.ml-prep-embedded {
+  padding: 4px 0 28px;
+}
+.ml-prep.ml-prep-embedded .ml-hero {
+  padding-top: 8px;
+}
 .ml-prep :is(header, .ml-row, .ml-hero, .ml-paper, .ml-after) {
   display: flex;
   align-items: center;
@@ -375,6 +381,9 @@
   position: fixed;
   margin: auto;
   padding: 24px;
+  background: var(--bg-surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
   color: var(--ink);
   width: min(440px, 94vw);
 }
@@ -415,9 +424,15 @@
     padding-inline: 16px;
     font-size: 16px;
   }
+  .ml-prep.ml-prep-embedded {
+    padding-inline: 0;
+  }
   .ml-prep .ml-hero {
     position: relative;
     padding: 24px 0 10px;
+  }
+  .ml-prep .ml-hero > div {
+    padding-right: 76px;
   }
   .ml-prep .ml-hero p {
     font-size: 14px;

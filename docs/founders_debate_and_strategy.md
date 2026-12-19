@@ -244,3 +244,10 @@
 - **P0 — Voluntary sharing.** Keep sharing off by default. After a question is sent, offer a separate **Share for course improvement** action that explains who can read the note, why, and for how long. Save only the approved text, course or lesson ID, and expiry in a small first-party database. Exclude transcripts, uploads, audio, AI replies, and learner identifiers. Restrict review to authorized auditors, give the learner a private deletion link, and expire notes after 90 days.
 - **P1 — Review recurring gaps.** Group notes by lesson and theme, then turn repeated questions into concrete edits to explanations, examples, or quiz feedback. Keep learner wording out of shared audit reports.
 - **P2 — Check whether revisions help.** Compare recurring themes after a course update using aggregate counts, recognizing that voluntary submissions reflect only the learners who chose to share.
+
+
+## v10.5.0 Addendum — ML Fundamentals Journey Replacement (`founders_agent`)
+
+- **Product Co-Founder:** The standalone `?study=ml` page proved a much sharper exam-prep loop (time-boxed 2-day plan, 13 vetted short clips, concise notes, interactive confusion-matrix lab, and 3 tiered 20-question mocks with answer keys and targeted missed-question retry) than the previous verbose 5-unit generic `ml` tree. Replacing the old `ml` journey outright removes redundant maintenance and gives learners one coherent path.
+- **Systems Co-Founder:** Keep `mlReview.js` and `mlPapers.js` as the single source of truth via a thin adapter (`mlFundamentalsAdapter.js`), so AlgoLingo's Syllabus Quiz (`60` questions), SM-2 flashcards (`27` cards across 3 decks), 9 Unit Guidebooks, and Mixed Drill stay 100% derived from `?study=ml` with zero duplicated content arrays.
+- **Mandate:** Replace `ml` completely while keeping `s2_ml` (Sprint 2 Campaign Predictor #32 case study) intact as its own separate project course.

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -337,8 +337,10 @@ function SubmitDialog({ count, n, flagged, cancel, submit }) {
   const ref = React.useRef(null);
   useEffect(() => {
     const dialog = ref.current;
-    dialog.showModal();
-    return () => dialog.close();
+    if (dialog && !dialog.open) dialog.showModal();
+    return () => {
+      if (dialog?.open) dialog.close();
+    };
   }, []);
   return (
     <dialog ref={ref} className="ml-sheet ml-confirm" aria-label="Submit test" onCancel={cancel}>
@@ -384,6 +386,9 @@ function Quiz({ run, change, submit, go }) {
     if (confirm) return;
     function onKey(e) {
       if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
+      const target = e.target;
+      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+      if (target?.closest?.("[data-mentor-surface], [data-mentor-entry]")) return;
       if (/^[1-4]$/.test(e.key)) select(order[at][Number(e.key) - 1]);
       else if (e.key === "ArrowRight" && at < n - 1) move(at + 1);
       else if (e.key === "ArrowLeft" && at > 0) move(at - 1);
@@ -561,10 +566,17 @@ function Score({ run, go, retry, busy }) {
   );
 }
 
-export default function MlPrep() {
+export default function MlPrep({
+  embedded = false,
+  initialView = null,
+  viewRequest = null,
+  onSyncComplete = null,
+  onModuleToggle = null,
+  onQuizComplete = null,
+} = {}) {
   const [state, setState] = useState(getState);
-  const [page, setPage] = useState(
-    state.active ? "quiz" : params.get("view") === "tests" ? "tests" : "study",
+  const [page, setPage] = useState(() =>
+    state.active ? "quiz" : (initialView || (!embedded && params.get("view"))) === "tests" ? "tests" : "study",
   );
   const [dark, setDark] = useState(
     params.get("theme")
@@ -573,15 +585,26 @@ export default function MlPrep() {
   );
   const [temp, setTemp] = useState(false);
   const { active, complete, results, best } = state;
+  const syncRef = useRef(onSyncComplete);
+  syncRef.current = onSyncComplete;
   const save = (patch) => setState((prev) => ({ ...prev, ...patch }));
   function go(p) {
     setPage(p);
     toTop();
   }
   useEffect(() => {
+    if (!viewRequest?.view) return;
+    setPage(viewRequest.view);
+    toTop();
+  }, [viewRequest?.nonce, viewRequest?.view]);
+  useEffect(() => {
+    syncRef.current?.(complete);
+  }, [complete]);
+  useEffect(() => {
+    if (embedded) return;
     document.documentElement.classList.toggle("dark", dark);
     document.title = "ML Fundamentals · AlgoLingo";
-  }, [dark]);
+  }, [dark, embedded]);
   useEffect(() => {
     try {
       localStorage.setItem(key, JSON.stringify(state));
@@ -589,6 +612,13 @@ export default function MlPrep() {
       setTemp(true);
     }
   }, [state]);
+  function toggleModule(idx) {
+    const wasDone = complete.includes(idx);
+    save({
+      complete: wasDone ? complete.filter((n) => n !== idx) : [...complete, idx],
+    });
+    onModuleToggle?.(idx, !wasDone);
+  }
   function start(level, missed) {
     if (active) return;
     const ids = missed ?? papers[level].map((_, i) => i);
@@ -608,7 +638,7 @@ export default function MlPrep() {
   }
   function finish(expired = false) {
     if (!active) return;
-    const { level, picks, retry } = active;
+    const { level, picks, retry, ids } = active;
     const score = picks.filter((p) => p === 0).length;
     const result = { ...active, score, expired };
     if (retry) {
@@ -622,6 +652,7 @@ export default function MlPrep() {
       });
       go("review" + level);
     }
+    onQuizComplete?.({ level, score, total: ids.length, retry: !!retry });
   }
   useEffect(() => {
     if (!active?.end) return;
@@ -638,28 +669,27 @@ export default function MlPrep() {
   }, [active]);
   const result =
     page === "retry" ? state.lastRetry : String(page).startsWith("review") ? results[page.slice(6)] : null;
+  const Wrapper = embedded ? "div" : "main";
   return (
-    <main className="ml-prep">
-      <header>
-        <a href={"/?tab=practice&subject=" + homeSubject}>
-          <ArrowLeft size={16} />
-          AlgoLingo
-        </a>
-        <button aria-label="Change theme" className="ml-btn" onClick={() => setDark(!dark)}>
-          {dark ? <Sun size={17} /> : <Moon size={17} />}
-        </button>
-      </header>
+    <Wrapper className={embedded ? "ml-prep ml-prep-embedded" : "ml-prep"}>
+      {!embedded && (
+        <header>
+          <a href={"/?tab=practice&subject=" + homeSubject}>
+            <ArrowLeft size={16} />
+            AlgoLingo
+          </a>
+          <button aria-label="Change theme" className="ml-btn" onClick={() => setDark(!dark)}>
+            {dark ? <Sun size={17} /> : <Moon size={17} />}
+          </button>
+        </header>
+      )}
       {temp && <p>Storage unavailable. Keep this tab open to retain your attempt.</p>}
       {typeof page === "number" ? (
         <Lesson
           key={page}
           i={page}
           done={complete.includes(page)}
-          mark={() =>
-            save({
-              complete: complete.includes(page) ? complete.filter((n) => n !== page) : [...complete, page],
-            })
-          }
+          mark={() => toggleModule(page)}
           go={go}
         />
       ) : page === "quiz" && active ? (
@@ -675,8 +705,9 @@ export default function MlPrep() {
         <Hub page={page} go={go} state={state} save={save} start={start} />
       )}
       <footer>
-        AlgoLingo · ML Fundamentals · {temp ? "Session only" : "Progress saved in this browser"}
+        {embedded ? "ML Fundamentals" : "AlgoLingo · ML Fundamentals"} ·{" "}
+        {temp ? "Session only" : "Progress saved in this browser"}
       </footer>
-    </main>
+    </Wrapper>
   );
 }

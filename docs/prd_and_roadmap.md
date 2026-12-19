@@ -262,3 +262,16 @@ Give course admins a way to find recurring doubts and improve explanations, exam
 The chat implementation scopes can proceed in parallel once the engineers agree on the composer and wire interfaces. Phase 78 starts with the integrated chat build and owns existing chat regressions. Phases 79–81 cover the learner question audit. Defer routing analytics, quality tuning, and grouping audit notes by theme to P1. Defer hands-free conversation, multiple attachments, and comparing aggregate question themes after course revisions to P2.
 
 Companion briefs and gates are documented in [Design](design.md), [UX and personas](ux_and_personas.md), [Founders strategy](founders_debate_and_strategy.md), [Technical architecture](tech_architecture.md), and the [implementation checklist](implementation_checklist.md).
+
+
+## v10.5.0 Addendum — ML Fundamentals Journey Replacement (`product_manager_agent`)
+
+**Target Version:** `10.5.0`
+**Scope:** Replace the legacy 5-unit Machine Learning (`ml`) Journey, quiz bank, flashcards, and mixed blitz with the complete `?study=ml` (`MlPrep` + `mlReview.js` + `mlPapers.js`) curriculum and interactive UX inside AlgoLingo.
+
+| Gate | Requirement | Owner |
+| :--- | :--- | :--- |
+| Adapter parity | All 9 modules, 13 video links, code blocks, recall checks, and all 60 mock questions map into `ML_COURSE`, `ML_QUIZ`, `ML_MODULE_CARDS`, and `ML_MIXED_BLITZ`. | `software_developer_agent` |
+| Embedded Journey UX | `subject === "ml"` -> Learn renders `MlPrep` embedded cleanly in Light, Dark, and Mobile (`390×844`) with Confusion Matrix slider lab, 2-day schedule, and 3×20 Mocks. | `software_developer_agent` |
+| Deep link & Practice integration | `/?study=ml` opens unified `ml` Journey with no onboarding block; Practice tab (`ml`) opens Mock tests in-app and shows 60 Syllabus MCQs, 27 flashcards, and 9 Guidebooks. | `software_developer_agent` |
+| Release Verification | `bun run build` passes with 0 errors; live Coolify deploy succeeds; Playwright audit passes with 0 console/page errors and 0 horizontal overflow. | `product_manager_agent` |

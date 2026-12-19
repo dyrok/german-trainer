@@ -304,3 +304,11 @@ Announce permission errors, recording start and stop, and reply completion to sc
 - **Audit notes.** Keep a small, admin-only record of the submitted question text, course and lesson or quiz reference when available, and date. Include edited dictation only as the final text the learner sends. Exclude drafts, raw audio, images, replies, account identifiers, and questions that appear to contain personal or sensitive information. Use these notes only for content audits and course improvement.
 - **Admin journey.** Open **Content Audit → Learner questions**, filter by course, lesson, or date, and read the shared questions next to their lesson links. Use recurring doubts to identify a missing explanation or example. During a later audit, revisit the same lesson to see whether the question still comes up.
 - **Example.** Several learners ask “Why does converting ABCD to AB cost more than going the other way?” on the weighted edit-distance quiz. The admin opens that quiz and adds a side-by-side example showing two inserts at cost 1 each and two deletes at cost 4 each.
+
+
+## v10.5.0 Addendum — ML Fundamentals Journey Replacement (`ux_agent`)
+
+- **Single unified ML destination:** Learners arriving via **Course Switcher -> Machine Learning** or opening `/?study=ml` directly land in the exact same **ML Fundamentals** Journey (`9 modules · 13 videos · 60 practice questions`) inside AlgoLingo, keeping their Streak, XP, Mentor Companion, theme, and Practice tools unified.
+- **Zero-friction deep links:** Opening `/?study=ml` marks onboarding complete automatically and activates `subject = "ml"` on the `learn` tab (`?view=tests` opens the Mock Tests tab directly; `?theme=dark|light` respects the requested palette).
+- **Practice-to-Journey handoff:** In the Practice tab for `ml`, replace the external full-page reload with an in-app **Mock tests · Easy, Medium & Hard** tile that jumps straight to `learn` -> Mock tests, while linking `s2_ml` cleanly across without leaving AlgoLingo.
+- **Input-safe keyboard shortcuts:** Guard `Quiz` keyboard listeners (`1–4`, `←`, `→`) against `<input>`, `<textarea>`, `<select>`, and `contentEditable` targets so chatting with Mentor Companion never accidentally marks or skips mock exam answers.

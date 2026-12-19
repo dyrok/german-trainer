@@ -75,6 +75,7 @@ const VisualLabsGallery = lazy(() =>
 const AdminDashboard = lazy(() =>
   import("./components/admin/AdminDashboard.jsx").then((m) => ({ default: m.AdminDashboard }))
 );
+const MlPrep = lazy(() => import("./components/practice/MlPrep.jsx"));
 
 function isStandaloneMode() {
   if (typeof window === "undefined") return false;
@@ -321,7 +322,7 @@ function seedSem3CardsFrom(mod) {
   return [
     ...mod.AI_MODULE_CARDS.map(([deck, q, a], i) => newCard(q, a, deck, null, "sai" + i, "ai")),
     ...mod.SEPM_MODULE_CARDS.map(([deck, q, a], i) => newCard(q, a, deck, null, "ssep" + i, "sepm")),
-    ...mod.ML_MODULE_CARDS.map(([deck, q, a], i) => newCard(q, a, deck, null, "sml" + i, "ml")),
+    ...mod.ML_MODULE_CARDS.map(([deck, q, a], i) => newCard(q, a, deck, null, "mlf" + i, "ml")),
     ...mod.PLACEPREDICT_MODULE_CARDS.map(([deck, q, a], i) => newCard(q, a, deck, null, "spp" + i, "placepredict")),
     ...(mod.LRU_MODULE_CARDS || []).map(([deck, q, a], i) => newCard(q, a, deck, null, "slru" + i, "lru")),
     ...(mod.S2_SEPM_MODULE_CARDS || []).map(([deck, q, a], i) => newCard(q, a, deck, null, "s2sep" + i, "s2_sepm")),
@@ -461,7 +462,11 @@ function migrate(d) {
 
 function makeBankQuiz(bank, section, n = 15) {
   return shuffle(bank).slice(0, n).map((item) => ({
-    section, prompt: item.q, options: shuffle(item.o), answer: item.o[LETTER_IDX[item.c]],
+    section,
+    prompt: item.q,
+    options: shuffle(item.o),
+    answer: item.o[LETTER_IDX[item.c]],
+    ...(item.explain ? { explain: item.explain } : {}),
   }));
 }
 function makeReactQuiz(n = 15) { return makeBankQuiz(REACT_QUIZ, "React", n); }
@@ -490,7 +495,7 @@ const SUBJECTS = {
   s2_dsa2: { id: "s2_dsa2", label: "S2 · DSA II (String #148)", sub: "Ground-zero Weighted DP · Python & Viva Rehearsal", icon: Code, badge: "S2DP" },
   placepredict: { id: "placepredict", label: "PlacePredict (Project)", sub: "90-min ML deep dive · Live app", icon: GraduationCap, badge: "PP" },
   lru: { id: "lru", label: "LRU Cache (Project)", sub: "60-min C++ mini project · Run & test", icon: Database, badge: "LRU" },
-  ml: { id: "ml", label: "Machine Learning", sub: "Sklearn · Reg · Clf · KMeans · PCA", icon: LineChart, badge: "ML" },
+  ml: { id: "ml", label: "Machine Learning", sub: "9 modules · 13 videos · 3×20 mocks", icon: LineChart, badge: "ML" },
   ai: { id: "ai", label: "AI Tools & Prompting", sub: "CO1–CO5 · Workflows · Ethics", icon: Wand2, badge: "AI" },
   sepm: { id: "sepm", label: "SEPM (Sem 3)", sub: "SDLC · SRS · UML · CPM · Scrum", icon: CheckSquare, badge: "SE" },
   german: { id: "german", label: "German A1", sub: "Deutsch lernen", icon: Languages, badge: "DE" },
@@ -2203,6 +2208,7 @@ function AppInner() {
   const [authModalMode, setAuthModalMode] = useState("login");
   const [tab, setTab] = useState("learn"); // learn | practice | review | tutor | profile | manage | admin
   const [dsaPracticeTab, setDsaPracticeTab] = useState("labs"); // labs | cpplab | code100 | quizzes | flashcards | glossary
+  const [mlViewRequest, setMlViewRequest] = useState(null);
   const [initialCode100Id, setInitialCode100Id] = useState(null);
   const [initialCppPresetId, setInitialCppPresetId] = useState(null);
   const [aiAccess, setAiAccess] = useState(null);
@@ -2289,7 +2295,15 @@ function AppInner() {
     try {
       const sp = new URLSearchParams(window.location.search);
       const t = sp.get("tab");
-      if (t === "cpplab") { setTab("practice"); setDsaPracticeTab("cpplab"); }
+      const study = sp.get("study");
+      if (study === "ml") {
+        markOnboarded();
+        setOnboarded(true);
+        setTab("learn");
+        if (sp.get("view") === "tests") setMlViewRequest({ view: "tests", nonce: 1 });
+        const themeParam = sp.get("theme");
+        if (themeParam === "dark" || themeParam === "light") setDark(themeParam === "dark");
+      } else if (t === "cpplab") { setTab("practice"); setDsaPracticeTab("cpplab"); }
       else if (t === "labs") { setTab("practice"); setDsaPracticeTab("labs"); }
       else if (t === "practice" || t === "code100") { setTab("practice"); setDsaPracticeTab("code100"); }
       else if (t === "review" || t === "tutor" || t === "profile" || t === "manage" || t === "admin") { setTab(t); }
@@ -2298,9 +2312,20 @@ function AppInner() {
       const [loadedRaw, me] = await Promise.all([loadData(), authMe()]);
       let d = migrate(loadedRaw);
       if (d.daily.day !== todayStr()) d = { ...d, daily: { day: todayStr(), newDone: 0 } };
+      let urlTheme = null;
       try {
-        const subjParam = new URLSearchParams(window.location.search).get("subject");
-        if (subjParam && SUBJECTS[subjParam]) d = { ...d, subject: subjParam };
+        const sp = new URLSearchParams(window.location.search);
+        const subjParam = sp.get("subject");
+        if (sp.get("study") === "ml") {
+          d = { ...d, subject: "ml" };
+          const themeParam = sp.get("theme");
+          if (themeParam === "dark" || themeParam === "light") {
+            urlTheme = themeParam === "dark";
+            d = { ...d, settings: { ...d.settings, dark: urlTheme } };
+          }
+        } else if (subjParam && SUBJECTS[subjParam]) {
+          d = { ...d, subject: subjParam };
+        }
       } catch {}
       if (me?.authenticated && me?.user) {
         setAuthUser(me.user);
@@ -2339,7 +2364,8 @@ function AppInner() {
           persist(d);
         }
       }
-      if (d.settings?.dark) setDark(d.settings.dark);
+      if (urlTheme !== null) setDark(urlTheme);
+      else if (d.settings?.dark) setDark(d.settings.dark);
       setPersistent(hasStore());
       setAuthChecked(true);
       setData(d);
@@ -2559,10 +2585,14 @@ function AppInner() {
     startTransition(() => {
       setData((prev) => {
         if (!prev) return prev;
-        const have = new Set((prev.cards || []).map((c) => c.id));
+        const baseCards = (prev.cards || []).filter(
+          (c) => !(c.subject === "ml" && String(c.id).startsWith("sml"))
+        );
+        const prunedLegacy = baseCards.length !== (prev.cards || []).length;
+        const have = new Set(baseCards.map((c) => c.id));
         const missing = seedSem3CardsFrom(sem3Mod).filter((rc) => !have.has(rc.id));
-        if (!missing.length) return prev;
-        const next = { ...prev, cards: [...prev.cards, ...missing] };
+        if (!missing.length && !prunedLegacy) return prev;
+        const next = { ...prev, cards: [...baseCards, ...missing] };
         persist(next);
         return next;
       });
@@ -2685,6 +2715,31 @@ function AppInner() {
   }, [gameHistory]);
 
   const handleChangeDsaSection = useCallback((sec) => commit((d) => ({ ...d, dsaSection: sec })), [commit]);
+  const handleSyncMlModules = useCallback((completeIndices) => {
+    const doneSet = new Set((completeIndices || []).map((i) => `ml-mod-${i + 1}`));
+    setData((prev) => {
+      if (!prev) return prev;
+      const cl = prev.completedLessons || {};
+      let changed = false;
+      const nextCl = { ...cl };
+      for (let i = 1; i <= 9; i++) {
+        const id = `ml-mod-${i}`;
+        const shouldBeDone = doneSet.has(id);
+        const currentlyDone = !!cl[id];
+        if (shouldBeDone && !currentlyDone) {
+          nextCl[id] = { bestAccuracy: 100, completedAt: todayStr() };
+          changed = true;
+        } else if (!shouldBeDone && currentlyDone) {
+          delete nextCl[id];
+          changed = true;
+        }
+      }
+      if (!changed) return prev;
+      const next = { ...prev, completedLessons: nextCl };
+      persist(next);
+      return next;
+    });
+  }, []);
   const handleStartLesson = useCallback((lesson, unit) => setLessonView({ lesson, unit }), []);
   const handleOpenGuidebook = useCallback((unit) => setGuidebookUnit(unit), []);
   const handleOpenTarget = useCallback((target) => setSubview(target), []);
@@ -3913,37 +3968,58 @@ function AppInner() {
                   initial="initial"
                   animate="animate"
                 >
-                  <LearningPath
-                    subject={subject}
-                    sem3Course={sem3Course}
-                    sem3Loading={sem3Loading}
-                    dsaSection={dsaSectionVal}
-                    onChangeDsaSection={handleChangeDsaSection}
-                    completedLessons={data.completedLessons || {}}
-                    openedChests={data.openedChests || {}}
-                    onStartLesson={handleStartLesson}
-                    onOpenGuidebook={handleOpenGuidebook}
-                    playSfx={game.sound ? playSfx : null}
-                    onClaimChest={(chestId, unit) => {
-                      if (data.openedChests?.[chestId]) return;
-                      const regularLessons = (unit?.lessons || []).filter((l) => l.kind !== "boss");
-                      const regularDone = regularLessons.filter((l) => !!data.completedLessons?.[l.id]).length;
-                      if (regularLessons.length === 0 || regularDone < regularLessons.length) {
-                        playSfx("locked");
-                        showFlash(`Finish all ${regularLessons.length} lessons in this unit to unlock +25 gems`);
-                        return;
-                      }
-                      commit((d) => ({ ...d, openedChests: { ...(d.openedChests || {}), [chestId]: todayStr() } }));
-                      gameEvent("lessonDone", { xp: 15, coins: 25, sfx: "chest" });
-                      showFlash("Milestone claimed · +25 gems, +15 XP");
-                    }}
-                    onOpenTarget={handleOpenTarget}
-                    onOpenCode100={handleOpenCode100}
-                    onOpenCode100Problem={handleOpenCode100Problem}
-                    onOpenLabs={handleOpenLabs}
-                    onOpenCppLab={handleOpenCppLab}
-                    onAskAI={handleAskAI}
-                  />
+                  {subject === "ml" ? (
+                    <Suspense fallback={LazyFallback}>
+                      <MlPrep
+                        embedded
+                        initialView={mlViewRequest?.view}
+                        viewRequest={mlViewRequest}
+                        onSyncComplete={handleSyncMlModules}
+                        onModuleToggle={(_idx, isNowDone) => {
+                          if (!isNowDone) return;
+                          commit((d) => ({ ...d, streak: bumpStreak(d.streak) }));
+                          gameEvent("lessonDone", { xp: 20, coins: 5 });
+                        }}
+                        onQuizComplete={({ score, total }) => {
+                          const pct = total ? Math.round((100 * score) / total) : 0;
+                          commit((d) => ({ ...d, streak: bumpStreak(d.streak) }));
+                          gameEvent("quizDone", { xp: Math.max(10, score * 3), coins: 5, pct });
+                        }}
+                      />
+                    </Suspense>
+                  ) : (
+                    <LearningPath
+                      subject={subject}
+                      sem3Course={sem3Course}
+                      sem3Loading={sem3Loading}
+                      dsaSection={dsaSectionVal}
+                      onChangeDsaSection={handleChangeDsaSection}
+                      completedLessons={data.completedLessons || {}}
+                      openedChests={data.openedChests || {}}
+                      onStartLesson={handleStartLesson}
+                      onOpenGuidebook={handleOpenGuidebook}
+                      playSfx={game.sound ? playSfx : null}
+                      onClaimChest={(chestId, unit) => {
+                        if (data.openedChests?.[chestId]) return;
+                        const regularLessons = (unit?.lessons || []).filter((l) => l.kind !== "boss");
+                        const regularDone = regularLessons.filter((l) => !!data.completedLessons?.[l.id]).length;
+                        if (regularLessons.length === 0 || regularDone < regularLessons.length) {
+                          playSfx("locked");
+                          showFlash(`Finish all ${regularLessons.length} lessons in this unit to unlock +25 gems`);
+                          return;
+                        }
+                        commit((d) => ({ ...d, openedChests: { ...(d.openedChests || {}), [chestId]: todayStr() } }));
+                        gameEvent("lessonDone", { xp: 15, coins: 25, sfx: "chest" });
+                        showFlash("Milestone claimed · +25 gems, +15 XP");
+                      }}
+                      onOpenTarget={handleOpenTarget}
+                      onOpenCode100={handleOpenCode100}
+                      onOpenCode100Problem={handleOpenCode100Problem}
+                      onOpenLabs={handleOpenLabs}
+                      onOpenCppLab={handleOpenCppLab}
+                      onAskAI={handleAskAI}
+                    />
+                  )}
                 </motion.div>
               )}
 
@@ -4127,12 +4203,29 @@ function AppInner() {
                     <h1 className="font-studio text-3xl font-medium mt-1">Practice · {sem3Course.title}</h1>
                   </div>
 
-                  {(subject === "ml" || subject === "s2_ml") && (
+                  {subject === "ml" && (
+                    <Tile
+                      label="Mock tests · Easy, Medium & Hard"
+                      sub="3 × 20 timed/untimed papers + answer key"
+                      icon={ClipboardCheck}
+                      onClick={() => {
+                        playSfx("tap");
+                        setTab("learn");
+                        setMlViewRequest({ view: "tests", nonce: Date.now() });
+                      }}
+                    />
+                  )}
+                  {subject === "s2_ml" && (
                     <Tile
                       label="ML Fundamentals · Exam prep"
-                      sub="13 short videos · 3 × 20 MCQs"
+                      sub="9 modules · 13 videos · 3 × 20 mocks"
                       icon={ClipboardCheck}
-                      onClick={() => window.location.assign(`/?study=ml&subject=${subject}&theme=${dark ? "dark" : "light"}`)}
+                      onClick={() => {
+                        playSfx("whoosh");
+                        setSubject("ml");
+                        setTab("learn");
+                        setMlViewRequest({ view: "study", nonce: Date.now() });
+                      }}
                     />
                   )}
 
@@ -4155,7 +4248,7 @@ function AppInner() {
                         {sem3Course.badge} mixed drill (+40 XP)
                       </div>
                       <div className="text-xs text-[var(--text-secondary)] mt-0.5">
-                        True/false, match pairs, predict, fill-blank, and ordering across all 5 units
+                        True/false, match pairs, predict, fill-blank, and ordering across all {sem3Course.units.length} {subject === "ml" ? "modules" : "units"}
                       </div>
                     </div>
                     <ChevronRight size={16} strokeWidth={1.5} className="text-[var(--text-muted)] shrink-0" />
