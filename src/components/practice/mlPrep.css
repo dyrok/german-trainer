@@ -1,0 +1,482 @@
+.ml-prep {
+  --line: var(--border-strong);
+  --soft: var(--bg-subtle);
+  --ink: var(--text-main);
+  --muted: var(--text-secondary);
+  --hot: var(--accent-primary-ink);
+  margin: auto;
+  max-width: 820px;
+  padding: calc(var(--safe-top) + 16px) 28px calc(env(safe-area-inset-bottom) + 32px);
+  font-size: 17px;
+  line-height: 1.48;
+  overflow-wrap: anywhere;
+}
+.ml-prep :is(header, .ml-row, .ml-hero, .ml-paper, .ml-after) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ml-prep :is(header a, .ml-btn, .ml-back, .ml-toggle, .ml-actions, .ml-stats, .ml-choice) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.ml-prep :is(header, nav, footer) {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
+}
+.ml-prep header a {
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+.ml-prep svg {
+  flex-shrink: 0;
+}
+.ml-prep :is(a, button):focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+.ml-prep button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.ml-prep :is(.ml-meta, time, small, footer) {
+  font:
+    500 13px/1.55 "JetBrains Mono",
+    monospace;
+  color: var(--muted);
+}
+.ml-prep time {
+  white-space: nowrap;
+}
+.ml-prep small {
+  display: block;
+  font-size: 12px;
+  margin-top: 3px;
+}
+.ml-prep h1 {
+  font-size: clamp(36px, 6vw, 58px);
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -0.055em;
+  margin: 10px 0 16px;
+  text-wrap: balance;
+}
+.ml-prep h2 {
+  font-size: clamp(23px, 4vw, 29px);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+}
+.ml-prep h3 {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+}
+.ml-prep p {
+  color: var(--muted);
+  max-width: 68ch;
+}
+.ml-prep .ml-hero {
+  padding: 34px 0 26px;
+}
+.ml-prep .ml-plot {
+  width: 34%;
+  max-width: 260px;
+}
+.ml-prep nav {
+  display: flex;
+  gap: 24px;
+  padding: 0;
+  margin-bottom: 24px;
+}
+.ml-prep nav button {
+  font-weight: 500;
+  padding: 12px 0;
+  color: var(--muted);
+  border-bottom: 3px solid transparent;
+}
+.ml-prep nav button[aria-pressed="true"] {
+  border-color: var(--accent-primary);
+  color: var(--hot);
+}
+.ml-prep .ml-row {
+  margin: 22px 0 12px;
+}
+.ml-prep .ml-day {
+  margin-top: 30px;
+}
+.ml-prep .ml-sheet {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--bg-surface);
+  overflow: hidden;
+  margin: 14px 0 22px;
+}
+.ml-prep :is(.ml-lesson, .ml-video) {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto 1fr auto auto;
+  gap: 16px;
+  text-align: left;
+  padding: 18px 22px;
+  width: 100%;
+  font-weight: 500;
+  font-size: 18px;
+  border-bottom: 1px solid var(--border-soft);
+}
+.ml-prep .ml-video {
+  grid-template-columns: auto 1fr auto;
+}
+.ml-prep :is(.ml-video svg, .ml-link, .ml-after) {
+  color: var(--hot);
+}
+.ml-prep .ml-number,
+.ml-prep .ml-choice span {
+  font:
+    500 14px "JetBrains Mono",
+    monospace;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--soft);
+  flex-shrink: 0;
+}
+.ml-prep :is(.current, .ml-btn.primary, .ml-choice[aria-pressed="true"] span) {
+  background: var(--cta-bg);
+  color: var(--cta-text);
+  border-color: transparent;
+}
+.ml-prep .ml-after {
+  width: 100%;
+  padding: 16px 22px;
+  text-align: left;
+  font-weight: 500;
+  background: var(--accent-primary-soft);
+}
+.ml-prep .ml-note,
+.ml-prep footer {
+  font-size: 14px;
+}
+.ml-prep footer {
+  font-size: 12px;
+  padding-top: 18px;
+  margin-top: 42px;
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+}
+.ml-prep .ml-back {
+  color: var(--muted);
+  min-height: 44px;
+  margin: 12px 0 18px;
+}
+.ml-prep .ml-row .ml-back {
+  margin: 0;
+}
+.ml-prep .ml-sheet article,
+.ml-prep .ml-lab,
+.ml-prep .ml-answer,
+.ml-prep details {
+  padding: 22px;
+}
+.ml-prep article p {
+  color: var(--ink);
+  margin: 0 0 16px;
+}
+.ml-prep article p:last-child {
+  margin-bottom: 0;
+}
+.ml-prep pre {
+  font:
+    13px/1.7 "JetBrains Mono",
+    monospace;
+  overflow: auto;
+  background: var(--soft);
+  padding: 16px;
+  border-radius: 12px;
+}
+.ml-prep details {
+  background: var(--accent-primary-soft);
+}
+.ml-prep summary {
+  cursor: pointer;
+  position: relative;
+  padding-right: 32px;
+  font-weight: 500;
+  list-style: none;
+}
+.ml-prep summary svg {
+  position: absolute;
+  right: 0;
+  top: 50%;
+}
+.ml-prep details[open] svg {
+  transform: rotate(180deg);
+}
+.ml-prep summary small {
+  color: var(--hot);
+  margin: 0 0 8px;
+}
+.ml-prep details p,
+.ml-prep .ml-lab p,
+.ml-prep .ml-answer p {
+  margin: 12px 0 0;
+}
+.ml-prep .ml-btn {
+  font-size: 15px;
+  font-weight: 500;
+  min-height: 44px;
+  padding: 9px 15px;
+  justify-content: center;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+.ml-prep header .ml-btn {
+  border: 0;
+}
+.ml-prep .full {
+  width: 100%;
+}
+.ml-prep .ml-lab {
+  border-top: 1px solid var(--line);
+}
+.ml-prep .ml-lab label {
+  margin: 20px 0;
+  display: block;
+}
+.ml-prep input {
+  accent-color: var(--accent-primary);
+  cursor: pointer;
+}
+.ml-prep input[type="range"] {
+  display: block;
+  width: 100%;
+  margin: 12px 0;
+  height: 26px;
+}
+.ml-prep table {
+  width: 100%;
+  text-align: center;
+  border-collapse: separate;
+  border-spacing: 4px;
+}
+.ml-prep :is(th, td) {
+  padding: 10px 4px;
+  font-size: 15px;
+  border-radius: 8px;
+}
+.ml-prep td {
+  background: var(--sem-negative-soft);
+  color: var(--sem-negative);
+  font-weight: 600;
+}
+.ml-prep .good {
+  background: var(--sem-positive-soft);
+  color: var(--sem-positive);
+}
+.ml-prep .ml-stats {
+  justify-content: space-around;
+  margin-top: 16px;
+  text-align: center;
+  font-size: 14px;
+}
+.ml-prep .ml-stats b {
+  display: block;
+  font-size: 22px;
+}
+.ml-prep .ml-toggle {
+  font-size: 15px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ml-prep input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+}
+.ml-prep .ml-paper {
+  padding: 24px;
+  border-bottom: 1px solid var(--border-soft);
+}
+.ml-prep .ml-paper:last-child {
+  border: 0;
+}
+.ml-prep .ml-paper p {
+  font-size: 16px;
+  margin: 4px 0;
+}
+.ml-prep .ml-actions {
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+.ml-prep .ml-bar {
+  height: 5px;
+  background: var(--line);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.ml-prep .ml-bar div {
+  height: 100%;
+  background: var(--accent-primary);
+}
+.ml-prep .ml-question {
+  line-height: 1.28;
+  margin: 18px 0 26px;
+}
+.ml-prep .ml-choice {
+  width: 100%;
+  text-align: left;
+  gap: 16px;
+  padding: 13px 16px;
+  border: 1px solid var(--line);
+  background: var(--bg-surface);
+  border-radius: 16px;
+  margin: 10px 0;
+}
+.ml-prep :is(.ml-choice, .ml-btn)[aria-pressed="true"],
+.ml-prep .ml-map button[aria-current] {
+  background: var(--accent-primary-soft);
+  border-color: var(--accent-primary);
+  color: var(--hot);
+}
+.ml-prep .ml-map {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 7px;
+}
+.ml-prep .ml-map button {
+  min-height: 42px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  position: relative;
+}
+.ml-prep .ml-map .filled {
+  background: var(--ink);
+  color: var(--bg-canvas);
+}
+.ml-prep .ml-map [aria-current] {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 1px;
+}
+.ml-prep .ml-map i {
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-primary);
+}
+.ml-prep .ml-confirm {
+  position: fixed;
+  margin: auto;
+  padding: 24px;
+  color: var(--ink);
+  width: min(440px, 94vw);
+}
+.ml-prep .ml-confirm::backdrop {
+  background: #19181666;
+}
+.ml-prep .ml-keys {
+  margin-top: 15px;
+  font-size: 14px;
+}
+@media (pointer: coarse) {
+  .ml-prep .ml-keys {
+    display: none;
+  }
+}
+.ml-prep .ml-confirm p,
+.ml-prep .ml-answer h3 {
+  margin-top: 12px;
+}
+.ml-prep .ml-answer .right {
+  color: var(--sem-positive);
+  font-weight: 600;
+}
+.ml-prep .ml-answer .wrong {
+  color: var(--sem-negative);
+}
+@media (hover: hover) {
+  .ml-prep :is(.ml-lesson, .ml-video, .ml-choice, .ml-btn:not(.primary)):enabled:hover,
+  .ml-prep a.ml-video:hover {
+    background: var(--bg-hover);
+  }
+  .ml-prep .primary:enabled:hover {
+    background: var(--cta-bg-hover);
+  }
+}
+@media (max-width: 620px) {
+  .ml-prep {
+    padding-inline: 16px;
+    font-size: 16px;
+  }
+  .ml-prep .ml-hero {
+    position: relative;
+    padding: 24px 0 10px;
+  }
+  .ml-prep .ml-hero p {
+    font-size: 14px;
+  }
+  .ml-prep .ml-plot {
+    position: absolute;
+    right: 0;
+    top: 10px;
+    width: 65px;
+  }
+  .ml-prep .ml-paper {
+    display: block;
+    padding: 18px;
+  }
+  .ml-prep .ml-paper .ml-actions {
+    margin-bottom: 0;
+  }
+  .ml-prep :is(.ml-lesson, .ml-video, .ml-after, .ml-sheet article, .ml-lab, .ml-answer, details) {
+    gap: 10px;
+    padding: 16px 12px;
+    font-size: 16px;
+  }
+  .ml-prep .ml-lesson {
+    grid-template-columns: auto 1fr auto;
+  }
+  .ml-prep .ml-lesson > svg {
+    display: none;
+  }
+  .ml-prep .ml-number,
+  .ml-prep .ml-choice span {
+    width: 34px;
+    height: 34px;
+    font-size: 13px;
+  }
+  .ml-prep .ml-map {
+    grid-template-columns: repeat(5, 1fr);
+  }
+  .ml-prep .ml-btn {
+    font-size: 14px;
+    padding: 8px 10px;
+    gap: 5px;
+  }
+  .ml-prep .ml-choice {
+    gap: 10px;
+    padding: 12px;
+  }
+  .ml-prep :is(.ml-meta, small, time) {
+    font-size: 11px;
+  }
+  .ml-prep .ml-toggle,
+  .ml-prep .ml-stats {
+    font-size: 13px;
+    gap: 5px;
+  }
+  .ml-prep .ml-row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .ml-prep .ml-stats b {
+    font-size: 18px;
+  }
+}
